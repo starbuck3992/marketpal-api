@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MarketPal.Api/MarketPal.Api.csproj" />
+    <Project Path="src/MarketPal.Application/MarketPal.Application.csproj" />
+    <Project Path="src/MarketPal.Domain/MarketPal.Domain.csproj" />
+    <Project Path="src/MarketPal.Infrastructure/MarketPal.Infrastructure.csproj" />
+    <Project Path="src/MarketPal.Worker/MarketPal.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MarketPal.Application.Tests/MarketPal.Application.Tests.csproj" />
+    <Project Path="tests/MarketPal.Domain.Tests/MarketPal.Domain.Tests.csproj" />
+    <Project Path="tests/MarketPal.Integration.Tests/MarketPal.Integration.Tests.csproj" />
+  </Folder>
+</Solution>
