@@ -6,4 +6,12 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Folder Include="Auth\" />
+    <Folder Include="Financials\" />
+    <Folder Include="News\" />
+    <Folder Include="Portfolio\" />
+    <Folder Include="Watchlist\" />
+  </ItemGroup>
+
 </Project>
