@@ -1,6 +1,9 @@
+using MarketPal.Infrastructure;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddCors(options =>
 {
@@ -25,6 +28,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseCors("Frontend");
 
+// Test endpoint
 app.MapGet("/health", () => Results.Ok(new
 {
     status = "healthy",
