@@ -1,0 +1,27 @@
+using MarketPal.Domain.Common;
+
+namespace MarketPal.Domain.Market;
+
+public class Stock : BaseEntity
+{
+    public required string Ticker { get; set; }
+    public required string Name { get; set; }
+    public required string Exchange { get; set; }
+    public required string ExchangeFullName { get; set; }
+    public required string Currency { get; set; }
+    public required string Sector { get; set; }
+    public required string Industry { get; set; }
+    public required string Country { get; set; }
+    public string? Cik { get; set; }
+    public string? Isin { get; set; }
+    public string? Cusip { get; set; }
+    public string? LogoUrl { get; set; }
+    public bool IsEtf { get; set; }
+    public bool IsAdr { get; set; }
+    public bool IsFund { get; set; }
+    public bool IsActive { get; set; } = true;
+    
+    // Navigation properties
+    public StockQuote? Quote { get; set; }
+    public CompanyProfile? Profile { get; set; }
+}
