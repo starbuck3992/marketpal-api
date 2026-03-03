@@ -1,0 +1,10 @@
+using MarketPal.Domain.Market;
+
+namespace MarketPal.Application.Common.Interfaces;
+
+public interface IStockRepository : IRepository<Stock>
+{
+    Task<Stock?> GetByTickerAsync(string ticker, CancellationToken ct = default);
+    Task<List<Stock>> GetByTickersAsync(IEnumerable<string> tickers, CancellationToken ct = default);
+    Task<List<Stock>> SearchAsync(string query, CancellationToken ct = default);
+}

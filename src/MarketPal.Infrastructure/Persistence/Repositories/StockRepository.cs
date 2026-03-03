@@ -1,0 +1,43 @@
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Market;
+using Microsoft.EntityFrameworkCore;
+
+namespace MarketPal.Infrastructure.Persistence.Repositories;
+
+public class StockRepository : RepositoryBase<Stock>, IStockRepository
+{
+    private readonly AppDbContext _context;
+    
+    public StockRepository(AppDbContext context) : base(context)
+    {
+        _context = context;
+    }
+
+
+    public async Task<Stock?> GetByTickerAsync(string ticker, CancellationToken ct = default)
+    {
+        // Include Quote and Profile for convenience, as they are often needed together with Stock
+        return await _context.Stocks.Include(s => s.Quote).Include(s => s.Profile).SingleOrDefaultAsync(s => s.Ticker.ToUpper() == ticker.ToUpper(), cancellationToken: ct);
+    }
+
+    public async Task<List<Stock>> GetByTickersAsync(IEnumerable<string> tickers, CancellationToken ct = default)
+    {
+        return await _context.Stocks.Where(s => tickers.Contains(s.Ticker)).ToListAsync(cancellationToken: ct);
+    }
+
+    public async Task<List<Stock>> SearchAsync(string query, CancellationToken ct = default)
+    {
+        var upperQuery = query.ToUpper();
+
+        return await _context.Stocks
+            .Where(s =>
+                s.Ticker.Contains(upperQuery) ||
+                EF.Functions.ILike(s.Name, $"%{query}%"))
+            .OrderBy(s =>
+                !s.Ticker.Contains(".") && s.Ticker.Contains(upperQuery) ? 1 :
+                !s.Ticker.Contains(".") && EF.Functions.ILike(s.Name, $"%{query}%") ? 2 :
+                s.Ticker.Contains(upperQuery) ? 3 : 4)
+            .Take(50)
+            .ToListAsync(ct);
+    }
+}
