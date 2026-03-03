@@ -1,4 +1,7 @@
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
 using MarketPal.Infrastructure.Persistence;
+using MarketPal.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +15,16 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
+        services.AddScoped<IStockRepository, StockRepository>();
+        services.AddScoped<IStockQuoteRepository, StockQuoteRepository>();
+        services.AddScoped<ICompanyProfileRepository, CompanyProfileRepository>();
+        
+        services.AddHttpClient<IFmpClient, FmpClient>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
+                                         ?? "https://financialmodelingprep.com");
+        });
+            
         return services;
     }
 }
