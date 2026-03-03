@@ -36,8 +36,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
-                        .HasMaxLength(5000)
-                        .HasColumnType("character varying(5000)");
+                        .HasMaxLength(7000)
+                        .HasColumnType("character varying(7000)");
 
                     b.Property<int?>("Employees")
                         .HasColumnType("integer");
