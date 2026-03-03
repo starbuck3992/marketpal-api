@@ -71,6 +71,7 @@ appsettings.*.local.json
 secrets.json
 *.pfx
 *.p12
+.env.deploy
 
 # ========================
 # Docker
