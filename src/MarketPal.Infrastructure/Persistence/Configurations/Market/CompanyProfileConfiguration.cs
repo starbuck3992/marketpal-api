@@ -19,6 +19,6 @@ public class CompanyProfileConfiguration : IEntityTypeConfiguration<CompanyProfi
             .HasMaxLength(500);
         
         builder.Property(p => p.Description)
-            .HasMaxLength(5000);
+            .HasMaxLength(7000);
     }
 }
