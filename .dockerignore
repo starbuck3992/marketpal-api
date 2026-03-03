@@ -1,0 +1,17 @@
+**/.git
+**/.gitignore
+**/.claude
+**/.idea
+**/.vscode
+**/.vs
+**/bin
+**/obj
+**/TestResults
+**/*.log
+docker-compose*.yml
+Dockerfile*
+README.md
+.DS_Store
+# Exclude Rider/Windows-style backslash-named bin\Debug directories (created on macOS by JetBrains Rider)
+**/bin\Debug
+**/obj\Debug
