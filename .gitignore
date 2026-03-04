@@ -116,11 +116,6 @@ Thumbs.db
 desktop.ini
 
 # ========================
-# Claude Code
-# ========================
-.claude/
-
-# ========================
 # Migrations (keep these — intentionally tracked)
 # Uncomment below ONLY if you want to exclude migrations
 # ========================
