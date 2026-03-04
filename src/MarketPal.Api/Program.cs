@@ -18,13 +18,23 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
     {
-        var allowedOrigins = builder.Configuration
-            .GetSection("Cors:AllowedOrigins")
-            .Get<string[]>() ?? [];
+        if (builder.Environment.IsDevelopment())
+        {
+            // Allow any localhost port — convenient when running multiple apps simultaneously
+            policy.SetIsOriginAllowed(origin => new Uri(origin).Host == "localhost")
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+        }
+        else
+        {
+            var allowedOrigins = builder.Configuration
+                .GetSection("Cors:AllowedOrigins")
+                .Get<string[]>() ?? [];
 
-        policy.WithOrigins(allowedOrigins)
-              .AllowAnyHeader()
-              .AllowAnyMethod();
+            policy.WithOrigins(allowedOrigins)
+                  .AllowAnyHeader()
+                  .AllowAnyMethod();
+        }
     });
 });
 
@@ -37,7 +47,7 @@ app.MapScalarApiReference();
 app.UseCors("Frontend");
 
 app.MapGet("/health", () =>
-    TypedResults.Ok(new HealthResponse("healthy", "marketpal-api", DateTime.UtcNow)))
+        Results.Ok(new { status = "healthy", service = "marketpal-api", timestamp = DateTime.UtcNow }))
     .WithName("Health")
     .AllowAnonymous();
 
@@ -45,7 +55,7 @@ app.MapGet("/health", () =>
 app.MapPost("/admin/import/profiles", async (ISender sender, CancellationToken ct) =>
 {
     await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
-    return TypedResults.Ok(new MessageResponse("Import completed"));
+    return Results.Ok();
 })
 .WithName("ImportCompanyProfiles");
 
@@ -67,7 +77,3 @@ app.MapGet("/stocks/{ticker}", async Task<Results<Ok<StockDetailDto>, NotFound>>
 .AllowAnonymous();
 
 app.Run();
-
-// ── Response records ──────────────────────────────────────────────────────────
-record HealthResponse(string Status, string Service, DateTime Timestamp);
-record MessageResponse(string Message);
