@@ -185,3 +185,123 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - GitHub Actions CI/CD with Workload Identity Federation
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
+
+---
+
+## AI Agents & Skills — Proactive Usage Rules
+
+This project has specialized agents (`.claude/agents/`) and skills (`.claude/skills/`) installed. **You MUST actively use them** — do not wait for the user to ask. The rules below define WHEN each agent/skill activates automatically.
+
+### Core Principle
+
+Before starting ANY task, evaluate which agents and skills apply. Chain them when appropriate. The goal is maximum quality with minimum manual oversight.
+
+---
+
+### Workflow Chains (use these sequences automatically)
+
+**New Feature Development:**
+1. `brainstorming` skill — explore requirements, intent, design alternatives BEFORE writing any code
+2. `code-architect` agent — design the feature architecture following existing codebase patterns
+3. `backend-architect` agent — validate API design, endpoint structure, DTO shape
+4. `database-architect` agent — design schema changes, migrations, indexes
+5. Implement the feature
+6. `code-reviewer` agent + `code-reviewer` skill — review the implementation
+7. `test-engineer` agent — generate and validate tests
+8. `api-documenter` agent — update API documentation and OpenAPI specs
+9. `senior-backend` skill — verify backend patterns, query optimization
+
+**Bug Fix / Debugging:**
+1. `error-detective` agent — correlate errors, identify root cause
+2. `debugger` agent — diagnose and fix the bug
+3. `code-reviewer` agent — review the fix for quality and security
+4. `test-engineer` agent — add regression test
+
+**Code Review (when user asks for review or before PR):**
+1. `code-reviewer` agent — comprehensive quality review
+2. `se-security-reviewer` agent — OWASP Top 10, security patterns
+3. `api-security-audit` agent — REST API security, auth vulnerabilities
+4. `performance-profiler` agent — identify bottlenecks
+
+**Database Work (schema changes, queries, migrations):**
+1. `database-architect` agent — schema design, data modeling
+2. `database-optimization` agent — query tuning, indexing strategy
+3. `supabase-postgres-best-practices` skill — PostgreSQL optimization rules
+
+**Security Review (before any auth/security feature or on request):**
+1. `security-auditor` agent — comprehensive security audit
+2. `api-security-best-practices` skill — API auth, validation, rate limiting
+3. `vulnerability-scanner` skill — OWASP 2025, supply chain security
+4. `sql-injection-testing` skill — SQL injection prevention
+5. `broken-authentication` skill — auth/session testing (especially for JWT implementation)
+
+**CI/CD & Deployment:**
+1. `deployment-engineer` agent — CI/CD pipeline design
+2. `github-actions-expert` agent — secure GitHub Actions workflows with OIDC
+3. `cloud-architect` agent — Cloud Run, Cloud SQL architecture decisions
+4. `github-workflow-automation` skill — PR automation, issue triage
+
+**Documentation Updates:**
+1. `api-documenter` agent — OpenAPI specs, endpoint documentation
+2. `technical-writer` agent — API references, developer guides
+3. `diagram-architect` agent — architecture diagrams (Mermaid format)
+4. `changelog-generator` agent — release notes from git history
+
+**Research & Planning:**
+1. `technical-researcher` agent — analyze repos, evaluate libraries, technical decisions
+2. `competitive-intelligence-analyst` agent — market analysis, competitor features
+3. `planning-with-files` skill — persistent markdown planning for complex tasks
+
+---
+
+### Automatic Trigger Rules
+
+These agents/skills activate **without being asked** when their conditions are met:
+
+| Condition | Auto-activate |
+|-----------|---------------|
+| Any new feature or significant change | `brainstorming` skill FIRST, then `code-architect` |
+| Any code written or modified | `code-reviewer` agent after implementation |
+| Any database schema change | `database-architect` + `database-optimization` + `supabase-postgres-best-practices` |
+| Any new/modified API endpoint | `api-documenter` agent + `api-security-best-practices` skill |
+| Any security-related code (auth, tokens, passwords) | `security-auditor` + `api-security-audit` + `broken-authentication` |
+| Any bug report or error investigation | `error-detective` + `debugger` |
+| Any CI/CD or deployment change | `deployment-engineer` + `github-actions-expert` |
+| Any infrastructure/cloud decision | `cloud-architect` + `monitoring-specialist` |
+| Any performance concern | `performance-profiler` + `load-testing-specialist` + `database-optimization` |
+| Complex multi-step task | `context-manager` agent + `planning-with-files` skill |
+| Commit preparation | `git-commit-helper` skill — semantic conventional commits |
+| Code cleanup or refactoring | `technical-debt-manager` agent — assess tech debt impact |
+| Production incident or error spike | `devops-troubleshooter` agent — log analysis, debugging |
+
+---
+
+### Documentation Maintenance (MANDATORY)
+
+After every significant change, update relevant documentation:
+
+1. **CLAUDE.md** — Keep this file current. When adding new endpoints, schemas, entities, or changing architecture, update the corresponding sections above.
+2. **API Endpoints table** — Add/update rows when endpoints change.
+3. **Database schema table** — Update when new schemas/tables are added.
+4. **Known Gotchas** — Add new gotchas discovered during development.
+5. **What Is Not Yet Built** — Remove items as they get implemented, add new planned items.
+6. **Changelog** — Use `changelog-generator` agent to generate release notes before each release.
+7. **Architecture diagrams** — Use `diagram-architect` agent to create/update Mermaid diagrams when architecture changes.
+
+---
+
+### Agent Reference (quick lookup)
+
+**Development:** `code-reviewer`, `backend-architect`, `debugger`, `context-manager`, `test-engineer`, `error-detective`, `code-architect`, `code-explorer`
+**Database:** `database-architect`, `database-optimization`
+**Security:** `security-auditor`, `api-security-audit`, `github-actions-expert`, `se-security-reviewer`
+**Documentation:** `api-documenter`, `technical-writer`, `changelog-generator`, `diagram-architect`
+**DevOps:** `deployment-engineer`, `cloud-architect`, `devops-troubleshooter`, `monitoring-specialist`
+**Research:** `technical-researcher`, `competitive-intelligence-analyst`, `performance-profiler`, `load-testing-specialist`, `technical-debt-manager`
+
+### Skill Reference (quick lookup)
+
+**Development:** `senior-architect`, `senior-backend`, `webapp-testing`, `code-reviewer`, `git-commit-helper`, `brainstorming`
+**Security:** `api-security-best-practices`, `vulnerability-scanner`, `sql-injection-testing`, `broken-authentication`, `security-best-practices`
+**Database:** `supabase-postgres-best-practices`
+**Workflow:** `planning-with-files`, `github-workflow-automation`
