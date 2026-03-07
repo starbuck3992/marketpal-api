@@ -1,4 +1,5 @@
 using MarketPal.Domain.Common;
+using MarketPal.Domain.Financials;
 
 namespace MarketPal.Domain.Market;
 
@@ -21,7 +22,12 @@ public class Stock : BaseEntity
     public bool IsFund { get; set; }
     public bool IsActive { get; set; } = true;
     
-    // Navigation properties
+    // Navigation properties — Market
     public StockQuote? Quote { get; set; }
     public CompanyProfile? Profile { get; set; }
+
+    // Navigation properties — Financials
+    public List<IncomeStatement> IncomeStatements { get; set; } = [];
+    public List<BalanceSheet> BalanceSheets { get; set; } = [];
+    public List<CashFlowStatement> CashFlowStatements { get; set; } = [];
 }
