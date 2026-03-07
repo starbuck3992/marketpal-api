@@ -277,7 +277,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StockId", "Date", "Period")
+                    b.HasIndex("StockId", "FiscalYear", "Period")
                         .IsUnique();
 
                     b.ToTable("balance_sheets", "financials");
@@ -482,7 +482,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StockId", "Date", "Period")
+                    b.HasIndex("StockId", "FiscalYear", "Period")
                         .IsUnique();
 
                     b.ToTable("cash_flow_statements", "financials");
@@ -655,7 +655,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StockId", "Date", "Period")
+                    b.HasIndex("StockId", "FiscalYear", "Period")
                         .IsUnique();
 
                     b.ToTable("income_statements", "financials");
