@@ -1,0 +1,22 @@
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Financials;
+using Microsoft.EntityFrameworkCore;
+
+namespace MarketPal.Infrastructure.Persistence.Repositories;
+
+public class IncomeStatementRepository : RepositoryBase<IncomeStatement>, IIncomeStatementRepository
+{
+    private readonly AppDbContext _context;
+    
+    public IncomeStatementRepository(AppDbContext context) : base(context)
+    {
+        _context = context;
+    }
+
+    public async Task<List<IncomeStatement>> GetByStockIdsAndPeriodAsync(List<Guid> stockIds, int year, string period, CancellationToken ct = default)
+    {
+        return await _context.IncomeStatements
+            .Where(i => stockIds.Contains(i.StockId) && i.FiscalYear == year && i.Period == period)
+            .ToListAsync(ct);
+    }
+}

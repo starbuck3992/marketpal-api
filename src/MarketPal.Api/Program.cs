@@ -1,6 +1,7 @@
 using MarketPal.Application;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
+using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MarketPal.Infrastructure;
@@ -74,5 +75,12 @@ app.MapGet("/stocks/{ticker}", async Task<Results<Ok<StockDetailDto>, NotFound>>
 })
 .WithName("GetStockByTicker")
 .AllowAnonymous();
+
+app.MapPost("/admin/import/income-statements", async (int year, string period, ISender sender, CancellationToken ct) =>
+{
+    await sender.Send(new ImportBulkIncomeStatementsCommand(year, period), ct);
+    return Results.Ok();
+})
+.WithName("ImportIncomeStatements");
 
 app.Run();
