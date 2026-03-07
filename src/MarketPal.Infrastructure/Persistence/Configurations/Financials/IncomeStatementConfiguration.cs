@@ -25,7 +25,7 @@ public class IncomeStatementConfiguration : IEntityTypeConfiguration<IncomeState
             .HasMaxLength(20);
 
         // ── Unique constraint: one statement per stock/date/period ────────
-        builder.HasIndex(e => new { e.StockId, e.Date, e.Period })
+        builder.HasIndex(e => new { e.StockId, e.FiscalYear, e.Period })
             .IsUnique();
 
         // ── Relationship ─────────────────────────────────────────────────
