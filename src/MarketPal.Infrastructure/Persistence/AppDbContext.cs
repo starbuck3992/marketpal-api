@@ -1,3 +1,4 @@
+using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,11 +9,16 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
     }
-    
+
     // Market schema
     public DbSet<Stock> Stocks => Set<Stock>();
     public DbSet<StockQuote> StockQuotes => Set<StockQuote>();
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+
+    // Financials schema
+    public DbSet<IncomeStatement> IncomeStatements => Set<IncomeStatement>();
+    public DbSet<BalanceSheet> BalanceSheets => Set<BalanceSheet>();
+    public DbSet<CashFlowStatement> CashFlowStatements => Set<CashFlowStatement>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
