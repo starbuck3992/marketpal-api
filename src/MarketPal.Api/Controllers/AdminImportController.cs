@@ -1,3 +1,4 @@
+using MarketPal.Api.Filters;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
@@ -9,6 +10,7 @@ namespace MarketPal.Api.Controllers;
 
 [ApiController]
 [Route("admin/import")]
+[ApiKeyAuth]
 public class AdminImportController(ISender sender) : ControllerBase
 {
     [HttpPost("profiles")]
