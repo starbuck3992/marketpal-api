@@ -20,7 +20,9 @@ public static class DependencyInjection
         services.AddScoped<ICompanyProfileRepository, CompanyProfileRepository>();
 
         services.AddScoped<IIncomeStatementRepository, IncomeStatementRepository>();
-        
+        services.AddScoped<IBalanceSheetRepository, BalanceSheetRepository>();
+        services.AddScoped<ICashFlowStatementRepository, CashFlowStatementRepository>();
+
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
