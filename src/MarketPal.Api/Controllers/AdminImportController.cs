@@ -1,0 +1,44 @@
+using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
+using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
+using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
+using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
+using MediatR;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MarketPal.Api.Controllers;
+
+[ApiController]
+[Route("admin/import")]
+public class AdminImportController(ISender sender) : ControllerBase
+{
+    [HttpPost("profiles")]
+    public async Task<IActionResult> ImportProfiles(CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
+        return Ok();
+    }
+
+    [HttpPost("income-statements")]
+    public async Task<IActionResult> ImportIncomeStatements(
+        [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkIncomeStatementsCommand(year, period), ct);
+        return Ok();
+    }
+
+    [HttpPost("balance-sheets")]
+    public async Task<IActionResult> ImportBalanceSheets(
+        [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkBalanceSheetsCommand(year, period), ct);
+        return Ok();
+    }
+
+    [HttpPost("cash-flow-statements")]
+    public async Task<IActionResult> ImportCashFlowStatements(
+        [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
+        return Ok();
+    }
+}
