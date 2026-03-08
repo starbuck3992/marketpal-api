@@ -1,0 +1,120 @@
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Models;
+using MarketPal.Domain.Financials;
+using MediatR;
+
+namespace MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
+
+public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCashFlowStatementsCommand>
+{
+    private readonly IFmpClient _fmpClient;
+    private readonly IStockRepository _stockRepository;
+    private readonly ICashFlowStatementRepository _cashFlowStatementRepository;
+
+    public ImportBulkCashFlowStatementsHandler(
+        IFmpClient fmpClient,
+        IStockRepository stockRepository,
+        ICashFlowStatementRepository cashFlowStatementRepository)
+    {
+        _fmpClient = fmpClient;
+        _stockRepository = stockRepository;
+        _cashFlowStatementRepository = cashFlowStatementRepository;
+    }
+
+    public async Task Handle(ImportBulkCashFlowStatementsCommand request, CancellationToken ct)
+    {
+        var statements = await _fmpClient.GetBulkCashFlowStatementsAsync(request.Year, request.Period, ct);
+
+        if (statements.Count == 0)
+            return;
+
+        var tickers = statements.Select(s => s.Symbol.ToUpper()).Distinct().ToList();
+        var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
+        var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
+
+        var matched = statements
+            .Where(s => stockByTicker.ContainsKey(s.Symbol.ToUpper()))
+            .ToList();
+
+        if (matched.Count == 0)
+            return;
+
+        var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
+        var existing = await _cashFlowStatementRepository.GetByStockIdsAndPeriodAsync(
+            stockIds, request.Year, request.Period, ct);
+        var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
+
+        var toInsert = new List<CashFlowStatement>();
+
+        foreach (var data in matched)
+        {
+            var stock = stockByTicker[data.Symbol.ToUpper()];
+            var key = (stock.Id, data.FiscalYear, data.Period);
+
+            if (existingKeys.Contains(key))
+                continue;
+
+            toInsert.Add(CreateEntity(data, stock.Id));
+        }
+
+        if (toInsert.Count == 0)
+            return;
+
+        _cashFlowStatementRepository.AddRange(toInsert);
+        await _cashFlowStatementRepository.SaveChangesAsync(ct);
+    }
+
+    private static CashFlowStatement CreateEntity(FmpCashFlowStatementData data, Guid stockId) => new()
+    {
+        Id = Guid.NewGuid(),
+        StockId = stockId,
+        Date = data.Date,
+        Period = data.Period,
+        FiscalYear = data.FiscalYear,
+        ReportedCurrency = data.ReportedCurrency,
+        FilingDate = data.FilingDate,
+        AcceptedDate = DateTime.SpecifyKind(data.AcceptedDate, DateTimeKind.Utc),
+        Cik = data.Cik,
+        NetIncome = data.NetIncome,
+        DepreciationAndAmortization = data.DepreciationAndAmortization,
+        DeferredIncomeTax = data.DeferredIncomeTax,
+        StockBasedCompensation = data.StockBasedCompensation,
+        ChangeInWorkingCapital = data.ChangeInWorkingCapital,
+        AccountsReceivables = data.AccountsReceivables,
+        Inventory = data.Inventory,
+        AccountsPayables = data.AccountsPayables,
+        OtherWorkingCapital = data.OtherWorkingCapital,
+        OtherNonCashItems = data.OtherNonCashItems,
+        NetCashProvidedByOperatingActivities = data.NetCashProvidedByOperatingActivities,
+        InvestmentsInPropertyPlantAndEquipment = data.InvestmentsInPropertyPlantAndEquipment,
+        AcquisitionsNet = data.AcquisitionsNet,
+        PurchasesOfInvestments = data.PurchasesOfInvestments,
+        SalesMaturitiesOfInvestments = data.SalesMaturitiesOfInvestments,
+        OtherInvestingActivities = data.OtherInvestingActivities,
+        NetCashProvidedByInvestingActivities = data.NetCashProvidedByInvestingActivities,
+        NetDebtIssuance = data.NetDebtIssuance,
+        LongTermNetDebtIssuance = data.LongTermNetDebtIssuance,
+        ShortTermNetDebtIssuance = data.ShortTermNetDebtIssuance,
+        NetStockIssuance = data.NetStockIssuance,
+        NetCommonStockIssuance = data.NetCommonStockIssuance,
+        CommonStockIssuance = data.CommonStockIssuance,
+        CommonStockRepurchased = data.CommonStockRepurchased,
+        NetPreferredStockIssuance = data.NetPreferredStockIssuance,
+        NetDividendsPaid = data.NetDividendsPaid,
+        CommonDividendsPaid = data.CommonDividendsPaid,
+        PreferredDividendsPaid = data.PreferredDividendsPaid,
+        OtherFinancingActivities = data.OtherFinancingActivities,
+        NetCashProvidedByFinancingActivities = data.NetCashProvidedByFinancingActivities,
+        EffectOfForexChangesOnCash = data.EffectOfForexChangesOnCash,
+        NetChangeInCash = data.NetChangeInCash,
+        CashAtEndOfPeriod = data.CashAtEndOfPeriod,
+        CashAtBeginningOfPeriod = data.CashAtBeginningOfPeriod,
+        OperatingCashFlow = data.OperatingCashFlow,
+        CapitalExpenditure = data.CapitalExpenditure,
+        FreeCashFlow = data.FreeCashFlow,
+        IncomeTaxesPaid = data.IncomeTaxesPaid,
+        InterestPaid = data.InterestPaid,
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow
+    };
+}
