@@ -4,6 +4,9 @@ using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
+using MarketPal.Application.Financials.Queries.GetBalanceSheets;
+using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
+using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MarketPal.Infrastructure;
@@ -98,5 +101,37 @@ app.MapPost("/admin/import/cash-flow-statements", async (int year, string period
     return Results.Ok();
 })
 .WithName("ImportCashFlowStatements");
+
+// ── Financial statements ────────────────────────────────────────────────
+
+app.MapGet("/stocks/{ticker}/income-statements", async (string ticker, int? limit, string period, ISender sender, CancellationToken ct) =>
+{
+    var result = await sender.Send(new GetIncomeStatementsQuery(ticker, limit ?? 4, period), ct);
+    if (!result.StockFound) return Results.NotFound();
+    if (!result.ValidPeriod) return Results.BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
+    return Results.Ok(result.Data);
+})
+.WithName("GetIncomeStatements")
+.AllowAnonymous();
+
+app.MapGet("/stocks/{ticker}/balance-sheets", async (string ticker, int? limit, string period, ISender sender, CancellationToken ct) =>
+{
+    var result = await sender.Send(new GetBalanceSheetsQuery(ticker, limit ?? 4, period), ct);
+    if (!result.StockFound) return Results.NotFound();
+    if (!result.ValidPeriod) return Results.BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
+    return Results.Ok(result.Data);
+})
+.WithName("GetBalanceSheets")
+.AllowAnonymous();
+
+app.MapGet("/stocks/{ticker}/cash-flow-statements", async (string ticker, int? limit, string period, ISender sender, CancellationToken ct) =>
+{
+    var result = await sender.Send(new GetCashFlowStatementsQuery(ticker, limit ?? 4, period), ct);
+    if (!result.StockFound) return Results.NotFound();
+    if (!result.ValidPeriod) return Results.BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
+    return Results.Ok(result.Data);
+})
+.WithName("GetCashFlowStatements")
+.AllowAnonymous();
 
 app.Run();

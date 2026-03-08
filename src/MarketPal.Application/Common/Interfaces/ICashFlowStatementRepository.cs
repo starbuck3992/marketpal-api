@@ -6,4 +6,5 @@ public interface ICashFlowStatementRepository : IRepository<CashFlowStatement>
 {
     Task<List<CashFlowStatement>> GetByStockIdsAndPeriodAsync(
         List<Guid> stockIds, int year, string period, CancellationToken ct = default);
+    Task<List<CashFlowStatement>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default);
 }
