@@ -13,5 +13,5 @@ Dockerfile*
 README.md
 .DS_Store
 # Exclude Rider/Windows-style backslash-named bin\Debug directories (created on macOS by JetBrains Rider)
-**/bin\Debug
-**/obj\Debug
+**/bin\\Debug
+**/obj\\Debug
