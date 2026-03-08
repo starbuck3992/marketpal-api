@@ -139,6 +139,172 @@ public class FmpClient : IFmpClient
     WeightedAverageShsOutDil: ParseDecimal(r.WeightedAverageShsOutDil)
 );
 
+    public async Task<List<FmpBalanceSheetData>> GetBulkBalanceSheetsAsync(int year, string period, CancellationToken ct = default)
+    {
+        var url = $"/stable/balance-sheet-statement-bulk?year={year}&period={period}&apikey={_apiKey}";
+        var csvContent = await _httpClient.GetStringAsync(url, ct);
+
+        if (string.IsNullOrWhiteSpace(csvContent))
+            return [];
+
+        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
+        {
+            PrepareHeaderForMatch = args => args.Header.ToLower(),
+            MissingFieldFound = null,
+            HeaderValidated = null,
+            BadDataFound = null
+        };
+
+        using var reader = new StringReader(csvContent);
+        using var csv = new CsvReader(reader, config);
+
+        var records = csv.GetRecords<FmpBalanceSheetResponseDto>().ToList();
+
+        return records.Count == 0
+            ? []
+            : records.Select(MapBalanceSheet).ToList();
+    }
+
+    public async Task<List<FmpCashFlowStatementData>> GetBulkCashFlowStatementsAsync(int year, string period, CancellationToken ct = default)
+    {
+        var url = $"/stable/cash-flow-statement-bulk?year={year}&period={period}&apikey={_apiKey}";
+        var csvContent = await _httpClient.GetStringAsync(url, ct);
+
+        if (string.IsNullOrWhiteSpace(csvContent))
+            return [];
+
+        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
+        {
+            PrepareHeaderForMatch = args => args.Header.ToLower(),
+            MissingFieldFound = null,
+            HeaderValidated = null,
+            BadDataFound = null
+        };
+
+        using var reader = new StringReader(csvContent);
+        using var csv = new CsvReader(reader, config);
+
+        var records = csv.GetRecords<FmpCashFlowStatementResponseDto>().ToList();
+
+        return records.Count == 0
+            ? []
+            : records.Select(MapCashFlowStatement).ToList();
+    }
+
+    private static FmpBalanceSheetData MapBalanceSheet(FmpBalanceSheetResponseDto r) => new(
+        Symbol: r.Symbol,
+        Date: DateOnly.Parse(r.Date, CultureInfo.InvariantCulture),
+        ReportedCurrency: r.ReportedCurrency ?? "USD",
+        Cik: NullIfEmpty(r.Cik),
+        FilingDate: DateOnly.TryParse(r.FilingDate, CultureInfo.InvariantCulture, out var fd) ? fd : default,
+        AcceptedDate: DateTime.TryParse(r.AcceptedDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var ad) ? ad : default,
+        FiscalYear: int.TryParse(r.FiscalYear, out var fy) ? fy : 0,
+        Period: r.Period ?? "FY",
+        CashAndCashEquivalents: ParseDecimal(r.CashAndCashEquivalents),
+        ShortTermInvestments: ParseDecimal(r.ShortTermInvestments),
+        CashAndShortTermInvestments: ParseDecimal(r.CashAndShortTermInvestments),
+        NetReceivables: ParseDecimal(r.NetReceivables),
+        AccountsReceivables: ParseDecimal(r.AccountsReceivables),
+        OtherReceivables: ParseDecimal(r.OtherReceivables),
+        Inventory: ParseDecimal(r.Inventory),
+        Prepaids: ParseDecimal(r.Prepaids),
+        OtherCurrentAssets: ParseDecimal(r.OtherCurrentAssets),
+        TotalCurrentAssets: ParseDecimal(r.TotalCurrentAssets),
+        PropertyPlantEquipmentNet: ParseDecimal(r.PropertyPlantEquipmentNet),
+        Goodwill: ParseDecimal(r.Goodwill),
+        IntangibleAssets: ParseDecimal(r.IntangibleAssets),
+        GoodwillAndIntangibleAssets: ParseDecimal(r.GoodwillAndIntangibleAssets),
+        LongTermInvestments: ParseDecimal(r.LongTermInvestments),
+        TaxAssets: ParseDecimal(r.TaxAssets),
+        OtherNonCurrentAssets: ParseDecimal(r.OtherNonCurrentAssets),
+        TotalNonCurrentAssets: ParseDecimal(r.TotalNonCurrentAssets),
+        OtherAssets: ParseDecimal(r.OtherAssets),
+        TotalAssets: ParseDecimal(r.TotalAssets),
+        TotalPayables: ParseDecimal(r.TotalPayables),
+        AccountPayables: ParseDecimal(r.AccountPayables),
+        OtherPayables: ParseDecimal(r.OtherPayables),
+        AccruedExpenses: ParseDecimal(r.AccruedExpenses),
+        ShortTermDebt: ParseDecimal(r.ShortTermDebt),
+        CapitalLeaseObligationsCurrent: ParseDecimal(r.CapitalLeaseObligationsCurrent),
+        TaxPayables: ParseDecimal(r.TaxPayables),
+        DeferredRevenue: ParseDecimal(r.DeferredRevenue),
+        OtherCurrentLiabilities: ParseDecimal(r.OtherCurrentLiabilities),
+        TotalCurrentLiabilities: ParseDecimal(r.TotalCurrentLiabilities),
+        LongTermDebt: ParseDecimal(r.LongTermDebt),
+        CapitalLeaseObligationsNonCurrent: ParseDecimal(r.CapitalLeaseObligationsNonCurrent),
+        DeferredRevenueNonCurrent: ParseDecimal(r.DeferredRevenueNonCurrent),
+        DeferredTaxLiabilitiesNonCurrent: ParseDecimal(r.DeferredTaxLiabilitiesNonCurrent),
+        OtherNonCurrentLiabilities: ParseDecimal(r.OtherNonCurrentLiabilities),
+        TotalNonCurrentLiabilities: ParseDecimal(r.TotalNonCurrentLiabilities),
+        OtherLiabilities: ParseDecimal(r.OtherLiabilities),
+        CapitalLeaseObligations: ParseDecimal(r.CapitalLeaseObligations),
+        TotalLiabilities: ParseDecimal(r.TotalLiabilities),
+        TreasuryStock: ParseDecimal(r.TreasuryStock),
+        PreferredStock: ParseDecimal(r.PreferredStock),
+        CommonStock: ParseDecimal(r.CommonStock),
+        RetainedEarnings: ParseDecimal(r.RetainedEarnings),
+        AdditionalPaidInCapital: ParseDecimal(r.AdditionalPaidInCapital),
+        AccumulatedOtherComprehensiveIncomeLoss: ParseDecimal(r.AccumulatedOtherComprehensiveIncomeLoss),
+        OtherTotalStockholdersEquity: ParseDecimal(r.OtherTotalStockholdersEquity),
+        TotalStockholdersEquity: ParseDecimal(r.TotalStockholdersEquity),
+        TotalEquity: ParseDecimal(r.TotalEquity),
+        MinorityInterest: ParseDecimal(r.MinorityInterest),
+        TotalLiabilitiesAndTotalEquity: ParseDecimal(r.TotalLiabilitiesAndTotalEquity),
+        TotalInvestments: ParseDecimal(r.TotalInvestments),
+        TotalDebt: ParseDecimal(r.TotalDebt),
+        NetDebt: ParseDecimal(r.NetDebt)
+    );
+
+    private static FmpCashFlowStatementData MapCashFlowStatement(FmpCashFlowStatementResponseDto r) => new(
+        Symbol: r.Symbol,
+        Date: DateOnly.Parse(r.Date, CultureInfo.InvariantCulture),
+        ReportedCurrency: r.ReportedCurrency ?? "USD",
+        Cik: NullIfEmpty(r.Cik),
+        FilingDate: DateOnly.TryParse(r.FilingDate, CultureInfo.InvariantCulture, out var fd) ? fd : default,
+        AcceptedDate: DateTime.TryParse(r.AcceptedDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var ad) ? ad : default,
+        FiscalYear: int.TryParse(r.FiscalYear, out var fy) ? fy : 0,
+        Period: r.Period ?? "FY",
+        NetIncome: ParseDecimal(r.NetIncome),
+        DepreciationAndAmortization: ParseDecimal(r.DepreciationAndAmortization),
+        DeferredIncomeTax: ParseDecimal(r.DeferredIncomeTax),
+        StockBasedCompensation: ParseDecimal(r.StockBasedCompensation),
+        ChangeInWorkingCapital: ParseDecimal(r.ChangeInWorkingCapital),
+        AccountsReceivables: ParseDecimal(r.AccountsReceivables),
+        Inventory: ParseDecimal(r.Inventory),
+        AccountsPayables: ParseDecimal(r.AccountsPayables),
+        OtherWorkingCapital: ParseDecimal(r.OtherWorkingCapital),
+        OtherNonCashItems: ParseDecimal(r.OtherNonCashItems),
+        NetCashProvidedByOperatingActivities: ParseDecimal(r.NetCashProvidedByOperatingActivities),
+        InvestmentsInPropertyPlantAndEquipment: ParseDecimal(r.InvestmentsInPropertyPlantAndEquipment),
+        AcquisitionsNet: ParseDecimal(r.AcquisitionsNet),
+        PurchasesOfInvestments: ParseDecimal(r.PurchasesOfInvestments),
+        SalesMaturitiesOfInvestments: ParseDecimal(r.SalesMaturitiesOfInvestments),
+        OtherInvestingActivities: ParseDecimal(r.OtherInvestingActivities),
+        NetCashProvidedByInvestingActivities: ParseDecimal(r.NetCashProvidedByInvestingActivities),
+        NetDebtIssuance: ParseDecimal(r.NetDebtIssuance),
+        LongTermNetDebtIssuance: ParseDecimal(r.LongTermNetDebtIssuance),
+        ShortTermNetDebtIssuance: ParseDecimal(r.ShortTermNetDebtIssuance),
+        NetStockIssuance: ParseDecimal(r.NetStockIssuance),
+        NetCommonStockIssuance: ParseDecimal(r.NetCommonStockIssuance),
+        CommonStockIssuance: ParseDecimal(r.CommonStockIssuance),
+        CommonStockRepurchased: ParseDecimal(r.CommonStockRepurchased),
+        NetPreferredStockIssuance: ParseDecimal(r.NetPreferredStockIssuance),
+        NetDividendsPaid: ParseDecimal(r.NetDividendsPaid),
+        CommonDividendsPaid: ParseDecimal(r.CommonDividendsPaid),
+        PreferredDividendsPaid: ParseDecimal(r.PreferredDividendsPaid),
+        OtherFinancingActivities: ParseDecimal(r.OtherFinancingActivities),
+        NetCashProvidedByFinancingActivities: ParseDecimal(r.NetCashProvidedByFinancingActivities),
+        EffectOfForexChangesOnCash: ParseDecimal(r.EffectOfForexChangesOnCash),
+        NetChangeInCash: ParseDecimal(r.NetChangeInCash),
+        CashAtEndOfPeriod: ParseDecimal(r.CashAtEndOfPeriod),
+        CashAtBeginningOfPeriod: ParseDecimal(r.CashAtBeginningOfPeriod),
+        OperatingCashFlow: ParseDecimal(r.OperatingCashFlow),
+        CapitalExpenditure: ParseDecimal(r.CapitalExpenditure),
+        FreeCashFlow: ParseDecimal(r.FreeCashFlow),
+        IncomeTaxesPaid: ParseDecimal(r.IncomeTaxesPaid),
+        InterestPaid: ParseDecimal(r.InterestPaid)
+    );
+
     private static decimal ParseDecimal(string? value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.ToLower() == "infinity") return 0m;
@@ -228,4 +394,120 @@ internal class FmpIncomeStatementResponseDto
     public string? EpsDiluted { get; set; }
     public string? WeightedAverageShsOut { get; set; }
     public string? WeightedAverageShsOutDil { get; set; }
+}
+
+internal class FmpBalanceSheetResponseDto
+{
+    public string Date { get; set; } = string.Empty;
+    public string Symbol { get; set; } = string.Empty;
+    public string? ReportedCurrency { get; set; }
+    public string? Cik { get; set; }
+    public string? FilingDate { get; set; }
+    public string? AcceptedDate { get; set; }
+    public string? FiscalYear { get; set; }
+    public string? Period { get; set; }
+    public string? CashAndCashEquivalents { get; set; }
+    public string? ShortTermInvestments { get; set; }
+    public string? CashAndShortTermInvestments { get; set; }
+    public string? NetReceivables { get; set; }
+    public string? AccountsReceivables { get; set; }
+    public string? OtherReceivables { get; set; }
+    public string? Inventory { get; set; }
+    public string? Prepaids { get; set; }
+    public string? OtherCurrentAssets { get; set; }
+    public string? TotalCurrentAssets { get; set; }
+    public string? PropertyPlantEquipmentNet { get; set; }
+    public string? Goodwill { get; set; }
+    public string? IntangibleAssets { get; set; }
+    public string? GoodwillAndIntangibleAssets { get; set; }
+    public string? LongTermInvestments { get; set; }
+    public string? TaxAssets { get; set; }
+    public string? OtherNonCurrentAssets { get; set; }
+    public string? TotalNonCurrentAssets { get; set; }
+    public string? OtherAssets { get; set; }
+    public string? TotalAssets { get; set; }
+    public string? TotalPayables { get; set; }
+    public string? AccountPayables { get; set; }
+    public string? OtherPayables { get; set; }
+    public string? AccruedExpenses { get; set; }
+    public string? ShortTermDebt { get; set; }
+    public string? CapitalLeaseObligationsCurrent { get; set; }
+    public string? TaxPayables { get; set; }
+    public string? DeferredRevenue { get; set; }
+    public string? OtherCurrentLiabilities { get; set; }
+    public string? TotalCurrentLiabilities { get; set; }
+    public string? LongTermDebt { get; set; }
+    public string? CapitalLeaseObligationsNonCurrent { get; set; }
+    public string? DeferredRevenueNonCurrent { get; set; }
+    public string? DeferredTaxLiabilitiesNonCurrent { get; set; }
+    public string? OtherNonCurrentLiabilities { get; set; }
+    public string? TotalNonCurrentLiabilities { get; set; }
+    public string? OtherLiabilities { get; set; }
+    public string? CapitalLeaseObligations { get; set; }
+    public string? TotalLiabilities { get; set; }
+    public string? TreasuryStock { get; set; }
+    public string? PreferredStock { get; set; }
+    public string? CommonStock { get; set; }
+    public string? RetainedEarnings { get; set; }
+    public string? AdditionalPaidInCapital { get; set; }
+    public string? AccumulatedOtherComprehensiveIncomeLoss { get; set; }
+    public string? OtherTotalStockholdersEquity { get; set; }
+    public string? TotalStockholdersEquity { get; set; }
+    public string? TotalEquity { get; set; }
+    public string? MinorityInterest { get; set; }
+    public string? TotalLiabilitiesAndTotalEquity { get; set; }
+    public string? TotalInvestments { get; set; }
+    public string? TotalDebt { get; set; }
+    public string? NetDebt { get; set; }
+}
+
+internal class FmpCashFlowStatementResponseDto
+{
+    public string Date { get; set; } = string.Empty;
+    public string Symbol { get; set; } = string.Empty;
+    public string? ReportedCurrency { get; set; }
+    public string? Cik { get; set; }
+    public string? FilingDate { get; set; }
+    public string? AcceptedDate { get; set; }
+    public string? FiscalYear { get; set; }
+    public string? Period { get; set; }
+    public string? NetIncome { get; set; }
+    public string? DepreciationAndAmortization { get; set; }
+    public string? DeferredIncomeTax { get; set; }
+    public string? StockBasedCompensation { get; set; }
+    public string? ChangeInWorkingCapital { get; set; }
+    public string? AccountsReceivables { get; set; }
+    public string? Inventory { get; set; }
+    public string? AccountsPayables { get; set; }
+    public string? OtherWorkingCapital { get; set; }
+    public string? OtherNonCashItems { get; set; }
+    public string? NetCashProvidedByOperatingActivities { get; set; }
+    public string? InvestmentsInPropertyPlantAndEquipment { get; set; }
+    public string? AcquisitionsNet { get; set; }
+    public string? PurchasesOfInvestments { get; set; }
+    public string? SalesMaturitiesOfInvestments { get; set; }
+    public string? OtherInvestingActivities { get; set; }
+    public string? NetCashProvidedByInvestingActivities { get; set; }
+    public string? NetDebtIssuance { get; set; }
+    public string? LongTermNetDebtIssuance { get; set; }
+    public string? ShortTermNetDebtIssuance { get; set; }
+    public string? NetStockIssuance { get; set; }
+    public string? NetCommonStockIssuance { get; set; }
+    public string? CommonStockIssuance { get; set; }
+    public string? CommonStockRepurchased { get; set; }
+    public string? NetPreferredStockIssuance { get; set; }
+    public string? NetDividendsPaid { get; set; }
+    public string? CommonDividendsPaid { get; set; }
+    public string? PreferredDividendsPaid { get; set; }
+    public string? OtherFinancingActivities { get; set; }
+    public string? NetCashProvidedByFinancingActivities { get; set; }
+    public string? EffectOfForexChangesOnCash { get; set; }
+    public string? NetChangeInCash { get; set; }
+    public string? CashAtEndOfPeriod { get; set; }
+    public string? CashAtBeginningOfPeriod { get; set; }
+    public string? OperatingCashFlow { get; set; }
+    public string? CapitalExpenditure { get; set; }
+    public string? FreeCashFlow { get; set; }
+    public string? IncomeTaxesPaid { get; set; }
+    public string? InterestPaid { get; set; }
 }
