@@ -122,6 +122,17 @@ desktop.ini
 # **/Migrations/
 
 # ========================
+# AI Tools
+# ========================
+.claude/
+
+# ========================
+# Rider backslash directories (macOS artifact)
+# ========================
+**/bin\\Debug/
+**/obj\\Debug/
+
+# ========================
 # Logs
 # ========================
 *.log
