@@ -20,4 +20,13 @@ public class CashFlowStatementRepository : RepositoryBase<CashFlowStatement>, IC
             .Where(c => stockIds.Contains(c.StockId) && c.FiscalYear == year && c.Period == period)
             .ToListAsync(ct);
     }
+
+    public async Task<List<CashFlowStatement>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
+    {
+        return await _context.CashFlowStatements
+            .Where(c => c.StockId == stockId && periods.Contains(c.Period))
+            .OrderByDescending(c => c.Date)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
 }

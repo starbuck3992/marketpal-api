@@ -20,4 +20,13 @@ public class BalanceSheetRepository : RepositoryBase<BalanceSheet>, IBalanceShee
             .Where(b => stockIds.Contains(b.StockId) && b.FiscalYear == year && b.Period == period)
             .ToListAsync(ct);
     }
+
+    public async Task<List<BalanceSheet>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
+    {
+        return await _context.BalanceSheets
+            .Where(b => b.StockId == stockId && periods.Contains(b.Period))
+            .OrderByDescending(b => b.Date)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
 }

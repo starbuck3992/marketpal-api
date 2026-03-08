@@ -19,4 +19,13 @@ public class IncomeStatementRepository : RepositoryBase<IncomeStatement>, IIncom
             .Where(i => stockIds.Contains(i.StockId) && i.FiscalYear == year && i.Period == period)
             .ToListAsync(ct);
     }
+
+    public async Task<List<IncomeStatement>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
+    {
+        return await _context.IncomeStatements
+            .Where(i => i.StockId == stockId && periods.Contains(i.Period))
+            .OrderByDescending(i => i.Date)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
 }
