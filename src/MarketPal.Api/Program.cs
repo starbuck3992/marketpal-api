@@ -1,6 +1,8 @@
 using MarketPal.Application;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
+using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
+using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.SearchStocks;
@@ -82,5 +84,19 @@ app.MapPost("/admin/import/income-statements", async (int year, string period, I
     return Results.Ok();
 })
 .WithName("ImportIncomeStatements");
+
+app.MapPost("/admin/import/balance-sheets", async (int year, string period, ISender sender, CancellationToken ct) =>
+{
+    await sender.Send(new ImportBulkBalanceSheetsCommand(year, period), ct);
+    return Results.Ok();
+})
+.WithName("ImportBalanceSheets");
+
+app.MapPost("/admin/import/cash-flow-statements", async (int year, string period, ISender sender, CancellationToken ct) =>
+{
+    await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
+    return Results.Ok();
+})
+.WithName("ImportCashFlowStatements");
 
 app.Run();
