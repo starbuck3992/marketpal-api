@@ -133,10 +133,10 @@ public class FmpClient : IFmpClient
     NetIncome: ParseDecimal(r.NetIncome),
     NetIncomeDeductions: ParseDecimal(r.NetIncomeDeductions),
     BottomLineNetIncome: ParseDecimal(r.BottomLineNetIncome),
-    Eps: ParseDecimal(r.Eps),
-    EpsDiluted: ParseDecimal(r.EpsDiluted),
-    WeightedAverageShsOut: ParseDecimal(r.WeightedAverageShsOut),
-    WeightedAverageShsOutDil: ParseDecimal(r.WeightedAverageShsOutDil)
+    Eps: ParseDecimal(r.Eps, 18, 6),
+    EpsDiluted: ParseDecimal(r.EpsDiluted, 18, 6),
+    WeightedAverageShsOut: ParseDecimal(r.WeightedAverageShsOut, 24, 0),
+    WeightedAverageShsOutDil: ParseDecimal(r.WeightedAverageShsOutDil, 24, 0)
 );
 
     public async Task<List<FmpBalanceSheetData>> GetBulkBalanceSheetsAsync(int year, string period, CancellationToken ct = default)
@@ -305,19 +305,36 @@ public class FmpClient : IFmpClient
         InterestPaid: ParseDecimal(r.InterestPaid)
     );
 
-    private static decimal ParseDecimal(string? value)
+    private static decimal ParseDecimal(string? value, int precision = 24, int scale = 2)
     {
         if (string.IsNullOrWhiteSpace(value) || value.ToLower() == "infinity") return 0m;
         try
         {
-            return decimal.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            var parsed = decimal.Parse(value, NumberStyles.Float, CultureInfo.InvariantCulture);
+            return ClampToPrecision(parsed, precision, scale);
         }
-        catch (Exception e)
+        catch
         {
-            Console.WriteLine(e);
-            throw;
+            return 0m;
         }
+    }
 
+    private static decimal ClampToPrecision(decimal value, int precision, int scale)
+    {
+        var valueIn = value;
+        value = Math.Round(value, scale, MidpointRounding.AwayFromZero);
+
+        var max = 1m;
+        for (var i = 0; i < precision - scale; i++) max *= 10;
+        max -= new decimal(1, 0, 0, false, (byte)scale); // smallest unit: 0.01 for scale=2, 0.000001 for scale=6
+
+        if (value > max) return max;
+        if (value < -max) return -max;
+        
+        // TODO testing
+        if (valueIn != value)
+            Console.WriteLine();
+        return value;
     }
 
     private static string? NullIfEmpty(string? value) =>
