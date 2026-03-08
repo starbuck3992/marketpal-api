@@ -10,11 +10,13 @@ namespace MarketPal.Api.Controllers;
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
+    public const int DefaultLimit = 5;
+    
     [HttpGet("income-statements")]
     public async Task<IActionResult> GetIncomeStatements(
         string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
     {
-        var result = await sender.Send(new GetIncomeStatementsQuery(ticker, limit ?? 4, period), ct);
+        var result = await sender.Send(new GetIncomeStatementsQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -24,7 +26,7 @@ public class FinancialsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetBalanceSheets(
         string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
     {
-        var result = await sender.Send(new GetBalanceSheetsQuery(ticker, limit ?? 4, period), ct);
+        var result = await sender.Send(new GetBalanceSheetsQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -34,7 +36,7 @@ public class FinancialsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetCashFlowStatements(
         string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
     {
-        var result = await sender.Send(new GetCashFlowStatementsQuery(ticker, limit ?? 4, period), ct);
+        var result = await sender.Send(new GetCashFlowStatementsQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
