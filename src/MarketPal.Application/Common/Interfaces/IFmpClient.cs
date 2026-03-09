@@ -11,4 +11,6 @@ public interface IFmpClient
     Task<List<FmpBalanceSheetData>> GetBulkBalanceSheetsAsync(int year, string period, CancellationToken ct = default);
 
     Task<List<FmpCashFlowStatementData>> GetBulkCashFlowStatementsAsync(int year, string period, CancellationToken ct = default);
+    
+    Task<List<FmpKeyMetricsTtmData>> GetBulkKeyMetricsTtmAsync(CancellationToken ct = default);
 }
