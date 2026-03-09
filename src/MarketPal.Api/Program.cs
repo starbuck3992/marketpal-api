@@ -11,22 +11,17 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddCors(options =>
 {
+    var allowedOrigins = builder.Configuration
+        .GetSection("Cors:AllowedOrigins")
+        .Get<string[]>() ?? [];
+
     options.AddPolicy("Frontend", policy =>
     {
-        // if (builder.Environment.IsDevelopment()) // TODO use only in development later
-        if (true)
-        {
-            // Allow any localhost port — convenient when running multiple apps simultaneously
-            policy.SetIsOriginAllowed(origin => new Uri(origin).Host == "localhost")
-                  .AllowAnyHeader()
-                  .AllowAnyMethod();
-        }
-
-        var allowedOrigins = builder.Configuration
-            .GetSection("Cors:AllowedOrigins")
-            .Get<string[]>() ?? [];
-
-        policy.WithOrigins(allowedOrigins)
+        policy.SetIsOriginAllowed(origin =>
+            {
+                var host = new Uri(origin).Host;
+                return host == "localhost" || allowedOrigins.Contains(origin);
+            })
             .AllowAnyHeader()
             .AllowAnyMethod();
     });
