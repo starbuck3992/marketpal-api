@@ -1,5 +1,6 @@
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
+using MarketPal.Application.Common.Models.FmpClient;
 using MarketPal.Domain.Financials;
 using MediatR;
 

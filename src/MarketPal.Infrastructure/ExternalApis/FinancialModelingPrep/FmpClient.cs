@@ -3,6 +3,7 @@ using CsvHelper;
 using CsvHelper.Configuration;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
+using MarketPal.Application.Common.Models.FmpClient;
 using Microsoft.Extensions.Configuration;
 
 namespace MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
@@ -321,7 +322,6 @@ public class FmpClient : IFmpClient
 
     private static decimal ClampToPrecision(decimal value, int precision, int scale)
     {
-        var valueIn = value;
         value = Math.Round(value, scale, MidpointRounding.AwayFromZero);
 
         var max = 1m;
@@ -331,9 +331,6 @@ public class FmpClient : IFmpClient
         if (value > max) return max;
         if (value < -max) return -max;
         
-        // TODO testing
-        if (valueIn != value)
-            Console.WriteLine();
         return value;
     }
 

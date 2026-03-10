@@ -1,4 +1,4 @@
-namespace MarketPal.Application.Common.Models;
+namespace MarketPal.Application.Common.Models.FmpClient;
 
 public record FmpCompanyProfileData(
     string Symbol,
