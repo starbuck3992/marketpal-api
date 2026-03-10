@@ -1,4 +1,5 @@
 using MarketPal.Application.Common.Models;
+using MarketPal.Application.Common.Models.FmpClient;
 
 namespace MarketPal.Application.Common.Interfaces;
 
