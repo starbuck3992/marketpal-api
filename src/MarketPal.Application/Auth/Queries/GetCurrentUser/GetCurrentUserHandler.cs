@@ -1,0 +1,21 @@
+using MarketPal.Application.Auth.Dtos;
+using MarketPal.Application.Common.Interfaces;
+using MediatR;
+
+namespace MarketPal.Application.Auth.Queries.GetCurrentUser;
+
+public class GetCurrentUserHandler(IUserRepository userRepository)
+    : IRequestHandler<GetCurrentUserQuery, CurrentUserDto?>
+{
+    public async Task<CurrentUserDto?> Handle(GetCurrentUserQuery request, CancellationToken ct)
+    {
+        var user = await userRepository.GetByIdAsync(request.UserId, ct);
+        if (user is null) return null;
+
+        var avatarUrl = user.Avatar is not null
+            ? $"https://cdn.discordapp.com/avatars/{user.DiscordId}/{user.Avatar}.png"
+            : null;
+
+        return new CurrentUserDto(user.Id, user.DiscordId, user.Username, user.GlobalName, avatarUrl, user.Tier);
+    }
+}

@@ -1,4 +1,6 @@
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Infrastructure.Auth;
+using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
@@ -23,12 +25,22 @@ public static class DependencyInjection
         services.AddScoped<IBalanceSheetRepository, BalanceSheetRepository>();
         services.AddScoped<ICashFlowStatementRepository, CashFlowStatementRepository>();
 
+        services.AddScoped<IUserRepository, UserRepository>();
+
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
                                          ?? "https://financialmodelingprep.com");
         });
-            
+
+        services.AddHttpClient<IDiscordAuthService, DiscordAuthService>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["discord:BaseUrl"] 
+                                         ?? "https://discord.com");
+        });
+
+        services.AddSingleton<IJwtService, JwtService>();
+
         return services;
     }
 }

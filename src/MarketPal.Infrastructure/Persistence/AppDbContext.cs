@@ -1,3 +1,4 @@
+using MarketPal.Domain.Auth;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,9 @@ public class AppDbContext : DbContext
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
     }
+
+    // Auth schema
+    public DbSet<User> Users => Set<User>();
 
     // Market schema
     public DbSet<Stock> Stocks => Set<Stock>();
