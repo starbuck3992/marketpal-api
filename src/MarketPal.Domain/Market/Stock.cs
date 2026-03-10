@@ -30,4 +30,6 @@ public class Stock : BaseEntity
     public List<IncomeStatement> IncomeStatements { get; set; } = [];
     public List<BalanceSheet> BalanceSheets { get; set; } = [];
     public List<CashFlowStatement> CashFlowStatements { get; set; } = [];
+    
+    public KeyMetricsTtm? KeyMetricsTtm { get; set; }
 }

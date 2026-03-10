@@ -3,6 +3,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
+using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -41,6 +42,13 @@ public class AdminImportController(ISender sender) : ControllerBase
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
         await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
+        return Ok();
+    }
+    
+    [HttpPost("key-metrics-ttm")]
+    public async Task<IActionResult> ImportKeyMetricsTtm(CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
         return Ok();
     }
 }
