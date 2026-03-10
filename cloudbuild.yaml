@@ -6,9 +6,9 @@ steps:
       - '--platform'
       - 'linux/amd64'
       - '-t'
-      - '${_REGISTRY}/${_API_SERVICE}/${_API_SERVICE}:${SHORT_SHA}'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}:${SHORT_SHA}'
       - '-t'
-      - '${_REGISTRY}/${_API_SERVICE}/${_API_SERVICE}:latest'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}:latest'
       - '.'
 
   # Push to Artifact Registry
@@ -16,7 +16,7 @@ steps:
     args:
       - 'push'
       - '--all-tags'
-      - '${_REGISTRY}/${_API_SERVICE}/${_API_SERVICE}'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}'
 
   # Deploy to Cloud Run
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
@@ -26,7 +26,7 @@ steps:
       - 'deploy'
       - '${_API_SERVICE}'
       - '--image'
-      - '${_REGISTRY}/${_API_SERVICE}/${_API_SERVICE}:${SHORT_SHA}'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}:${SHORT_SHA}'
       - '--region'
       - '${_REGION}'
       - '--platform'
@@ -39,6 +39,7 @@ steps:
 substitutions:
   _REGION: us-central1
   _REGISTRY: us-central1-docker.pkg.dev/marketpal-dev
+  _REGISTRY_PACKAGE: api
   _API_SERVICE: marketpal-api
   _CLOUD_SQL_INSTANCE: marketpal-dev:us-central1:marketpal-db
 
