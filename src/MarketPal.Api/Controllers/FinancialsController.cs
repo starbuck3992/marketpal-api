@@ -2,15 +2,17 @@ using MarketPal.Application.Financials.Queries.GetBalanceSheets;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
+// [Authorize] // TODO Add auth
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
-    public const int DefaultLimit = 5;
+    private const int DefaultLimit = 5;
     
     [HttpGet("income-statements")]
     public async Task<IActionResult> GetIncomeStatements(
