@@ -367,6 +367,38 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpStockNewsData>> GetStockNewsAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/stable/news/stock-latest?page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockNewsResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(r => new FmpStockNewsData(
+                Symbol: r.Symbol ?? string.Empty,
+                PublishedDate: DateTime.TryParse(r.PublishedDate, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var pd) ? pd : default,
+                Publisher: r.Publisher ?? string.Empty,
+                Title: r.Title ?? string.Empty,
+                Image: NullIfEmpty(r.Image),
+                Site: r.Site ?? string.Empty,
+                Text: NullIfEmpty(r.Text),
+                Url: r.Url ?? string.Empty
+            )).Where(x => !string.IsNullOrEmpty(x.Symbol) && !string.IsNullOrEmpty(x.Url))
+              .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private static decimal ParseDecimal(string? value, int precision = 24, int scale = 2)
     {
         if (string.IsNullOrWhiteSpace(value) || value.ToLower() == "infinity") return 0m;
@@ -740,6 +772,18 @@ internal class FmpKeyMetricsTtmResponseDto
     public string? NetCurrentAssetValueTTM { get; set; }
     public string? GrahamNumberTTM { get; set; }
     public string? GrahamNetNetTTM { get; set; }
+}
+
+internal class FmpStockNewsResponseDto
+{
+    public string? Symbol { get; set; }
+    public string? PublishedDate { get; set; }
+    public string? Publisher { get; set; }
+    public string? Title { get; set; }
+    public string? Image { get; set; }
+    public string? Site { get; set; }
+    public string? Text { get; set; }
+    public string? Url { get; set; }
 }
 
 internal class FmpRevenueSegmentationResponseDto

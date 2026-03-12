@@ -20,4 +20,7 @@ public interface IFmpClient
 
     Task<List<FmpRevenueGeographicSegmentationData>> GetRevenueGeographicSegmentationAsync(
         string symbol, string period = "annual", CancellationToken ct = default);
+
+    Task<List<FmpStockNewsData>> GetStockNewsAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default);
 }

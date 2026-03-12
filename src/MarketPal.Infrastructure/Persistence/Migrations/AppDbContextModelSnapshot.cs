@@ -1184,6 +1184,62 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("stock_quotes", "market");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.News.StockNews", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Image")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTime>("PublishedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Publisher")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Site")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.HasIndex("StockId", "PublishedDate");
+
+                    b.ToTable("stock_news", "news");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.BalanceSheet", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
@@ -1272,6 +1328,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.News.StockNews", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("News")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Market.Stock", b =>
                 {
                     b.Navigation("BalanceSheets");
@@ -1281,6 +1348,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("IncomeStatements");
 
                     b.Navigation("KeyMetricsTtm");
+
+                    b.Navigation("News");
 
                     b.Navigation("Profile");
 

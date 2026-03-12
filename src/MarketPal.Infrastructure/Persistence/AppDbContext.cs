@@ -1,6 +1,7 @@
 using MarketPal.Domain.Auth;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
+using MarketPal.Domain.News;
 using Microsoft.EntityFrameworkCore;
 
 namespace MarketPal.Infrastructure.Persistence;
@@ -26,6 +27,9 @@ public class AppDbContext : DbContext
     public DbSet<KeyMetricsTtm> KeyMetricsTtm => Set<KeyMetricsTtm>();
     public DbSet<RevenueProductSegmentation> RevenueProductSegmentations => Set<RevenueProductSegmentation>();
     public DbSet<RevenueGeographicSegmentation> RevenueGeographicSegmentations => Set<RevenueGeographicSegmentation>();
+
+    // News schema
+    public DbSet<StockNews> StockNews => Set<StockNews>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

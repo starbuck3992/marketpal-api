@@ -1,5 +1,6 @@
 using MarketPal.Domain.Common;
 using MarketPal.Domain.Financials;
+using MarketPal.Domain.News;
 
 namespace MarketPal.Domain.Market;
 
@@ -34,4 +35,7 @@ public class Stock : BaseEntity
     public List<RevenueGeographicSegmentation> RevenueGeographicSegmentations { get; set; } = [];
     
     public KeyMetricsTtm? KeyMetricsTtm { get; set; }
+
+    // Navigation properties — News
+    public List<StockNews> News { get; set; } = [];
 }
