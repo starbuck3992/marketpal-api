@@ -917,6 +917,53 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("key_metrics_ttm", "financials");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.RevenueGeographicSegmentation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FiscalYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<string>("ReportedCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Revenue")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<string>("SegmentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId", "FiscalYear", "Period", "SegmentName")
+                        .IsUnique();
+
+                    b.ToTable("revenue_geographic_segmentation", "financials");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.RevenueProductSegmentation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1181,6 +1228,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.RevenueGeographicSegmentation", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("RevenueGeographicSegmentations")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.RevenueProductSegmentation", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
@@ -1227,6 +1285,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Profile");
 
                     b.Navigation("Quote");
+
+                    b.Navigation("RevenueGeographicSegmentations");
 
                     b.Navigation("RevenueProductSegmentations");
                 });
