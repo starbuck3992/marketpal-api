@@ -30,6 +30,7 @@ public class AppDbContext : DbContext
 
     // News schema
     public DbSet<StockNews> StockNews => Set<StockNews>();
+    public DbSet<PressRelease> PressReleases => Set<PressRelease>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
