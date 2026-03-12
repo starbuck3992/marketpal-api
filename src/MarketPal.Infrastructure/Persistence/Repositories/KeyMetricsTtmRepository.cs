@@ -13,6 +13,13 @@ public class KeyMetricsTtmRepository : RepositoryBase<KeyMetricsTtm>, IKeyMetric
         _context = context;
     }
 
+    public async Task<KeyMetricsTtm?> GetByStockIdAsync(Guid stockId, CancellationToken ct = default)
+    {
+        return await _context.KeyMetricsTtm
+            .AsNoTracking()
+            .FirstOrDefaultAsync(k => k.StockId == stockId, ct);
+    }
+
     public async Task<List<KeyMetricsTtm>> GetByStockIdsAsync(List<Guid> stockIds, CancellationToken ct = default)
     {
         return await _context.KeyMetricsTtm
