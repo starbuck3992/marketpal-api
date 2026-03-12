@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IBalanceSheetRepository, BalanceSheetRepository>();
         services.AddScoped<ICashFlowStatementRepository, CashFlowStatementRepository>();
         services.AddScoped<IKeyMetricsTtmRepository, KeyMetricsTtmRepository>();
+        services.AddScoped<IRevenueProductSegmentationRepository, RevenueProductSegmentationRepository>();
 
         services.AddScoped<IUserRepository, UserRepository>();
 

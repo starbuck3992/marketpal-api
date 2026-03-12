@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using CsvHelper;
 using CsvHelper.Configuration;
 using MarketPal.Application.Common.Interfaces;
@@ -305,6 +306,36 @@ public class FmpClient : IFmpClient
         IncomeTaxesPaid: ParseDecimal(r.IncomeTaxesPaid),
         InterestPaid: ParseDecimal(r.InterestPaid)
     );
+
+    public async Task<List<FmpRevenueProductSegmentationData>> GetRevenueProductSegmentationAsync(
+        string symbol, string period = "annual", CancellationToken ct = default)
+    {
+        var url = $"/stable/revenue-product-segmentation?symbol={symbol}&period={period}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpRevenueSegmentationResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(item => new FmpRevenueProductSegmentationData(
+                Symbol: item.Symbol,
+                FiscalYear: item.FiscalYear,
+                Period: item.Period,
+                ReportedCurrency: item.ReportedCurrency,
+                Date: DateOnly.Parse(item.Date),
+                Data: item.Data?.ToDictionary(
+                    kv => kv.Key,
+                    kv => ClampToPrecision(kv.Value, 24, 2)) ?? new Dictionary<string, decimal>()
+            )).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
 
     private static decimal ParseDecimal(string? value, int precision = 24, int scale = 2)
     {
@@ -679,4 +710,14 @@ internal class FmpKeyMetricsTtmResponseDto
     public string? NetCurrentAssetValueTTM { get; set; }
     public string? GrahamNumberTTM { get; set; }
     public string? GrahamNetNetTTM { get; set; }
+}
+
+internal class FmpRevenueSegmentationResponseDto
+{
+    public string Symbol { get; set; } = string.Empty;
+    public int FiscalYear { get; set; }
+    public string Period { get; set; } = string.Empty;
+    public string? ReportedCurrency { get; set; }
+    public string Date { get; set; } = string.Empty;
+    public Dictionary<string, decimal>? Data { get; set; }
 }
