@@ -4,6 +4,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
+using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -52,4 +53,11 @@ public class AdminImportController(ISender sender) : ControllerBase
         return Ok();
     }
 
+    [HttpPost("stock-news")]
+    public async Task<IActionResult> ImportStockNews(
+        [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
+    {
+        await sender.Send(new ImportStockNewsCommand(page ?? 0, limit ?? 100), ct);
+        return Ok();
+    }
 }
