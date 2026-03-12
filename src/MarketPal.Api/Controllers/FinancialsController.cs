@@ -1,4 +1,5 @@
 using MarketPal.Application.Financials.Queries.GetBalanceSheets;
+using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
@@ -65,6 +66,16 @@ public class FinancialsController(ISender sender) : ControllerBase
             new GetRevenueGeographicSegmentationQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use annual or quarter.");
+        return Ok(result.Data);
+    }
+
+    [HttpGet("insider-trading")]
+    public async Task<IActionResult> GetInsiderTrades(
+        string ticker, [FromQuery] int? limit, [FromQuery] int? page, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetInsiderTradesQuery(ticker, limit ?? 20, page ?? 0), ct);
+        if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
 }
