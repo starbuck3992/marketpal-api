@@ -10,13 +10,9 @@ public class ImportBulkCompanyProfilesHandler : IRequestHandler<ImportBulkCompan
 {
     private readonly IFmpClient _fmpClient;
     private readonly IStockRepository _stockRepository;
-    // private readonly ICompanyProfileRepository _companyProfileRepository;
-    // private readonly IStockQuoteRepository _stockQuoteRepository;
     
     public ImportBulkCompanyProfilesHandler(IFmpClient fmpClient,
         IStockRepository stockRepository
-        // ICompanyProfileRepository companyProfileRepository,
-        // IStockQuoteRepository stockQuoteRepository
         )
     {
         _fmpClient = fmpClient;
