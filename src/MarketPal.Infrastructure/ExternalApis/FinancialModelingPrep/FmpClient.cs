@@ -337,6 +337,36 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpRevenueGeographicSegmentationData>> GetRevenueGeographicSegmentationAsync(
+        string symbol, string period = "annual", CancellationToken ct = default)
+    {
+        var url = $"/stable/revenue-geographic-segmentation?symbol={symbol}&period={period}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpRevenueSegmentationResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(item => new FmpRevenueGeographicSegmentationData(
+                Symbol: item.Symbol,
+                FiscalYear: item.FiscalYear,
+                Period: item.Period,
+                ReportedCurrency: item.ReportedCurrency,
+                Date: DateOnly.Parse(item.Date),
+                Data: item.Data?.ToDictionary(
+                    kv => kv.Key,
+                    kv => ClampToPrecision(kv.Value, 24, 2)) ?? new Dictionary<string, decimal>()
+            )).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private static decimal ParseDecimal(string? value, int precision = 24, int scale = 2)
     {
         if (string.IsNullOrWhiteSpace(value) || value.ToLower() == "infinity") return 0m;
