@@ -23,4 +23,7 @@ public interface IFmpClient
 
     Task<List<FmpStockNewsData>> GetStockNewsAsync(
         int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpPressReleaseData>> GetPressReleasesAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default);
 }

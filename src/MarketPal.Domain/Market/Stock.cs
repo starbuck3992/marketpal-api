@@ -38,4 +38,5 @@ public class Stock : BaseEntity
 
     // Navigation properties — News
     public List<StockNews> News { get; set; } = [];
+    public List<PressRelease> PressReleases { get; set; } = [];
 }

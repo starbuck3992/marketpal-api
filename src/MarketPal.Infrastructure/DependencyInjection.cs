@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IRevenueGeographicSegmentationRepository, RevenueGeographicSegmentationRepository>();
 
         services.AddScoped<IStockNewsRepository, StockNewsRepository>();
+        services.AddScoped<IPressReleaseRepository, PressReleaseRepository>();
 
         services.AddScoped<IUserRepository, UserRepository>();
 
