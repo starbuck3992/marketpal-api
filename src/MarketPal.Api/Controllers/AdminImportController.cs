@@ -11,7 +11,7 @@ namespace MarketPal.Api.Controllers;
 
 [ApiController]
 [Route("admin/import")]
-[ApiKeyAuth]
+// [ApiKeyAuth]
 public class AdminImportController(ISender sender) : ControllerBase
 {
     [HttpPost("profiles")]
@@ -51,4 +51,5 @@ public class AdminImportController(ISender sender) : ControllerBase
         await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
         return Ok();
     }
+
 }

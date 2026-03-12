@@ -1,6 +1,7 @@
 using MarketPal.Application.Financials.Queries.GetBalanceSheets;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
+using MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +42,17 @@ public class FinancialsController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetCashFlowStatementsQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
+        return Ok(result.Data);
+    }
+
+    [HttpGet("revenue-product-segmentation")]
+    public async Task<IActionResult> GetRevenueProductSegmentation(
+        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetRevenueProductSegmentationQuery(ticker, limit ?? DefaultLimit, period), ct);
+        if (!result.StockFound) return NotFound();
+        if (!result.ValidPeriod) return BadRequest("Invalid period. Use annual or quarter.");
         return Ok(result.Data);
     }
 }

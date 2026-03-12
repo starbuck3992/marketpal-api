@@ -24,6 +24,7 @@ public class AppDbContext : DbContext
     public DbSet<BalanceSheet> BalanceSheets => Set<BalanceSheet>();
     public DbSet<CashFlowStatement> CashFlowStatements => Set<CashFlowStatement>();
     public DbSet<KeyMetricsTtm> KeyMetricsTtm => Set<KeyMetricsTtm>();
+    public DbSet<RevenueProductSegmentation> RevenueProductSegmentations => Set<RevenueProductSegmentation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

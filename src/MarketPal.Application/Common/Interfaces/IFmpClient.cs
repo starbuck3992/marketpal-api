@@ -14,4 +14,7 @@ public interface IFmpClient
     Task<List<FmpCashFlowStatementData>> GetBulkCashFlowStatementsAsync(int year, string period, CancellationToken ct = default);
     
     Task<List<FmpKeyMetricsTtmData>> GetBulkKeyMetricsTtmAsync(CancellationToken ct = default);
+
+    Task<List<FmpRevenueProductSegmentationData>> GetRevenueProductSegmentationAsync(
+        string symbol, string period = "annual", CancellationToken ct = default);
 }
