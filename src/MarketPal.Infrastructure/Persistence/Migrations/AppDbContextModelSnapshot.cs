@@ -707,6 +707,95 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("income_statements", "financials");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.InsiderTrade", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AcquisitionOrDisposition")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<string>("CompanyCik")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DirectOrIndirect")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<DateTime>("FilingDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FormType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("ReportingCik")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ReportingName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("SecuritiesOwned")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SecuritiesTransacted")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SecurityName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TypeOfOwner")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.HasIndex("StockId", "TransactionDate");
+
+                    b.ToTable("insider_trades", "financials");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.KeyMetricsTtm", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1329,6 +1418,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.InsiderTrade", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("InsiderTrades")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.KeyMetricsTtm", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
@@ -1413,6 +1513,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("CashFlowStatements");
 
                     b.Navigation("IncomeStatements");
+
+                    b.Navigation("InsiderTrades");
 
                     b.Navigation("KeyMetricsTtm");
 
