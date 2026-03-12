@@ -28,6 +28,8 @@ public static class DependencyInjection
         services.AddScoped<IRevenueProductSegmentationRepository, RevenueProductSegmentationRepository>();
         services.AddScoped<IRevenueGeographicSegmentationRepository, RevenueGeographicSegmentationRepository>();
 
+        services.AddScoped<IStockNewsRepository, StockNewsRepository>();
+
         services.AddScoped<IUserRepository, UserRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
