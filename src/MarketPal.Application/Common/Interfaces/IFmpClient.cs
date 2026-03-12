@@ -26,4 +26,10 @@ public interface IFmpClient
 
     Task<List<FmpPressReleaseData>> GetPressReleasesAsync(
         int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpInsiderTradeData>> GetInsiderTradingLatestAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpInsiderTradeData>> GetInsiderTradingSearchAsync(
+        string symbol, int page = 0, int limit = 100, CancellationToken ct = default);
 }

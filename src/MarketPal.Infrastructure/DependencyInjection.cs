@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IKeyMetricsTtmRepository, KeyMetricsTtmRepository>();
         services.AddScoped<IRevenueProductSegmentationRepository, RevenueProductSegmentationRepository>();
         services.AddScoped<IRevenueGeographicSegmentationRepository, RevenueGeographicSegmentationRepository>();
+        services.AddScoped<IInsiderTradeRepository, InsiderTradeRepository>();
 
         services.AddScoped<IStockNewsRepository, StockNewsRepository>();
         services.AddScoped<IPressReleaseRepository, PressReleaseRepository>();

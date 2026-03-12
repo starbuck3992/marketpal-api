@@ -431,6 +431,73 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpInsiderTradeData>> GetInsiderTradingLatestAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/stable/insider-trading/latest?page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInsiderTradeResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(MapInsiderTrade)
+                .Where(x => !string.IsNullOrEmpty(x.Symbol) && !string.IsNullOrEmpty(x.Url))
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<List<FmpInsiderTradeData>> GetInsiderTradingSearchAsync(
+        string symbol, int page = 0, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/stable/insider-trading/search?symbol={symbol}&page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInsiderTradeResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(MapInsiderTrade)
+                .Where(x => !string.IsNullOrEmpty(x.Symbol) && !string.IsNullOrEmpty(x.Url))
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private static FmpInsiderTradeData MapInsiderTrade(FmpInsiderTradeResponseDto r) => new(
+        Symbol: r.Symbol ?? string.Empty,
+        FilingDate: DateTime.TryParse(r.FilingDate, CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var fd) ? fd : default,
+        TransactionDate: DateTime.TryParse(r.TransactionDate, CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var td) ? td : default,
+        ReportingCik: r.ReportingCik ?? string.Empty,
+        CompanyCik: NullIfEmpty(r.CompanyCik),
+        TransactionType: r.TransactionType ?? string.Empty,
+        SecuritiesOwned: r.SecuritiesOwned ?? 0,
+        ReportingName: r.ReportingName ?? string.Empty,
+        TypeOfOwner: r.TypeOfOwner ?? string.Empty,
+        AcquisitionOrDisposition: r.AcquisitionOrDisposition ?? string.Empty,
+        DirectOrIndirect: r.DirectOrIndirect ?? string.Empty,
+        FormType: r.FormType ?? string.Empty,
+        SecuritiesTransacted: r.SecuritiesTransacted ?? 0,
+        Price: r.Price ?? 0m,
+        SecurityName: NullIfEmpty(r.SecurityName),
+        Url: r.Url ?? string.Empty
+    );
+
     private static decimal ParseDecimal(string? value, int precision = 24, int scale = 2)
     {
         if (string.IsNullOrWhiteSpace(value) || value.ToLower() == "infinity") return 0m;
@@ -815,6 +882,26 @@ internal class FmpStockNewsResponseDto
     public string? Image { get; set; }
     public string? Site { get; set; }
     public string? Text { get; set; }
+    public string? Url { get; set; }
+}
+
+internal class FmpInsiderTradeResponseDto
+{
+    public string? Symbol { get; set; }
+    public string? FilingDate { get; set; }
+    public string? TransactionDate { get; set; }
+    public string? ReportingCik { get; set; }
+    public string? CompanyCik { get; set; }
+    public string? TransactionType { get; set; }
+    public long? SecuritiesOwned { get; set; }
+    public string? ReportingName { get; set; }
+    public string? TypeOfOwner { get; set; }
+    public string? AcquisitionOrDisposition { get; set; }
+    public string? DirectOrIndirect { get; set; }
+    public string? FormType { get; set; }
+    public long? SecuritiesTransacted { get; set; }
+    public decimal? Price { get; set; }
+    public string? SecurityName { get; set; }
     public string? Url { get; set; }
 }
 
