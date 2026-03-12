@@ -1,3 +1,4 @@
+using MarketPal.Application.News.Queries.GetPressReleases;
 using MarketPal.Application.News.Queries.GetStockNews;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -16,6 +17,16 @@ public class NewsController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(
             new GetStockNewsQuery(ticker, limit ?? DefaultLimit, page ?? 0), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("press-releases")]
+    public async Task<IActionResult> GetPressReleases(
+        string ticker, [FromQuery] int? limit, [FromQuery] int? page, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetPressReleasesQuery(ticker, limit ?? DefaultLimit, page ?? 0), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
