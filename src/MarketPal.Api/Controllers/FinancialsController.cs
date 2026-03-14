@@ -1,17 +1,22 @@
 using MarketPal.Application.Financials.Queries.GetBalanceSheets;
+using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
+using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
+using MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
+// [Authorize] // TODO Add auth
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
-    public const int DefaultLimit = 5;
+    private const int DefaultLimit = 5;
     
     [HttpGet("income-statements")]
     public async Task<IActionResult> GetIncomeStatements(
@@ -47,6 +52,38 @@ public class FinancialsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetKeyMetricsTtm(string ticker, CancellationToken ct)
     {
         var result = await sender.Send(new GetKeyMetricsTtmQuery(ticker), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("revenue-product-segmentation")]
+    public async Task<IActionResult> GetRevenueProductSegmentation(
+        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetRevenueProductSegmentationQuery(ticker, limit ?? DefaultLimit, period), ct);
+        if (!result.StockFound) return NotFound();
+        if (!result.ValidPeriod) return BadRequest("Invalid period. Use annual or quarter.");
+        return Ok(result.Data);
+    }
+
+    [HttpGet("revenue-geographic-segmentation")]
+    public async Task<IActionResult> GetRevenueGeographicSegmentation(
+        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetRevenueGeographicSegmentationQuery(ticker, limit ?? DefaultLimit, period), ct);
+        if (!result.StockFound) return NotFound();
+        if (!result.ValidPeriod) return BadRequest("Invalid period. Use annual or quarter.");
+        return Ok(result.Data);
+    }
+
+    [HttpGet("insider-trading")]
+    public async Task<IActionResult> GetInsiderTrades(
+        string ticker, [FromQuery] int? limit, [FromQuery] int? page, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetInsiderTradesQuery(ticker, limit ?? 20, page ?? 0), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
