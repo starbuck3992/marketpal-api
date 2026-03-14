@@ -22,6 +22,52 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MarketPal.Domain.Auth.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Avatar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DiscordId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("GlobalName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DiscordId")
+                        .IsUnique();
+
+                    b.ToTable("users", "auth");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.BalanceSheet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -661,6 +707,95 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("income_statements", "financials");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.InsiderTrade", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AcquisitionOrDisposition")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<string>("CompanyCik")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DirectOrIndirect")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<DateTime>("FilingDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FormType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("ReportingCik")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ReportingName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("SecuritiesOwned")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SecuritiesTransacted")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SecurityName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TypeOfOwner")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.HasIndex("StockId", "TransactionDate");
+
+                    b.ToTable("insider_trades", "financials");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.KeyMetricsTtm", b =>
                 {
                     b.Property<Guid>("Id")
@@ -871,6 +1006,100 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("key_metrics_ttm", "financials");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.RevenueGeographicSegmentation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FiscalYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<string>("ReportedCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Revenue")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<string>("SegmentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId", "FiscalYear", "Period", "SegmentName")
+                        .IsUnique();
+
+                    b.ToTable("revenue_geographic_segmentation", "financials");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Financials.RevenueProductSegmentation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("FiscalYear")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<string>("ReportedCurrency")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<decimal>("Revenue")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<string>("SegmentName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId", "FiscalYear", "Period", "SegmentName")
+                        .IsUnique();
+
+                    b.ToTable("revenue_product_segmentation", "financials");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Market.CompanyProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1044,6 +1273,118 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("stock_quotes", "market");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.News.PressRelease", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Image")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTime>("PublishedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Publisher")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Site")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.HasIndex("StockId", "PublishedDate");
+
+                    b.ToTable("press_releases", "news");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.News.StockNews", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Image")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTime>("PublishedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Publisher")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Site")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Text")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Url")
+                        .IsUnique();
+
+                    b.HasIndex("StockId", "PublishedDate");
+
+                    b.ToTable("stock_news", "news");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.BalanceSheet", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
@@ -1077,11 +1418,44 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.InsiderTrade", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("InsiderTrades")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.KeyMetricsTtm", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
                         .WithOne("KeyMetricsTtm")
                         .HasForeignKey("MarketPal.Domain.Financials.KeyMetricsTtm", "StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Financials.RevenueGeographicSegmentation", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("RevenueGeographicSegmentations")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Financials.RevenueProductSegmentation", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("RevenueProductSegmentations")
+                        .HasForeignKey("StockId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -1110,6 +1484,28 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.News.PressRelease", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("PressReleases")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.News.StockNews", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("News")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Market.Stock", b =>
                 {
                     b.Navigation("BalanceSheets");
@@ -1118,11 +1514,21 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.Navigation("IncomeStatements");
 
+                    b.Navigation("InsiderTrades");
+
                     b.Navigation("KeyMetricsTtm");
+
+                    b.Navigation("News");
+
+                    b.Navigation("PressReleases");
 
                     b.Navigation("Profile");
 
                     b.Navigation("Quote");
+
+                    b.Navigation("RevenueGeographicSegmentations");
+
+                    b.Navigation("RevenueProductSegmentations");
                 });
 #pragma warning restore 612, 618
         }

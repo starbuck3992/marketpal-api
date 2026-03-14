@@ -1,0 +1,47 @@
+steps:
+  # Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--platform'
+      - 'linux/amd64'
+      - '-t'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}:${SHORT_SHA}'
+      - '-t'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}:latest'
+      - '.'
+
+  # Push to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}'
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_API_SERVICE}'
+      - '--image'
+      - '${_REGISTRY}/${_API_SERVICE}/${_REGISTRY_PACKAGE}:${SHORT_SHA}'
+      - '--region'
+      - '${_REGION}'
+      - '--platform'
+      - 'managed'
+      - '--set-secrets'
+      - 'ConnectionStrings__DefaultConnection=db-connection:latest,Fmp__ApiKey=fmp-api-key:latest,AdminApiKey=admin-api-key:latest,Jwt__Secret=jwt-secret:latest'
+      - '--add-cloudsql-instances'
+      - '${_CLOUD_SQL_INSTANCE}'
+
+substitutions:
+  _REGION: us-central1
+  _REGISTRY: us-central1-docker.pkg.dev/marketpal-dev
+  _REGISTRY_PACKAGE: api
+  _API_SERVICE: marketpal-api
+  _CLOUD_SQL_INSTANCE: marketpal-dev:us-central1:marketpal-db
+
+options:
+  logging: CLOUD_LOGGING_ONLY

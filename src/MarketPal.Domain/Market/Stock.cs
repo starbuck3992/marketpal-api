@@ -1,5 +1,6 @@
 using MarketPal.Domain.Common;
 using MarketPal.Domain.Financials;
+using MarketPal.Domain.News;
 
 namespace MarketPal.Domain.Market;
 
@@ -30,6 +31,13 @@ public class Stock : BaseEntity
     public List<IncomeStatement> IncomeStatements { get; set; } = [];
     public List<BalanceSheet> BalanceSheets { get; set; } = [];
     public List<CashFlowStatement> CashFlowStatements { get; set; } = [];
+    public List<RevenueProductSegmentation> RevenueProductSegmentations { get; set; } = [];
+    public List<RevenueGeographicSegmentation> RevenueGeographicSegmentations { get; set; } = [];
     
     public KeyMetricsTtm? KeyMetricsTtm { get; set; }
+    public List<InsiderTrade> InsiderTrades { get; set; } = [];
+
+    // Navigation properties — News
+    public List<StockNews> News { get; set; } = [];
+    public List<PressRelease> PressReleases { get; set; } = [];
 }

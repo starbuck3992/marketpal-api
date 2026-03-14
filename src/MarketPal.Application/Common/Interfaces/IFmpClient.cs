@@ -1,4 +1,5 @@
 using MarketPal.Application.Common.Models;
+using MarketPal.Application.Common.Models.FmpClient;
 
 namespace MarketPal.Application.Common.Interfaces;
 
@@ -13,4 +14,22 @@ public interface IFmpClient
     Task<List<FmpCashFlowStatementData>> GetBulkCashFlowStatementsAsync(int year, string period, CancellationToken ct = default);
     
     Task<List<FmpKeyMetricsTtmData>> GetBulkKeyMetricsTtmAsync(CancellationToken ct = default);
+
+    Task<List<FmpRevenueProductSegmentationData>> GetRevenueProductSegmentationAsync(
+        string symbol, string period = "annual", CancellationToken ct = default);
+
+    Task<List<FmpRevenueGeographicSegmentationData>> GetRevenueGeographicSegmentationAsync(
+        string symbol, string period = "annual", CancellationToken ct = default);
+
+    Task<List<FmpStockNewsData>> GetStockNewsAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpPressReleaseData>> GetPressReleasesAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpInsiderTradeData>> GetInsiderTradingLatestAsync(
+        int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpInsiderTradeData>> GetInsiderTradingSearchAsync(
+        string symbol, int page = 0, int limit = 100, CancellationToken ct = default);
 }
