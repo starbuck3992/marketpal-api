@@ -2,6 +2,7 @@ using MarketPal.Application.Financials.Queries.GetBalanceSheets;
 using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
+using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
 using MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
 using MediatR;
@@ -44,6 +45,14 @@ public class FinancialsController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetCashFlowStatementsQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
+        return Ok(result.Data);
+    }
+    
+    [HttpGet("key-metrics-ttm")]
+    public async Task<IActionResult> GetKeyMetricsTtm(string ticker, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetKeyMetricsTtmQuery(ticker), ct);
+        if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
 
