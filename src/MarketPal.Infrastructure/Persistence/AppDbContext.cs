@@ -25,6 +25,7 @@ public class AppDbContext : DbContext
     public DbSet<BalanceSheet> BalanceSheets => Set<BalanceSheet>();
     public DbSet<CashFlowStatement> CashFlowStatements => Set<CashFlowStatement>();
     public DbSet<KeyMetricsTtm> KeyMetricsTtm => Set<KeyMetricsTtm>();
+    public DbSet<RatiosTtm> RatiosTtm => Set<RatiosTtm>();
     public DbSet<RevenueProductSegmentation> RevenueProductSegmentations => Set<RevenueProductSegmentation>();
     public DbSet<RevenueGeographicSegmentation> RevenueGeographicSegmentations => Set<RevenueGeographicSegmentation>();
     public DbSet<InsiderTrade> InsiderTrades => Set<InsiderTrade>();
