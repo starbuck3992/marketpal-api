@@ -2,6 +2,7 @@ using MarketPal.Application.Common.Interfaces;
 using MarketPal.Infrastructure.Auth;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
+using MarketPal.Infrastructure.ExternalApis.OpenAi;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         });
 
         services.AddSingleton<IJwtService, JwtService>();
+        services.AddSingleton<ITranslationService, OpenAiTranslationService>();
 
         return services;
     }
