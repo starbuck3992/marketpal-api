@@ -15,6 +15,8 @@ public interface IFmpClient
     
     Task<List<FmpKeyMetricsTtmData>> GetBulkKeyMetricsTtmAsync(CancellationToken ct = default);
 
+    Task<List<FmpRatiosTtmData>> GetBulkRatiosTtmAsync(CancellationToken ct = default);
+
     Task<List<FmpRevenueProductSegmentationData>> GetRevenueProductSegmentationAsync(
         string symbol, string period = "annual", CancellationToken ct = default);
 

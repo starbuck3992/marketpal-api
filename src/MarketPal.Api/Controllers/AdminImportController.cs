@@ -4,6 +4,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
+using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
@@ -53,6 +54,13 @@ public class AdminImportController(ISender sender) : ControllerBase
     public async Task<IActionResult> ImportKeyMetricsTtm(CancellationToken ct)
     {
         await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
+        return Ok();
+    }
+
+    [HttpPost("ratios-ttm")]
+    public async Task<IActionResult> ImportRatiosTtm(CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkRatiosTtmCommand(), ct);
         return Ok();
     }
 
