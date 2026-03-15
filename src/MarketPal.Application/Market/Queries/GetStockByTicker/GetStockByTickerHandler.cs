@@ -7,18 +7,33 @@ namespace MarketPal.Application.Market.Queries.GetStockByTicker;
 public class GetStockByTickerHandler : IRequestHandler<GetStockByTickerQuery, StockDetailDto?>
 {
     private readonly IStockRepository _stockRepository;
-    
-    public GetStockByTickerHandler(IStockRepository stockRepository)
+    private readonly ICompanyProfileRepository _companyProfileRepository;
+    private readonly ITranslationService _translationService;
+
+    public GetStockByTickerHandler(
+        IStockRepository stockRepository,
+        ICompanyProfileRepository companyProfileRepository,
+        ITranslationService translationService)
     {
         _stockRepository = stockRepository;
+        _companyProfileRepository = companyProfileRepository;
+        _translationService = translationService;
     }
-    
+
     public async Task<StockDetailDto?> Handle(GetStockByTickerQuery request, CancellationToken ct)
     {
         var stock = await _stockRepository.GetByTickerAsync(request.Ticker, ct);
-        
+
         if (stock == null)
             return null;
+
+        if (stock.Profile is { Description: not null, DescriptionCs: null })
+        {
+            stock.Profile.DescriptionCs = await _translationService.TranslateToCzechAsync(
+                stock.Profile.Description, ct);
+            _companyProfileRepository.Update(stock.Profile);
+            await _companyProfileRepository.SaveChangesAsync(ct);
+        }
 
         return new StockDetailDto(
             Id: stock.Id,
@@ -43,6 +58,7 @@ public class GetStockByTickerHandler : IRequestHandler<GetStockByTickerQuery, St
             ChangePct: stock.Quote?.ChangePct,
             MarketCap: stock.Quote?.MarketCap,
             Description: stock.Profile?.Description,
+            DescriptionCs: stock.Profile?.DescriptionCs,
             Ceo: stock.Profile?.Ceo,
             Website: stock.Profile?.Website,
             Employees: stock.Profile?.Employees
