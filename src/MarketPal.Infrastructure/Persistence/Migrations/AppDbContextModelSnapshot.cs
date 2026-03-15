@@ -1379,6 +1379,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasMaxLength(7000)
                         .HasColumnType("character varying(7000)");
 
+                    b.Property<string>("DescriptionCs")
+                        .HasMaxLength(10000)
+                        .HasColumnType("character varying(10000)");
+
                     b.Property<int?>("Employees")
                         .HasColumnType("integer");
 
