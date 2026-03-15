@@ -32,7 +32,7 @@ steps:
       - '--platform'
       - 'managed'
       - '--set-secrets'
-      - 'ConnectionStrings__DefaultConnection=db-connection:latest,Fmp__ApiKey=fmp-api-key:latest,AdminApiKey=admin-api-key:latest,Jwt__Secret=jwt-secret:latest,Discord__ClientSecret=discord-client-secret:latest'
+      - 'ConnectionStrings__DefaultConnection=db-connection:latest,Fmp__ApiKey=fmp-api-key:latest,AdminApiKey=admin-api-key:latest,Jwt__Secret=jwt-secret:latest,Discord__ClientSecret=discord-client-secret:latest,OpenAi__ApiKey=openai-api-key:latest'
       - '--add-cloudsql-instances'
       - '${_CLOUD_SQL_INSTANCE}'
 
