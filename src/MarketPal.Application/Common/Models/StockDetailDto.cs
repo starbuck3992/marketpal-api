@@ -25,6 +25,7 @@ public record StockDetailDto (
     decimal? MarketCap,
     // Profile
     string? Description,
+    string? DescriptionCs,
     string? Ceo,
     string? Website,
     int? Employees
