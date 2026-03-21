@@ -521,6 +521,31 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpHistoricalPriceData>> GetHistoricalPriceEodAsync(
+        string symbol, string from, string to, CancellationToken ct = default)
+    {
+        var url = $"/stable/historical-price-eod/light?symbol={symbol}&from={from}&to={to}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpHistoricalPriceEodResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(r => new FmpHistoricalPriceData(
+                Date: DateOnly.Parse(r.Date),
+                Price: r.Price ?? 0m,
+                Volume: r.Volume ?? 0
+            )).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private static FmpInsiderTradeData MapInsiderTrade(FmpInsiderTradeResponseDto r) => new(
         Symbol: r.Symbol ?? string.Empty,
         FilingDate: DateTime.TryParse(r.FilingDate, CultureInfo.InvariantCulture,
@@ -1172,4 +1197,11 @@ internal class FmpAnalystEstimateResponseDto
     public decimal? EpsLow { get; set; }
     public int? NumAnalystsRevenue { get; set; }
     public int? NumAnalystsEps { get; set; }
+}
+
+internal class FmpHistoricalPriceEodResponseDto
+{
+    public string Date { get; set; } = string.Empty;
+    public decimal? Price { get; set; }
+    public long? Volume { get; set; }
 }
