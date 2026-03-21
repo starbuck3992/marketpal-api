@@ -2,6 +2,7 @@ using MarketPal.Application.Financials.Queries.GetBalanceSheets;
 using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
+using MarketPal.Application.Financials.Queries.GetHistoricalPrice;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
@@ -97,6 +98,15 @@ public class FinancialsController(ISender sender) : ControllerBase
             new GetAnalystEstimatesQuery(ticker, limit ?? DefaultLimit, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use FY, Q1, Q2, Q3, Q4, or quarter.");
+        return Ok(result.Data);
+    }
+
+    [HttpGet("historical-price")]
+    public async Task<IActionResult> GetHistoricalPrice(
+        string ticker, [FromQuery] string from, [FromQuery] string to, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetHistoricalPriceQuery(ticker, from, to), ct);
+        if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
 }
