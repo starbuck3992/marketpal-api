@@ -13,10 +13,10 @@ public class IncomeStatementRepository : RepositoryBase<IncomeStatement>, IIncom
         _context = context;
     }
 
-    public async Task<List<IncomeStatement>> GetByStockIdsAndPeriodAsync(List<Guid> stockIds, int year, string period, CancellationToken ct = default)
+    public async Task<List<IncomeStatement>> GetByStockIdsAndPeriodsAsync(List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
     {
         return await _context.IncomeStatements
-            .Where(i => stockIds.Contains(i.StockId) && i.FiscalYear == year && i.Period == period)
+            .Where(i => stockIds.Contains(i.StockId) && i.FiscalYear == year && periods.Contains(i.Period))
             .ToListAsync(ct);
     }
 
