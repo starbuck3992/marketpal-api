@@ -1,0 +1,25 @@
+namespace MarketPal.Application.Common.Models.FmpClient;
+
+public record FmpAnalystEstimateData(
+    string Symbol,
+    DateOnly Date,
+    decimal RevenueLow,
+    decimal RevenueHigh,
+    decimal RevenueAvg,
+    decimal EbitdaLow,
+    decimal EbitdaHigh,
+    decimal EbitdaAvg,
+    decimal EbitLow,
+    decimal EbitHigh,
+    decimal EbitAvg,
+    decimal NetIncomeLow,
+    decimal NetIncomeHigh,
+    decimal NetIncomeAvg,
+    decimal SgaExpenseLow,
+    decimal SgaExpenseHigh,
+    decimal SgaExpenseAvg,
+    decimal EpsAvg,
+    decimal EpsHigh,
+    decimal EpsLow,
+    int NumAnalystsRevenue,
+    int NumAnalystsEps);
