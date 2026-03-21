@@ -1,11 +1,13 @@
 using MarketPal.Application.News.Queries.GetPressReleases;
 using MarketPal.Application.News.Queries.GetStockNews;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("stocks/{ticker}")]
 public class NewsController(ISender sender) : ControllerBase
 {

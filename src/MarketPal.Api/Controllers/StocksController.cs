@@ -2,11 +2,13 @@ using MarketPal.Application.Common.Models;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("stocks")]
 public class StocksController(ISender sender) : ControllerBase
 {
