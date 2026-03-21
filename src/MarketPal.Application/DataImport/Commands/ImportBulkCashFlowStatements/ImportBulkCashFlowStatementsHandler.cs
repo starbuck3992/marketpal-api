@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Common.Models.FmpClient;
@@ -41,8 +42,8 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
             return;
 
         var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
-        var existing = await _cashFlowStatementRepository.GetByStockIdsAndPeriodAsync(
-            stockIds, request.Year, request.Period, ct);
+        var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
+        var existing = await _cashFlowStatementRepository.GetByStockIdsAndPeriodsAsync(stockIds, request.Year, dbPeriods, ct);
         var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
 
         var toInsert = new List<CashFlowStatement>();

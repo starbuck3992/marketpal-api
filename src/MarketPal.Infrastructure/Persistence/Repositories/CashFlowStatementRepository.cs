@@ -13,11 +13,11 @@ public class CashFlowStatementRepository : RepositoryBase<CashFlowStatement>, IC
         _context = context;
     }
 
-    public async Task<List<CashFlowStatement>> GetByStockIdsAndPeriodAsync(
-        List<Guid> stockIds, int year, string period, CancellationToken ct = default)
+    public async Task<List<CashFlowStatement>> GetByStockIdsAndPeriodsAsync(
+        List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
     {
         return await _context.CashFlowStatements
-            .Where(c => stockIds.Contains(c.StockId) && c.FiscalYear == year && c.Period == period)
+            .Where(c => stockIds.Contains(c.StockId) && c.FiscalYear == year && periods.Contains(c.Period))
             .ToListAsync(ct);
     }
 

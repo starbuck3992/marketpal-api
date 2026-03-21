@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Common.Models.FmpClient;
@@ -44,9 +45,9 @@ public class ImportBulkIncomeStatementsHandler : IRequestHandler<ImportBulkIncom
 
         // Check for existing statements to avoid duplicates
         var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
-        var year = request.Year;
-        var existing = await _incomeStatementRepository.GetByStockIdsAndPeriodAsync(
-            stockIds, year, request.Period, ct);
+        var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
+        var existing = await _incomeStatementRepository.GetByStockIdsAndPeriodsAsync(
+            stockIds, request.Year, dbPeriods, ct);
         var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
 
         var toInsert = new List<IncomeStatement>();
