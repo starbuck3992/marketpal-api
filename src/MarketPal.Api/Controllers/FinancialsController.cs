@@ -1,6 +1,7 @@
 using MarketPal.Application.Financials.Queries.GetBalanceSheets;
 using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
+using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
@@ -85,6 +86,17 @@ public class FinancialsController(ISender sender) : ControllerBase
         var result = await sender.Send(
             new GetInsiderTradesQuery(ticker, limit ?? 20, page ?? 0), ct);
         if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("analyst-estimates")]
+    public async Task<IActionResult> GetAnalystEstimates(
+        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetAnalystEstimatesQuery(ticker, limit ?? DefaultLimit, period), ct);
+        if (!result.StockFound) return NotFound();
+        if (!result.ValidPeriod) return BadRequest("Invalid period. Use FY, Q1, Q2, Q3, Q4, or quarter.");
         return Ok(result.Data);
     }
 }

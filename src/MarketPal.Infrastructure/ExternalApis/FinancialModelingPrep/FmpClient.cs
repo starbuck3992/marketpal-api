@@ -477,6 +477,50 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpAnalystEstimateData>> GetAnalystEstimatesAsync(
+        string symbol, string period = "annual", CancellationToken ct = default)
+    {
+        var url = $"/stable/analyst-estimates?symbol={symbol}&period={period}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpAnalystEstimateResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(r => new FmpAnalystEstimateData(
+                Symbol: r.Symbol ?? string.Empty,
+                Date: DateOnly.Parse(r.Date),
+                RevenueLow: r.RevenueLow ?? 0m,
+                RevenueHigh: r.RevenueHigh ?? 0m,
+                RevenueAvg: r.RevenueAvg ?? 0m,
+                EbitdaLow: r.EbitdaLow ?? 0m,
+                EbitdaHigh: r.EbitdaHigh ?? 0m,
+                EbitdaAvg: r.EbitdaAvg ?? 0m,
+                EbitLow: r.EbitLow ?? 0m,
+                EbitHigh: r.EbitHigh ?? 0m,
+                EbitAvg: r.EbitAvg ?? 0m,
+                NetIncomeLow: r.NetIncomeLow ?? 0m,
+                NetIncomeHigh: r.NetIncomeHigh ?? 0m,
+                NetIncomeAvg: r.NetIncomeAvg ?? 0m,
+                SgaExpenseLow: r.SgaExpenseLow ?? 0m,
+                SgaExpenseHigh: r.SgaExpenseHigh ?? 0m,
+                SgaExpenseAvg: r.SgaExpenseAvg ?? 0m,
+                EpsAvg: r.EpsAvg ?? 0m,
+                EpsHigh: r.EpsHigh ?? 0m,
+                EpsLow: r.EpsLow ?? 0m,
+                NumAnalystsRevenue: r.NumAnalystsRevenue ?? 0,
+                NumAnalystsEps: r.NumAnalystsEps ?? 0
+            )).Where(x => !string.IsNullOrEmpty(x.Symbol)).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private static FmpInsiderTradeData MapInsiderTrade(FmpInsiderTradeResponseDto r) => new(
         Symbol: r.Symbol ?? string.Empty,
         FilingDate: DateTime.TryParse(r.FilingDate, CultureInfo.InvariantCulture,
@@ -1102,4 +1146,30 @@ internal class FmpRevenueSegmentationResponseDto
     public string? ReportedCurrency { get; set; }
     public string Date { get; set; } = string.Empty;
     public Dictionary<string, decimal>? Data { get; set; }
+}
+
+internal class FmpAnalystEstimateResponseDto
+{
+    public string? Symbol { get; set; }
+    public string Date { get; set; } = string.Empty;
+    public decimal? RevenueLow { get; set; }
+    public decimal? RevenueHigh { get; set; }
+    public decimal? RevenueAvg { get; set; }
+    public decimal? EbitdaLow { get; set; }
+    public decimal? EbitdaHigh { get; set; }
+    public decimal? EbitdaAvg { get; set; }
+    public decimal? EbitLow { get; set; }
+    public decimal? EbitHigh { get; set; }
+    public decimal? EbitAvg { get; set; }
+    public decimal? NetIncomeLow { get; set; }
+    public decimal? NetIncomeHigh { get; set; }
+    public decimal? NetIncomeAvg { get; set; }
+    public decimal? SgaExpenseLow { get; set; }
+    public decimal? SgaExpenseHigh { get; set; }
+    public decimal? SgaExpenseAvg { get; set; }
+    public decimal? EpsAvg { get; set; }
+    public decimal? EpsHigh { get; set; }
+    public decimal? EpsLow { get; set; }
+    public int? NumAnalystsRevenue { get; set; }
+    public int? NumAnalystsEps { get; set; }
 }

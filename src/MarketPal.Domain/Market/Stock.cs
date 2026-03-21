@@ -37,6 +37,7 @@ public class Stock : BaseEntity
     public KeyMetricsTtm? KeyMetricsTtm { get; set; }
     public RatiosTtm? RatiosTtm { get; set; }
     public List<InsiderTrade> InsiderTrades { get; set; } = [];
+    public List<AnalystEstimate> AnalystEstimates { get; set; } = [];
 
     // Navigation properties — News
     public List<StockNews> News { get; set; } = [];
