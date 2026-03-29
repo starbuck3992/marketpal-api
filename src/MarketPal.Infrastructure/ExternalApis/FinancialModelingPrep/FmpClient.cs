@@ -734,65 +734,75 @@ public class FmpClient : IFmpClient
     private static FmpKeyMetricsTtmData MapKeyMetricsTtm(FmpKeyMetricsTtmResponseDto r) => new(
         Symbol: r.Symbol,
 
-        // Per-share metrics
-        RevenuePerShare: ParseDecimal(r.RevenuePerShareTTM, 18, 6),
-        NetIncomePerShare: ParseDecimal(r.NetIncomePerShareTTM, 18, 6),
-        OperatingCashFlowPerShare: ParseDecimal(r.OperatingCashFlowPerShareTTM, 18, 6),
-        FreeCashFlowPerShare: ParseDecimal(r.FreeCashFlowPerShareTTM, 18, 6),
-        CashPerShare: ParseDecimal(r.CashPerShareTTM, 18, 6),
-        BookValuePerShare: ParseDecimal(r.BookValuePerShareTTM, 18, 6),
-        TangibleBookValuePerShare: ParseDecimal(r.TangibleBookValuePerShareTTM, 18, 6),
-        ShareholdersEquityPerShare: ParseDecimal(r.ShareholdersEquityPerShareTTM, 18, 6),
-        InterestDebtPerShare: ParseDecimal(r.InterestDebtPerShareTTM, 18, 6),
-        CapexPerShare: ParseDecimal(r.CapexPerShareTTM, 18, 6),
-
-        // Valuation ratios
-        PeRatio: ParseDecimal(r.PeRatioTTM, 18, 6),
-        PriceToSalesRatio: ParseDecimal(r.PriceToSalesRatioTTM, 18, 6),
-        PbRatio: ParseDecimal(r.PbRatioTTM, 18, 6),
-        PtbRatio: ParseDecimal(r.PtbRatioTTM, 18, 6),
+        // Enterprise value & multiples
+        MarketCap: ParseDecimal(r.MarketCap),
+        EnterpriseValue: ParseDecimal(r.EnterpriseValueTTM),
         EvToSales: ParseDecimal(r.EvToSalesTTM, 18, 6),
-        EnterpriseValueOverEbitda: ParseDecimal(r.EnterpriseValueOverEBITDATTM, 18, 6),
         EvToOperatingCashFlow: ParseDecimal(r.EvToOperatingCashFlowTTM, 18, 6),
         EvToFreeCashFlow: ParseDecimal(r.EvToFreeCashFlowTTM, 18, 6),
-        PocfRatio: ParseDecimal(r.PocfratioTTM, 18, 6),
-        PfcfRatio: ParseDecimal(r.PfcfRatioTTM, 18, 6),
+        EvToEbitda: ParseDecimal(r.EvToEBITDATTM, 18, 6),
+        NetDebtToEbitda: ParseDecimal(r.NetDebtToEBITDATTM, 18, 6),
 
-        // Yield & payout
-        EarningsYield: ParseDecimal(r.EarningsYieldTTM, 18, 6),
-        FreeCashFlowYield: ParseDecimal(r.FreeCashFlowYieldTTM, 18, 6),
-        DividendYield: ParseDecimal(r.DividendYieldTTM, 18, 6),
-        PayoutRatio: ParseDecimal(r.PayoutRatioTTM, 18, 6),
+        // Liquidity
+        CurrentRatio: ParseDecimal(r.CurrentRatioTTM, 18, 6),
 
-        // Profitability & quality
-        Roic: ParseDecimal(r.RoicTTM, 18, 6),
-        ReturnOnTangibleAssets: ParseDecimal(r.ReturnOnTangibleAssetsTTM, 18, 6),
-        Roe: ParseDecimal(r.RoeTTM, 18, 6),
+        // Quality
         IncomeQuality: ParseDecimal(r.IncomeQualityTTM, 18, 6),
 
-        // Leverage & liquidity
-        DebtToEquity: ParseDecimal(r.DebtToEquityTTM, 18, 6),
-        DebtToAssets: ParseDecimal(r.DebtToAssetsTTM, 18, 6),
-        NetDebtToEbitda: ParseDecimal(r.NetDebtToEBITDATTM, 18, 6),
-        CurrentRatio: ParseDecimal(r.CurrentRatioTTM, 18, 6),
-        InterestCoverage: ParseDecimal(r.InterestCoverageTTM, 18, 6),
+        // Graham
+        GrahamNumber: ParseDecimal(r.GrahamNumberTTM, 18, 4),
+        GrahamNetNet: ParseDecimal(r.GrahamNetNetTTM, 18, 4),
+
+        // Tax & interest burden
+        TaxBurden: ParseDecimal(r.TaxBurdenTTM, 18, 6),
+        InterestBurden: ParseDecimal(r.InterestBurdenTTM, 18, 6),
+
+        // Capital
+        WorkingCapital: ParseDecimal(r.WorkingCapitalTTM),
+        InvestedCapital: ParseDecimal(r.InvestedCapitalTTM),
+
+        // Returns
+        ReturnOnAssets: ParseDecimal(r.ReturnOnAssetsTTM, 18, 6),
+        OperatingReturnOnAssets: ParseDecimal(r.OperatingReturnOnAssetsTTM, 18, 6),
+        ReturnOnTangibleAssets: ParseDecimal(r.ReturnOnTangibleAssetsTTM, 18, 6),
+        ReturnOnEquity: ParseDecimal(r.ReturnOnEquityTTM, 18, 6),
+        ReturnOnInvestedCapital: ParseDecimal(r.ReturnOnInvestedCapitalTTM, 18, 6),
+        ReturnOnCapitalEmployed: ParseDecimal(r.ReturnOnCapitalEmployedTTM, 18, 6),
+
+        // Yields
+        EarningsYield: ParseDecimal(r.EarningsYieldTTM, 18, 6),
+        FreeCashFlowYield: ParseDecimal(r.FreeCashFlowYieldTTM, 18, 6),
+
+        // Capex ratios
+        CapexToOperatingCashFlow: ParseDecimal(r.CapexToOperatingCashFlowTTM, 18, 6),
+        CapexToDepreciation: ParseDecimal(r.CapexToDepreciationTTM, 18, 6),
+        CapexToRevenue: ParseDecimal(r.CapexToRevenueTTM, 18, 6),
+
+        // Revenue ratios
+        SgaToRevenue: ParseDecimal(r.SalesGeneralAndAdministrativeToRevenueTTM, 18, 6),
+        RndToRevenue: ParseDecimal(r.ResearchAndDevelopementToRevenueTTM, 18, 6),
+        StockBasedCompensationToRevenue: ParseDecimal(r.StockBasedCompensationToRevenueTTM, 18, 6),
+        IntangiblesToTotalAssets: ParseDecimal(r.IntangiblesToTotalAssetsTTM, 18, 6),
+
+        // Averages
+        AverageReceivables: ParseDecimal(r.AverageReceivablesTTM),
+        AveragePayables: ParseDecimal(r.AveragePayablesTTM),
+        AverageInventory: ParseDecimal(r.AverageInventoryTTM),
 
         // Efficiency / turnover
-        DaysSalesOutstanding: ParseDecimal(r.DaysSalesOutstandingTTM, 18, 6),
-        DaysPayablesOutstanding: ParseDecimal(r.DaysPayablesOutstandingTTM, 18, 6),
-        DaysOfInventoryOnHand: ParseDecimal(r.DaysOfInventoryOnHandTTM, 18, 6),
-        ReceivablesTurnover: ParseDecimal(r.ReceivablesTurnoverTTM, 18, 6),
-        PayablesTurnover: ParseDecimal(r.PayablesTurnoverTTM, 18, 6),
-        InventoryTurnover: ParseDecimal(r.InventoryTurnoverTTM, 18, 6),
+        DaysOfSalesOutstanding: ParseDecimal(r.DaysOfSalesOutstandingTTM, 18, 6),
+        DaysOfPayablesOutstanding: ParseDecimal(r.DaysOfPayablesOutstandingTTM, 18, 6),
+        DaysOfInventoryOutstanding: ParseDecimal(r.DaysOfInventoryOutstandingTTM, 18, 6),
+        OperatingCycle: ParseDecimal(r.OperatingCycleTTM, 18, 6),
+        CashConversionCycle: ParseDecimal(r.CashConversionCycleTTM, 18, 6),
 
-        // Absolute value metrics
-        MarketCap: ParseDecimal(r.MarketCapTTM),
-        EnterpriseValue: ParseDecimal(r.EnterpriseValueTTM),
-        WorkingCapital: ParseDecimal(r.WorkingCapitalTTM),
+        // Cash flow
+        FreeCashFlowToEquity: ParseDecimal(r.FreeCashFlowToEquityTTM),
+        FreeCashFlowToFirm: ParseDecimal(r.FreeCashFlowToFirmTTM),
+
+        // Asset values
         TangibleAssetValue: ParseDecimal(r.TangibleAssetValueTTM),
-        NetCurrentAssetValue: ParseDecimal(r.NetCurrentAssetValueTTM),
-        GrahamNumber: ParseDecimal(r.GrahamNumberTTM, 18, 4),
-        GrahamNetNet: ParseDecimal(r.GrahamNetNetTTM, 18, 4)
+        NetCurrentAssetValue: ParseDecimal(r.NetCurrentAssetValueTTM)
     );
 }
 
@@ -988,65 +998,75 @@ internal class FmpKeyMetricsTtmResponseDto
 {
     public string Symbol { get; set; } = string.Empty;
 
-    // Per-share metrics
-    public string? RevenuePerShareTTM { get; set; }
-    public string? NetIncomePerShareTTM { get; set; }
-    public string? OperatingCashFlowPerShareTTM { get; set; }
-    public string? FreeCashFlowPerShareTTM { get; set; }
-    public string? CashPerShareTTM { get; set; }
-    public string? BookValuePerShareTTM { get; set; }
-    public string? TangibleBookValuePerShareTTM { get; set; }
-    public string? ShareholdersEquityPerShareTTM { get; set; }
-    public string? InterestDebtPerShareTTM { get; set; }
-    public string? CapexPerShareTTM { get; set; }
-
-    // Valuation ratios
-    public string? PeRatioTTM { get; set; }
-    public string? PriceToSalesRatioTTM { get; set; }
-    public string? PbRatioTTM { get; set; }
-    public string? PtbRatioTTM { get; set; }
+    // Enterprise value & multiples
+    public string? MarketCap { get; set; }
+    public string? EnterpriseValueTTM { get; set; }
     public string? EvToSalesTTM { get; set; }
-    public string? EnterpriseValueOverEBITDATTM { get; set; }
     public string? EvToOperatingCashFlowTTM { get; set; }
     public string? EvToFreeCashFlowTTM { get; set; }
-    public string? PocfratioTTM { get; set; }
-    public string? PfcfRatioTTM { get; set; }
+    public string? EvToEBITDATTM { get; set; }
+    public string? NetDebtToEBITDATTM { get; set; }
 
-    // Yield & payout
-    public string? EarningsYieldTTM { get; set; }
-    public string? FreeCashFlowYieldTTM { get; set; }
-    public string? DividendYieldTTM { get; set; }
-    public string? PayoutRatioTTM { get; set; }
+    // Liquidity
+    public string? CurrentRatioTTM { get; set; }
 
-    // Profitability & quality
-    public string? RoicTTM { get; set; }
-    public string? ReturnOnTangibleAssetsTTM { get; set; }
-    public string? RoeTTM { get; set; }
+    // Quality
     public string? IncomeQualityTTM { get; set; }
 
-    // Leverage & liquidity
-    public string? DebtToEquityTTM { get; set; }
-    public string? DebtToAssetsTTM { get; set; }
-    public string? NetDebtToEBITDATTM { get; set; }
-    public string? CurrentRatioTTM { get; set; }
-    public string? InterestCoverageTTM { get; set; }
-
-    // Efficiency / turnover
-    public string? DaysSalesOutstandingTTM { get; set; }
-    public string? DaysPayablesOutstandingTTM { get; set; }
-    public string? DaysOfInventoryOnHandTTM { get; set; }
-    public string? ReceivablesTurnoverTTM { get; set; }
-    public string? PayablesTurnoverTTM { get; set; }
-    public string? InventoryTurnoverTTM { get; set; }
-
-    // Absolute value metrics
-    public string? MarketCapTTM { get; set; }
-    public string? EnterpriseValueTTM { get; set; }
-    public string? WorkingCapitalTTM { get; set; }
-    public string? TangibleAssetValueTTM { get; set; }
-    public string? NetCurrentAssetValueTTM { get; set; }
+    // Graham
     public string? GrahamNumberTTM { get; set; }
     public string? GrahamNetNetTTM { get; set; }
+
+    // Tax & interest burden
+    public string? TaxBurdenTTM { get; set; }
+    public string? InterestBurdenTTM { get; set; }
+
+    // Capital
+    public string? WorkingCapitalTTM { get; set; }
+    public string? InvestedCapitalTTM { get; set; }
+
+    // Returns
+    public string? ReturnOnAssetsTTM { get; set; }
+    public string? OperatingReturnOnAssetsTTM { get; set; }
+    public string? ReturnOnTangibleAssetsTTM { get; set; }
+    public string? ReturnOnEquityTTM { get; set; }
+    public string? ReturnOnInvestedCapitalTTM { get; set; }
+    public string? ReturnOnCapitalEmployedTTM { get; set; }
+
+    // Yields
+    public string? EarningsYieldTTM { get; set; }
+    public string? FreeCashFlowYieldTTM { get; set; }
+
+    // Capex ratios
+    public string? CapexToOperatingCashFlowTTM { get; set; }
+    public string? CapexToDepreciationTTM { get; set; }
+    public string? CapexToRevenueTTM { get; set; }
+
+    // Revenue ratios
+    public string? SalesGeneralAndAdministrativeToRevenueTTM { get; set; }
+    public string? ResearchAndDevelopementToRevenueTTM { get; set; }
+    public string? StockBasedCompensationToRevenueTTM { get; set; }
+    public string? IntangiblesToTotalAssetsTTM { get; set; }
+
+    // Averages
+    public string? AverageReceivablesTTM { get; set; }
+    public string? AveragePayablesTTM { get; set; }
+    public string? AverageInventoryTTM { get; set; }
+
+    // Efficiency / turnover
+    public string? DaysOfSalesOutstandingTTM { get; set; }
+    public string? DaysOfPayablesOutstandingTTM { get; set; }
+    public string? DaysOfInventoryOutstandingTTM { get; set; }
+    public string? OperatingCycleTTM { get; set; }
+    public string? CashConversionCycleTTM { get; set; }
+
+    // Cash flow
+    public string? FreeCashFlowToEquityTTM { get; set; }
+    public string? FreeCashFlowToFirmTTM { get; set; }
+
+    // Asset values
+    public string? TangibleAssetValueTTM { get; set; }
+    public string? NetCurrentAssetValueTTM { get; set; }
 }
 
 internal class FmpRatiosTtmResponseDto
