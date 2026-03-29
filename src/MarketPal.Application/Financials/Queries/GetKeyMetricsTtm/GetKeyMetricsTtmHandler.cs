@@ -20,58 +20,60 @@ public class GetKeyMetricsTtmHandler(
             return new GetKeyMetricsTtmResult(true, null);
 
         var dto = new KeyMetricsTtmDto(
-            RevenuePerShare: metrics.RevenuePerShare,
-            NetIncomePerShare: metrics.NetIncomePerShare,
-            OperatingCashFlowPerShare: metrics.OperatingCashFlowPerShare,
-            FreeCashFlowPerShare: metrics.FreeCashFlowPerShare,
-            CashPerShare: metrics.CashPerShare,
-            BookValuePerShare: metrics.BookValuePerShare,
-            TangibleBookValuePerShare: metrics.TangibleBookValuePerShare,
-            ShareholdersEquityPerShare: metrics.ShareholdersEquityPerShare,
-            InterestDebtPerShare: metrics.InterestDebtPerShare,
-            CapexPerShare: metrics.CapexPerShare,
-
-            PeRatio: metrics.PeRatio,
-            PriceToSalesRatio: metrics.PriceToSalesRatio,
-            PbRatio: metrics.PbRatio,
-            PtbRatio: metrics.PtbRatio,
+            MarketCap: metrics.MarketCap,
+            EnterpriseValue: metrics.EnterpriseValue,
             EvToSales: metrics.EvToSales,
-            EnterpriseValueOverEbitda: metrics.EnterpriseValueOverEbitda,
             EvToOperatingCashFlow: metrics.EvToOperatingCashFlow,
             EvToFreeCashFlow: metrics.EvToFreeCashFlow,
-            PocfRatio: metrics.PocfRatio,
-            PfcfRatio: metrics.PfcfRatio,
+            EvToEbitda: metrics.EvToEbitda,
+            NetDebtToEbitda: metrics.NetDebtToEbitda,
+
+            CurrentRatio: metrics.CurrentRatio,
+            IncomeQuality: metrics.IncomeQuality,
+
+            GrahamNumber: metrics.GrahamNumber,
+            GrahamNetNet: metrics.GrahamNetNet,
+
+            TaxBurden: metrics.TaxBurden,
+            InterestBurden: metrics.InterestBurden,
+
+            WorkingCapital: metrics.WorkingCapital,
+            InvestedCapital: metrics.InvestedCapital,
+
+            ReturnOnAssets: metrics.ReturnOnAssets,
+            OperatingReturnOnAssets: metrics.OperatingReturnOnAssets,
+            ReturnOnTangibleAssets: metrics.ReturnOnTangibleAssets,
+            ReturnOnEquity: metrics.ReturnOnEquity,
+            ReturnOnInvestedCapital: metrics.ReturnOnInvestedCapital,
+            ReturnOnCapitalEmployed: metrics.ReturnOnCapitalEmployed,
 
             EarningsYield: metrics.EarningsYield,
             FreeCashFlowYield: metrics.FreeCashFlowYield,
-            DividendYield: metrics.DividendYield,
-            PayoutRatio: metrics.PayoutRatio,
 
-            Roic: metrics.Roic,
-            ReturnOnTangibleAssets: metrics.ReturnOnTangibleAssets,
-            Roe: metrics.Roe,
-            IncomeQuality: metrics.IncomeQuality,
+            CapexToOperatingCashFlow: metrics.CapexToOperatingCashFlow,
+            CapexToDepreciation: metrics.CapexToDepreciation,
+            CapexToRevenue: metrics.CapexToRevenue,
 
-            DebtToEquity: metrics.DebtToEquity,
-            DebtToAssets: metrics.DebtToAssets,
-            NetDebtToEbitda: metrics.NetDebtToEbitda,
-            CurrentRatio: metrics.CurrentRatio,
-            InterestCoverage: metrics.InterestCoverage,
+            SgaToRevenue: metrics.SgaToRevenue,
+            RndToRevenue: metrics.RndToRevenue,
+            StockBasedCompensationToRevenue: metrics.StockBasedCompensationToRevenue,
+            IntangiblesToTotalAssets: metrics.IntangiblesToTotalAssets,
 
-            DaysSalesOutstanding: metrics.DaysSalesOutstanding,
-            DaysPayablesOutstanding: metrics.DaysPayablesOutstanding,
-            DaysOfInventoryOnHand: metrics.DaysOfInventoryOnHand,
-            ReceivablesTurnover: metrics.ReceivablesTurnover,
-            PayablesTurnover: metrics.PayablesTurnover,
-            InventoryTurnover: metrics.InventoryTurnover,
+            AverageReceivables: metrics.AverageReceivables,
+            AveragePayables: metrics.AveragePayables,
+            AverageInventory: metrics.AverageInventory,
 
-            MarketCap: metrics.MarketCap,
-            EnterpriseValue: metrics.EnterpriseValue,
-            WorkingCapital: metrics.WorkingCapital,
+            DaysOfSalesOutstanding: metrics.DaysOfSalesOutstanding,
+            DaysOfPayablesOutstanding: metrics.DaysOfPayablesOutstanding,
+            DaysOfInventoryOutstanding: metrics.DaysOfInventoryOutstanding,
+            OperatingCycle: metrics.OperatingCycle,
+            CashConversionCycle: metrics.CashConversionCycle,
+
+            FreeCashFlowToEquity: metrics.FreeCashFlowToEquity,
+            FreeCashFlowToFirm: metrics.FreeCashFlowToFirm,
+
             TangibleAssetValue: metrics.TangibleAssetValue,
-            NetCurrentAssetValue: metrics.NetCurrentAssetValue,
-            GrahamNumber: metrics.GrahamNumber,
-            GrahamNetNet: metrics.GrahamNetNet
+            NetCurrentAssetValue: metrics.NetCurrentAssetValue
         );
 
         return new GetKeyMetricsTtmResult(true, dto);

@@ -21,66 +21,72 @@ public class KeyMetricsTtmConfiguration : IEntityTypeConfiguration<KeyMetricsTtm
             .HasForeignKey<KeyMetricsTtm>(e => e.StockId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // ── Per-share metrics (18,6) ───────────────────────────────────
-        builder.Property(e => e.RevenuePerShare).HasPrecision(18, 6);
-        builder.Property(e => e.NetIncomePerShare).HasPrecision(18, 6);
-        builder.Property(e => e.OperatingCashFlowPerShare).HasPrecision(18, 6);
-        builder.Property(e => e.FreeCashFlowPerShare).HasPrecision(18, 6);
-        builder.Property(e => e.CashPerShare).HasPrecision(18, 6);
-        builder.Property(e => e.BookValuePerShare).HasPrecision(18, 6);
-        builder.Property(e => e.TangibleBookValuePerShare).HasPrecision(18, 6);
-        builder.Property(e => e.ShareholdersEquityPerShare).HasPrecision(18, 6);
-        builder.Property(e => e.InterestDebtPerShare).HasPrecision(18, 6);
-        builder.Property(e => e.CapexPerShare).HasPrecision(18, 6);
-
-        // ── Valuation ratios (18,6) ────────────────────────────────────
-        builder.Property(e => e.PeRatio).HasPrecision(18, 6);
-        builder.Property(e => e.PriceToSalesRatio).HasPrecision(18, 6);
-        builder.Property(e => e.PbRatio).HasPrecision(18, 6);
-        builder.Property(e => e.PtbRatio).HasPrecision(18, 6);
-        builder.Property(e => e.EvToSales).HasPrecision(18, 6);
-        builder.Property(e => e.EnterpriseValueOverEbitda).HasPrecision(18, 6);
-        builder.Property(e => e.EvToOperatingCashFlow).HasPrecision(18, 6);
-        builder.Property(e => e.EvToFreeCashFlow).HasPrecision(18, 6);
-        builder.Property(e => e.PocfRatio).HasPrecision(18, 6);
-        builder.Property(e => e.PfcfRatio).HasPrecision(18, 6);
-
-        // ── Yield & payout (18,6) ──────────────────────────────────────
-        builder.Property(e => e.EarningsYield).HasPrecision(18, 6);
-        builder.Property(e => e.FreeCashFlowYield).HasPrecision(18, 6);
-        builder.Property(e => e.DividendYield).HasPrecision(18, 6);
-        builder.Property(e => e.PayoutRatio).HasPrecision(18, 6);
-
-        // ── Profitability & quality (18,6) ─────────────────────────────
-        builder.Property(e => e.Roic).HasPrecision(18, 6);
-        builder.Property(e => e.ReturnOnTangibleAssets).HasPrecision(18, 6);
-        builder.Property(e => e.Roe).HasPrecision(18, 6);
-        builder.Property(e => e.IncomeQuality).HasPrecision(18, 6);
-
-        // ── Leverage & liquidity (18,6) ────────────────────────────────
-        builder.Property(e => e.DebtToEquity).HasPrecision(18, 6);
-        builder.Property(e => e.DebtToAssets).HasPrecision(18, 6);
-        builder.Property(e => e.NetDebtToEbitda).HasPrecision(18, 6);
-        builder.Property(e => e.CurrentRatio).HasPrecision(18, 6);
-        builder.Property(e => e.InterestCoverage).HasPrecision(18, 6);
-
-        // ── Efficiency / turnover (18,6) ───────────────────────────────
-        builder.Property(e => e.DaysSalesOutstanding).HasPrecision(18, 6);
-        builder.Property(e => e.DaysPayablesOutstanding).HasPrecision(18, 6);
-        builder.Property(e => e.DaysOfInventoryOnHand).HasPrecision(18, 6);
-        builder.Property(e => e.ReceivablesTurnover).HasPrecision(18, 6);
-        builder.Property(e => e.PayablesTurnover).HasPrecision(18, 6);
-        builder.Property(e => e.InventoryTurnover).HasPrecision(18, 6);
-
-        // ── Absolute value metrics (24,2) ──────────────────────────────
+        // ── Enterprise value & multiples ───────────────────────────────
         builder.Property(e => e.MarketCap).HasPrecision(24, 2);
         builder.Property(e => e.EnterpriseValue).HasPrecision(24, 2);
-        builder.Property(e => e.WorkingCapital).HasPrecision(24, 2);
-        builder.Property(e => e.TangibleAssetValue).HasPrecision(24, 2);
-        builder.Property(e => e.NetCurrentAssetValue).HasPrecision(24, 2);
+        builder.Property(e => e.EvToSales).HasPrecision(18, 6);
+        builder.Property(e => e.EvToOperatingCashFlow).HasPrecision(18, 6);
+        builder.Property(e => e.EvToFreeCashFlow).HasPrecision(18, 6);
+        builder.Property(e => e.EvToEbitda).HasPrecision(18, 6);
+        builder.Property(e => e.NetDebtToEbitda).HasPrecision(18, 6);
+
+        // ── Liquidity & quality ────────────────────────────────────────
+        builder.Property(e => e.CurrentRatio).HasPrecision(18, 6);
+        builder.Property(e => e.IncomeQuality).HasPrecision(18, 6);
 
         // ── Graham metrics (18,4) ──────────────────────────────────────
         builder.Property(e => e.GrahamNumber).HasPrecision(18, 4);
         builder.Property(e => e.GrahamNetNet).HasPrecision(18, 4);
+
+        // ── Tax & interest burden ──────────────────────────────────────
+        builder.Property(e => e.TaxBurden).HasPrecision(18, 6);
+        builder.Property(e => e.InterestBurden).HasPrecision(18, 6);
+
+        // ── Capital (24,2) ─────────────────────────────────────────────
+        builder.Property(e => e.WorkingCapital).HasPrecision(24, 2);
+        builder.Property(e => e.InvestedCapital).HasPrecision(24, 2);
+
+        // ── Returns (18,6) ─────────────────────────────────────────────
+        builder.Property(e => e.ReturnOnAssets).HasPrecision(18, 6);
+        builder.Property(e => e.OperatingReturnOnAssets).HasPrecision(18, 6);
+        builder.Property(e => e.ReturnOnTangibleAssets).HasPrecision(18, 6);
+        builder.Property(e => e.ReturnOnEquity).HasPrecision(18, 6);
+        builder.Property(e => e.ReturnOnInvestedCapital).HasPrecision(18, 6);
+        builder.Property(e => e.ReturnOnCapitalEmployed).HasPrecision(18, 6);
+
+        // ── Yields (18,6) ──────────────────────────────────────────────
+        builder.Property(e => e.EarningsYield).HasPrecision(18, 6);
+        builder.Property(e => e.FreeCashFlowYield).HasPrecision(18, 6);
+
+        // ── Capex ratios (18,6) ────────────────────────────────────────
+        builder.Property(e => e.CapexToOperatingCashFlow).HasPrecision(18, 6);
+        builder.Property(e => e.CapexToDepreciation).HasPrecision(18, 6);
+        builder.Property(e => e.CapexToRevenue).HasPrecision(18, 6);
+
+        // ── Revenue ratios (18,6) ──────────────────────────────────────
+        builder.Property(e => e.SgaToRevenue).HasPrecision(18, 6);
+        builder.Property(e => e.RndToRevenue).HasPrecision(18, 6);
+        builder.Property(e => e.StockBasedCompensationToRevenue).HasPrecision(18, 6);
+        builder.Property(e => e.IntangiblesToTotalAssets).HasPrecision(18, 6);
+
+        // ── Averages (24,2) ────────────────────────────────────────────
+        builder.Property(e => e.AverageReceivables).HasPrecision(24, 2);
+        builder.Property(e => e.AveragePayables).HasPrecision(24, 2);
+        builder.Property(e => e.AverageInventory).HasPrecision(24, 2);
+
+        // ── Efficiency / turnover (18,6) ───────────────────────────────
+        builder.Property(e => e.DaysOfSalesOutstanding).HasPrecision(18, 6);
+        builder.Property(e => e.DaysOfPayablesOutstanding).HasPrecision(18, 6);
+        builder.Property(e => e.DaysOfInventoryOutstanding).HasPrecision(18, 6);
+        builder.Property(e => e.OperatingCycle).HasPrecision(18, 6);
+        builder.Property(e => e.CashConversionCycle).HasPrecision(18, 6);
+
+        // ── Cash flow (24,2) ───────────────────────────────────────────
+        builder.Property(e => e.FreeCashFlowToEquity).HasPrecision(24, 2);
+        builder.Property(e => e.FreeCashFlowToFirm).HasPrecision(24, 2);
+
+        // ── Asset values (24,2) ────────────────────────────────────────
+        builder.Property(e => e.TangibleAssetValue).HasPrecision(24, 2);
+        builder.Property(e => e.NetCurrentAssetValue).HasPrecision(24, 2);
     }
 }

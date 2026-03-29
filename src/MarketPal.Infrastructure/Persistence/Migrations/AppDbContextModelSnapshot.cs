@@ -914,15 +914,31 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<decimal?>("BookValuePerShare")
+                    b.Property<decimal?>("AverageInventory")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<decimal?>("AveragePayables")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<decimal?>("AverageReceivables")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<decimal?>("CapexToDepreciation")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("CapexPerShare")
+                    b.Property<decimal?>("CapexToOperatingCashFlow")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("CashPerShare")
+                    b.Property<decimal?>("CapexToRevenue")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("CashConversionCycle")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
@@ -933,27 +949,15 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("DaysOfInventoryOnHand")
+                    b.Property<decimal?>("DaysOfInventoryOutstanding")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("DaysPayablesOutstanding")
+                    b.Property<decimal?>("DaysOfPayablesOutstanding")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("DaysSalesOutstanding")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("DebtToAssets")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("DebtToEquity")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("DividendYield")
+                    b.Property<decimal?>("DaysOfSalesOutstanding")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
@@ -965,7 +969,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
 
-                    b.Property<decimal?>("EnterpriseValueOverEbitda")
+                    b.Property<decimal?>("EvToEbitda")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
@@ -981,9 +985,13 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("FreeCashFlowPerShare")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
+                    b.Property<decimal?>("FreeCashFlowToEquity")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<decimal?>("FreeCashFlowToFirm")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
 
                     b.Property<decimal?>("FreeCashFlowYield")
                         .HasPrecision(18, 6)
@@ -1001,17 +1009,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("InterestCoverage")
+                    b.Property<decimal?>("IntangiblesToTotalAssets")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("InterestDebtPerShare")
+                    b.Property<decimal?>("InterestBurden")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("InventoryTurnover")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
+                    b.Property<decimal?>("InvestedCapital")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
 
                     b.Property<DateTime>("LastImportedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1028,47 +1036,27 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("NetIncomePerShare")
+                    b.Property<decimal?>("OperatingCycle")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("OperatingCashFlowPerShare")
+                    b.Property<decimal?>("OperatingReturnOnAssets")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("PayablesTurnover")
+                    b.Property<decimal?>("ReturnOnAssets")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("PayoutRatio")
+                    b.Property<decimal?>("ReturnOnCapitalEmployed")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("PbRatio")
+                    b.Property<decimal?>("ReturnOnEquity")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("PeRatio")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("PfcfRatio")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("PocfRatio")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("PriceToSalesRatio")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("PtbRatio")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("ReceivablesTurnover")
+                    b.Property<decimal?>("ReturnOnInvestedCapital")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
@@ -1076,19 +1064,15 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("RevenuePerShare")
+                    b.Property<decimal?>("RndToRevenue")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("Roe")
+                    b.Property<decimal?>("SgaToRevenue")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
-                    b.Property<decimal?>("Roic")
-                        .HasPrecision(18, 6)
-                        .HasColumnType("numeric(18,6)");
-
-                    b.Property<decimal?>("ShareholdersEquityPerShare")
+                    b.Property<decimal?>("StockBasedCompensationToRevenue")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
@@ -1099,7 +1083,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
 
-                    b.Property<decimal?>("TangibleBookValuePerShare")
+                    b.Property<decimal?>("TaxBurden")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 

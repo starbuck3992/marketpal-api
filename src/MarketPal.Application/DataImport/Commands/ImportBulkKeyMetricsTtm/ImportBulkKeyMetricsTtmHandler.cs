@@ -31,14 +31,14 @@ public class ImportBulkKeyMetricsTtmHandler(
 
         if (matched.Count == 0)
             return;
-        
+
         var stockIds = matched
             .Select(m => stockByTicker[m.Symbol.ToUpper()].Id)
             .Distinct()
             .ToList();
         var existing = await keyMetricsTtmRepository.GetByStockIdsAsync(stockIds, ct);
         var existingByStockId = existing.ToDictionary(e => e.StockId);
-        
+
         var toInsert = new List<KeyMetricsTtm>();
         var now = DateTime.UtcNow;
 
@@ -67,65 +67,60 @@ public class ImportBulkKeyMetricsTtmHandler(
         entity.LastImportedAt = now;
         entity.UpdatedAt = now;
 
-        // Per-share metrics
-        entity.RevenuePerShare = data.RevenuePerShare;
-        entity.NetIncomePerShare = data.NetIncomePerShare;
-        entity.OperatingCashFlowPerShare = data.OperatingCashFlowPerShare;
-        entity.FreeCashFlowPerShare = data.FreeCashFlowPerShare;
-        entity.CashPerShare = data.CashPerShare;
-        entity.BookValuePerShare = data.BookValuePerShare;
-        entity.TangibleBookValuePerShare = data.TangibleBookValuePerShare;
-        entity.ShareholdersEquityPerShare = data.ShareholdersEquityPerShare;
-        entity.InterestDebtPerShare = data.InterestDebtPerShare;
-        entity.CapexPerShare = data.CapexPerShare;
-
-        // Valuation ratios
-        entity.PeRatio = data.PeRatio;
-        entity.PriceToSalesRatio = data.PriceToSalesRatio;
-        entity.PbRatio = data.PbRatio;
-        entity.PtbRatio = data.PtbRatio;
-        entity.EvToSales = data.EvToSales;
-        entity.EnterpriseValueOverEbitda = data.EnterpriseValueOverEbitda;
-        entity.EvToOperatingCashFlow = data.EvToOperatingCashFlow;
-        entity.EvToFreeCashFlow = data.EvToFreeCashFlow;
-        entity.PocfRatio = data.PocfRatio;
-        entity.PfcfRatio = data.PfcfRatio;
-
-        // Yield & payout
-        entity.EarningsYield = data.EarningsYield;
-        entity.FreeCashFlowYield = data.FreeCashFlowYield;
-        entity.DividendYield = data.DividendYield;
-        entity.PayoutRatio = data.PayoutRatio;
-
-        // Profitability & quality
-        entity.Roic = data.Roic;
-        entity.ReturnOnTangibleAssets = data.ReturnOnTangibleAssets;
-        entity.Roe = data.Roe;
-        entity.IncomeQuality = data.IncomeQuality;
-
-        // Leverage & liquidity
-        entity.DebtToEquity = data.DebtToEquity;
-        entity.DebtToAssets = data.DebtToAssets;
-        entity.NetDebtToEbitda = data.NetDebtToEbitda;
-        entity.CurrentRatio = data.CurrentRatio;
-        entity.InterestCoverage = data.InterestCoverage;
-
-        // Efficiency / turnover
-        entity.DaysSalesOutstanding = data.DaysSalesOutstanding;
-        entity.DaysPayablesOutstanding = data.DaysPayablesOutstanding;
-        entity.DaysOfInventoryOnHand = data.DaysOfInventoryOnHand;
-        entity.ReceivablesTurnover = data.ReceivablesTurnover;
-        entity.PayablesTurnover = data.PayablesTurnover;
-        entity.InventoryTurnover = data.InventoryTurnover;
-
-        // Absolute value metrics
         entity.MarketCap = data.MarketCap;
         entity.EnterpriseValue = data.EnterpriseValue;
-        entity.WorkingCapital = data.WorkingCapital;
-        entity.TangibleAssetValue = data.TangibleAssetValue;
-        entity.NetCurrentAssetValue = data.NetCurrentAssetValue;
+        entity.EvToSales = data.EvToSales;
+        entity.EvToOperatingCashFlow = data.EvToOperatingCashFlow;
+        entity.EvToFreeCashFlow = data.EvToFreeCashFlow;
+        entity.EvToEbitda = data.EvToEbitda;
+        entity.NetDebtToEbitda = data.NetDebtToEbitda;
+
+        entity.CurrentRatio = data.CurrentRatio;
+        entity.IncomeQuality = data.IncomeQuality;
+
         entity.GrahamNumber = data.GrahamNumber;
         entity.GrahamNetNet = data.GrahamNetNet;
+
+        entity.TaxBurden = data.TaxBurden;
+        entity.InterestBurden = data.InterestBurden;
+
+        entity.WorkingCapital = data.WorkingCapital;
+        entity.InvestedCapital = data.InvestedCapital;
+
+        entity.ReturnOnAssets = data.ReturnOnAssets;
+        entity.OperatingReturnOnAssets = data.OperatingReturnOnAssets;
+        entity.ReturnOnTangibleAssets = data.ReturnOnTangibleAssets;
+        entity.ReturnOnEquity = data.ReturnOnEquity;
+        entity.ReturnOnInvestedCapital = data.ReturnOnInvestedCapital;
+        entity.ReturnOnCapitalEmployed = data.ReturnOnCapitalEmployed;
+
+        entity.EarningsYield = data.EarningsYield;
+        entity.FreeCashFlowYield = data.FreeCashFlowYield;
+
+        entity.CapexToOperatingCashFlow = data.CapexToOperatingCashFlow;
+        entity.CapexToDepreciation = data.CapexToDepreciation;
+        entity.CapexToRevenue = data.CapexToRevenue;
+
+        entity.SgaToRevenue = data.SgaToRevenue;
+        entity.RndToRevenue = data.RndToRevenue;
+        entity.StockBasedCompensationToRevenue = data.StockBasedCompensationToRevenue;
+        entity.IntangiblesToTotalAssets = data.IntangiblesToTotalAssets;
+
+        entity.AverageReceivables = data.AverageReceivables;
+        entity.AveragePayables = data.AveragePayables;
+        entity.AverageInventory = data.AverageInventory;
+
+        entity.DaysOfSalesOutstanding = data.DaysOfSalesOutstanding;
+        entity.DaysOfPayablesOutstanding = data.DaysOfPayablesOutstanding;
+        entity.DaysOfInventoryOutstanding = data.DaysOfInventoryOutstanding;
+        entity.OperatingCycle = data.OperatingCycle;
+        entity.CashConversionCycle = data.CashConversionCycle;
+
+        entity.FreeCashFlowToEquity = data.FreeCashFlowToEquity;
+        entity.FreeCashFlowToFirm = data.FreeCashFlowToFirm;
+
+        entity.TangibleAssetValue = data.TangibleAssetValue;
+        entity.NetCurrentAssetValue = data.NetCurrentAssetValue;
     }
 
     private static KeyMetricsTtm CreateEntity(FmpKeyMetricsTtmData data, Guid stockId, DateTime now) => new()
@@ -136,64 +131,59 @@ public class ImportBulkKeyMetricsTtmHandler(
         UpdatedAt = now,
         LastImportedAt = now,
 
-        // Per-share metrics
-        RevenuePerShare = data.RevenuePerShare,
-        NetIncomePerShare = data.NetIncomePerShare,
-        OperatingCashFlowPerShare = data.OperatingCashFlowPerShare,
-        FreeCashFlowPerShare = data.FreeCashFlowPerShare,
-        CashPerShare = data.CashPerShare,
-        BookValuePerShare = data.BookValuePerShare,
-        TangibleBookValuePerShare = data.TangibleBookValuePerShare,
-        ShareholdersEquityPerShare = data.ShareholdersEquityPerShare,
-        InterestDebtPerShare = data.InterestDebtPerShare,
-        CapexPerShare = data.CapexPerShare,
-
-        // Valuation ratios
-        PeRatio = data.PeRatio,
-        PriceToSalesRatio = data.PriceToSalesRatio,
-        PbRatio = data.PbRatio,
-        PtbRatio = data.PtbRatio,
-        EvToSales = data.EvToSales,
-        EnterpriseValueOverEbitda = data.EnterpriseValueOverEbitda,
-        EvToOperatingCashFlow = data.EvToOperatingCashFlow,
-        EvToFreeCashFlow = data.EvToFreeCashFlow,
-        PocfRatio = data.PocfRatio,
-        PfcfRatio = data.PfcfRatio,
-
-        // Yield & payout
-        EarningsYield = data.EarningsYield,
-        FreeCashFlowYield = data.FreeCashFlowYield,
-        DividendYield = data.DividendYield,
-        PayoutRatio = data.PayoutRatio,
-
-        // Profitability & quality
-        Roic = data.Roic,
-        ReturnOnTangibleAssets = data.ReturnOnTangibleAssets,
-        Roe = data.Roe,
-        IncomeQuality = data.IncomeQuality,
-
-        // Leverage & liquidity
-        DebtToEquity = data.DebtToEquity,
-        DebtToAssets = data.DebtToAssets,
-        NetDebtToEbitda = data.NetDebtToEbitda,
-        CurrentRatio = data.CurrentRatio,
-        InterestCoverage = data.InterestCoverage,
-
-        // Efficiency / turnover
-        DaysSalesOutstanding = data.DaysSalesOutstanding,
-        DaysPayablesOutstanding = data.DaysPayablesOutstanding,
-        DaysOfInventoryOnHand = data.DaysOfInventoryOnHand,
-        ReceivablesTurnover = data.ReceivablesTurnover,
-        PayablesTurnover = data.PayablesTurnover,
-        InventoryTurnover = data.InventoryTurnover,
-
-        // Absolute value metrics
         MarketCap = data.MarketCap,
         EnterpriseValue = data.EnterpriseValue,
-        WorkingCapital = data.WorkingCapital,
-        TangibleAssetValue = data.TangibleAssetValue,
-        NetCurrentAssetValue = data.NetCurrentAssetValue,
+        EvToSales = data.EvToSales,
+        EvToOperatingCashFlow = data.EvToOperatingCashFlow,
+        EvToFreeCashFlow = data.EvToFreeCashFlow,
+        EvToEbitda = data.EvToEbitda,
+        NetDebtToEbitda = data.NetDebtToEbitda,
+
+        CurrentRatio = data.CurrentRatio,
+        IncomeQuality = data.IncomeQuality,
+
         GrahamNumber = data.GrahamNumber,
-        GrahamNetNet = data.GrahamNetNet
+        GrahamNetNet = data.GrahamNetNet,
+
+        TaxBurden = data.TaxBurden,
+        InterestBurden = data.InterestBurden,
+
+        WorkingCapital = data.WorkingCapital,
+        InvestedCapital = data.InvestedCapital,
+
+        ReturnOnAssets = data.ReturnOnAssets,
+        OperatingReturnOnAssets = data.OperatingReturnOnAssets,
+        ReturnOnTangibleAssets = data.ReturnOnTangibleAssets,
+        ReturnOnEquity = data.ReturnOnEquity,
+        ReturnOnInvestedCapital = data.ReturnOnInvestedCapital,
+        ReturnOnCapitalEmployed = data.ReturnOnCapitalEmployed,
+
+        EarningsYield = data.EarningsYield,
+        FreeCashFlowYield = data.FreeCashFlowYield,
+
+        CapexToOperatingCashFlow = data.CapexToOperatingCashFlow,
+        CapexToDepreciation = data.CapexToDepreciation,
+        CapexToRevenue = data.CapexToRevenue,
+
+        SgaToRevenue = data.SgaToRevenue,
+        RndToRevenue = data.RndToRevenue,
+        StockBasedCompensationToRevenue = data.StockBasedCompensationToRevenue,
+        IntangiblesToTotalAssets = data.IntangiblesToTotalAssets,
+
+        AverageReceivables = data.AverageReceivables,
+        AveragePayables = data.AveragePayables,
+        AverageInventory = data.AverageInventory,
+
+        DaysOfSalesOutstanding = data.DaysOfSalesOutstanding,
+        DaysOfPayablesOutstanding = data.DaysOfPayablesOutstanding,
+        DaysOfInventoryOutstanding = data.DaysOfInventoryOutstanding,
+        OperatingCycle = data.OperatingCycle,
+        CashConversionCycle = data.CashConversionCycle,
+
+        FreeCashFlowToEquity = data.FreeCashFlowToEquity,
+        FreeCashFlowToFirm = data.FreeCashFlowToFirm,
+
+        TangibleAssetValue = data.TangibleAssetValue,
+        NetCurrentAssetValue = data.NetCurrentAssetValue
     };
 }
