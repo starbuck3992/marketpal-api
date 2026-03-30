@@ -26,13 +26,10 @@ public class InsiderTradeRepository : RepositoryBase<InsiderTrade>, IInsiderTrad
     }
 
     public async Task<List<InsiderTrade>> GetByStockIdAsync(
-        Guid stockId, int limit, int offset, CancellationToken ct = default)
+        Guid stockId, DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _context.InsiderTrades
             .Where(e => e.StockId == stockId)
-            .OrderByDescending(e => e.TransactionDate)
-            .Skip(offset)
-            .Take(limit)
-            .ToListAsync(ct);
+            .Where(e => e.TransactionDate >= from && e.TransactionDate <= to).ToListAsync(ct);
     }
 }

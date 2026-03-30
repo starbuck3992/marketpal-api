@@ -15,9 +15,11 @@ public class GetInsiderTradesHandler(
         if (stock is null)
             return new GetInsiderTradesResult(false, []);
 
-        var offset = request.Page * request.Limit;
+        var from = DateTime.SpecifyKind(request.From, DateTimeKind.Utc);
+        var to = DateTime.SpecifyKind(request.To, DateTimeKind.Utc);
+        
         var trades = await insiderTradeRepository.GetByStockIdAsync(
-            stock.Id, request.Limit, offset, ct);
+            stock.Id, from, to, ct);
 
         var dtos = trades.Select(t => new InsiderTradeDto(
             FilingDate: t.FilingDate,

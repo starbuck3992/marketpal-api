@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
-[Authorize] 
+// [Authorize] 
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
@@ -82,10 +82,10 @@ public class FinancialsController(ISender sender) : ControllerBase
 
     [HttpGet("insider-trading")]
     public async Task<IActionResult> GetInsiderTrades(
-        string ticker, [FromQuery] int? limit, [FromQuery] int? page, CancellationToken ct)
+        string ticker, [FromQuery] DateTime from, [FromQuery] DateTime to, CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetInsiderTradesQuery(ticker, limit ?? 20, page ?? 0), ct);
+            new GetInsiderTradesQuery(ticker, from, to), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
