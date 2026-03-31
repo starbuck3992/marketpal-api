@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
-// [Authorize]
+[Authorize]
 [Route("stocks/{ticker}/analysts")]
 public class AnalystsController(ISender sender) : ControllerBase
 {
