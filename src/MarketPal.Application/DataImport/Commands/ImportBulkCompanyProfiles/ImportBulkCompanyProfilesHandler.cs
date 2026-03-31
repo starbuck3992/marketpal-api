@@ -23,7 +23,7 @@ public class ImportBulkCompanyProfilesHandler : IRequestHandler<ImportBulkCompan
     
     public async Task Handle(ImportBulkCompanyProfilesCommand request, CancellationToken ct)
     {
-        var part = 2; // TODO set 0
+        var part = 0;
 
         while (true)
         {
@@ -43,33 +43,22 @@ public class ImportBulkCompanyProfilesHandler : IRequestHandler<ImportBulkCompan
 
         var existingStocks = await _stockRepository.GetByTickersAsync(tickers, ct);
         var existingByTicker = existingStocks.ToDictionary(s => s.Ticker);
-
+        
         foreach (var data in profiles)
         {
             if (existingByTicker.TryGetValue(data.Symbol.ToUpper(), out var existing))
             {
-                // TODO uncomment update
-                // UpdateStock(existing, data);
-                // _stockRepository.UpdateRange([existing]);
+                UpdateStock(existing, data);
+                _stockRepository.UpdateRange([existing]);
             }
             else
             {
                 var stock = CreateStock(data);
-                _stockRepository.AddRange([stock]);
-                
-                try
-                {
-                    await _stockRepository.SaveChangesAsync(ct);
-                }
-                catch (Exception e)
-                {
-                    Console.WriteLine(e);
-                }
+                _stockRepository.Add(stock);
             }
         }
-
         
-        // await _stockRepository.SaveChangesAsync(ct);
+        await _stockRepository.SaveChangesAsync(ct);
     }
 
     private static Stock CreateStock(FmpCompanyProfileData data) => new()
