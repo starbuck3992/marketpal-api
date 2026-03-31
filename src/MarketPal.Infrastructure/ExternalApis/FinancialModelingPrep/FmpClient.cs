@@ -23,7 +23,16 @@ public class FmpClient : IFmpClient
     public async Task<List<FmpCompanyProfileData>> GetBulkCompanyProfilesAsync(int part, CancellationToken ct = default)
     {
         var url = $"/stable/profile-bulk?part={part}&apikey={_apiKey}";
-        var csvContent = await _httpClient.GetStringAsync(url, ct);
+        string csvContent;
+
+        try
+        {
+            csvContent = await _httpClient.GetStringAsync(url, ct);
+        }
+        catch
+        {
+            return [];
+        }
 
         if (string.IsNullOrWhiteSpace(csvContent))
             return [];
@@ -89,9 +98,9 @@ public class FmpClient : IFmpClient
         IsAdr: r.IsAdr,
         IsFund: r.IsFund,
         IsActivelyTrading: r.IsActivelyTrading,
-        Price: ParseDecimal(r.Price),
-        Change: ParseDecimal(r.Change),
-        ChangePercentage: ParseDecimal(r.ChangePercentage),
+        Price: ParseDecimal(r.Price, 18, 4),
+        Change: ParseDecimal(r.Change, 18, 4),
+        ChangePercentage: ParseDecimal(r.ChangePercentage, 8, 4), // Yes 8, 4 is correct :)
         MarketCap: ParseDecimal(r.MarketCap),
         Description: NullIfEmpty(r.Description),
         Ceo: NullIfEmpty(r.Ceo),
