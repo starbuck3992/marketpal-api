@@ -40,4 +40,10 @@ public interface IFmpClient
 
     Task<List<FmpHistoricalPriceData>> GetHistoricalPriceEodAsync(
         string symbol, string from, string to, CancellationToken ct = default);
+
+    Task<FmpGradesConsensusData?> GetGradesConsensusAsync(
+        string symbol, CancellationToken ct = default);
+
+    Task<FmpPriceTargetConsensusData?> GetPriceTargetConsensusAsync(
+        string symbol, CancellationToken ct = default);
 }

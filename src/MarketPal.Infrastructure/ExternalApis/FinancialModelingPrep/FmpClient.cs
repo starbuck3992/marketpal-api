@@ -546,6 +546,62 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<FmpGradesConsensusData?> GetGradesConsensusAsync(
+        string symbol, CancellationToken ct = default)
+    {
+        var url = $"/stable/grades-consensus?symbol={symbol}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpGradesConsensusResponseDto>>(ct);
+            if (items is null || items.Count == 0) return null;
+
+            var r = items[0];
+            return new FmpGradesConsensusData(
+                StrongBuy: r.StrongBuy ?? 0,
+                Buy: r.Buy ?? 0,
+                Hold: r.Hold ?? 0,
+                Sell: r.Sell ?? 0,
+                StrongSell: r.StrongSell ?? 0,
+                Consensus: r.Consensus ?? string.Empty
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<FmpPriceTargetConsensusData?> GetPriceTargetConsensusAsync(
+        string symbol, CancellationToken ct = default)
+    {
+        var url = $"/stable/price-target-consensus?symbol={symbol}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpPriceTargetConsensusResponseDto>>(ct);
+            if (items is null || items.Count == 0) return null;
+
+            var r = items[0];
+            return new FmpPriceTargetConsensusData(
+                TargetHigh: r.TargetHigh ?? 0m,
+                TargetLow: r.TargetLow ?? 0m,
+                TargetConsensus: r.TargetConsensus ?? 0m,
+                TargetMedian: r.TargetMedian ?? 0m
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static FmpInsiderTradeData MapInsiderTrade(FmpInsiderTradeResponseDto r) => new(
         Symbol: r.Symbol ?? string.Empty,
         FilingDate: DateTime.TryParse(r.FilingDate, CultureInfo.InvariantCulture,
@@ -1224,4 +1280,24 @@ internal class FmpHistoricalPriceEodResponseDto
     public string Date { get; set; } = string.Empty;
     public decimal? Price { get; set; }
     public long? Volume { get; set; }
+}
+
+internal class FmpGradesConsensusResponseDto
+{
+    public string? Symbol { get; set; }
+    public int? StrongBuy { get; set; }
+    public int? Buy { get; set; }
+    public int? Hold { get; set; }
+    public int? Sell { get; set; }
+    public int? StrongSell { get; set; }
+    public string? Consensus { get; set; }
+}
+
+internal class FmpPriceTargetConsensusResponseDto
+{
+    public string? Symbol { get; set; }
+    public decimal? TargetHigh { get; set; }
+    public decimal? TargetLow { get; set; }
+    public decimal? TargetConsensus { get; set; }
+    public decimal? TargetMedian { get; set; }
 }
