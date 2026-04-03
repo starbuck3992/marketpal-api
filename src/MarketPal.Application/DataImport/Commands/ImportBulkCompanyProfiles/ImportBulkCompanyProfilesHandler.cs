@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Common.Models.FmpClient;
 using MarketPal.Domain.Market;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 
@@ -10,55 +12,69 @@ public class ImportBulkCompanyProfilesHandler : IRequestHandler<ImportBulkCompan
 {
     private readonly IFmpClient _fmpClient;
     private readonly IStockRepository _stockRepository;
-    
-    public ImportBulkCompanyProfilesHandler(IFmpClient fmpClient,
-        IStockRepository stockRepository
-        )
+    private readonly ILogger<ImportBulkCompanyProfilesHandler> _logger;
+
+    public ImportBulkCompanyProfilesHandler(
+        IFmpClient fmpClient,
+        IStockRepository stockRepository,
+        ILogger<ImportBulkCompanyProfilesHandler> logger)
     {
         _fmpClient = fmpClient;
         _stockRepository = stockRepository;
-        // _companyProfileRepository = companyProfileRepository;
-        // _stockQuoteRepository = stockQuoteRepository;
+        _logger = logger;
     }
-    
+
     public async Task Handle(ImportBulkCompanyProfilesCommand request, CancellationToken ct)
     {
+        _logger.LogInformation("ImportBulkCompanyProfiles started");
+        var sw = Stopwatch.StartNew();
         var part = 0;
 
         while (true)
         {
             var profiles = await _fmpClient.GetBulkCompanyProfilesAsync(part, ct);
-            
+
             if (profiles.Count == 0)
                 break;
 
-            await UpsertProfilesAsync(profiles, ct);
+            await UpsertProfilesAsync(profiles, part, ct);
             part++;
         }
+
+        sw.Stop();
+        _logger.LogInformation("ImportBulkCompanyProfiles completed in {ElapsedMs}ms — total parts: {Parts}", sw.ElapsedMilliseconds, part);
     }
-    
-    private async Task UpsertProfilesAsync(List<FmpCompanyProfileData> profiles, CancellationToken ct)
+
+    private async Task UpsertProfilesAsync(List<FmpCompanyProfileData> profiles, int part, CancellationToken ct)
     {
         var tickers = profiles.Select(p => p.Symbol.ToUpper()).ToList();
 
         var existingStocks = await _stockRepository.GetByTickersAsync(tickers, ct);
         var existingByTicker = existingStocks.ToDictionary(s => s.Ticker);
-        
+
+        var updated = 0;
+        var inserted = 0;
+
         foreach (var data in profiles)
         {
             if (existingByTicker.TryGetValue(data.Symbol.ToUpper(), out var existing))
             {
                 UpdateStock(existing, data);
                 _stockRepository.UpdateRange([existing]);
+                updated++;
             }
             else
             {
                 var stock = CreateStock(data);
                 _stockRepository.Add(stock);
+                inserted++;
             }
         }
-        
+
         await _stockRepository.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Part {Part}: fetched {Fetched}, updated {Updated}, inserted {Inserted}",
+            part, profiles.Count, updated, inserted);
     }
 
     private static Stock CreateStock(FmpCompanyProfileData data) => new()

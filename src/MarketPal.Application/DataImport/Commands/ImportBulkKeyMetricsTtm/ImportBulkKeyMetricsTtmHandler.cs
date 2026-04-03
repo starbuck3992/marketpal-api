@@ -1,36 +1,45 @@
+using System.Diagnostics;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Domain.Financials;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 
 public class ImportBulkKeyMetricsTtmHandler(
     IFmpClient fmpClient,
     IStockRepository stockRepository,
-    IKeyMetricsTtmRepository keyMetricsTtmRepository)
+    IKeyMetricsTtmRepository keyMetricsTtmRepository,
+    ILogger<ImportBulkKeyMetricsTtmHandler> logger)
     : IRequestHandler<ImportBulkKeyMetricsTtmCommand>
 {
     public async Task Handle(ImportBulkKeyMetricsTtmCommand request, CancellationToken ct)
     {
-        // Fetch data from FMP
+        logger.LogInformation("ImportBulkKeyMetricsTtm started");
+        var sw = Stopwatch.StartNew();
+
         var metricsData = await fmpClient.GetBulkKeyMetricsTtmAsync(ct);
 
         if (metricsData.Count == 0)
+        {
+            logger.LogWarning("ImportBulkKeyMetricsTtm: no data returned from FMP");
             return;
+        }
 
-        // Resolve symbols → Stocks
         var tickers = metricsData.Select(m => m.Symbol.ToUpper()).Distinct().ToList();
         var stocks = await stockRepository.GetByTickersAsync(tickers, ct);
         var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
 
-        // Filter to only metrics whose stock exists in our DB
         var matched = metricsData
             .Where(m => stockByTicker.ContainsKey(m.Symbol.ToUpper()))
             .ToList();
 
         if (matched.Count == 0)
+        {
+            logger.LogWarning("ImportBulkKeyMetricsTtm: no matching stocks found");
             return;
+        }
 
         var stockIds = matched
             .Select(m => stockByTicker[m.Symbol.ToUpper()].Id)
@@ -40,6 +49,7 @@ public class ImportBulkKeyMetricsTtmHandler(
         var existingByStockId = existing.ToDictionary(e => e.StockId);
 
         var toInsert = new List<KeyMetricsTtm>();
+        var updated = 0;
         var now = DateTime.UtcNow;
 
         foreach (var data in matched)
@@ -49,6 +59,7 @@ public class ImportBulkKeyMetricsTtmHandler(
             if (existingByStockId.TryGetValue(stock.Id, out var entity))
             {
                 UpdateEntity(entity, data, now);
+                updated++;
             }
             else
             {
@@ -60,6 +71,10 @@ public class ImportBulkKeyMetricsTtmHandler(
             keyMetricsTtmRepository.AddRange(toInsert);
 
         await keyMetricsTtmRepository.SaveChangesAsync(ct);
+
+        sw.Stop();
+        logger.LogInformation("ImportBulkKeyMetricsTtm: fetched {Fetched}, matched {Matched}, updated {Updated}, inserted {Inserted} — completed in {ElapsedMs}ms",
+            metricsData.Count, matched.Count, updated, toInsert.Count, sw.ElapsedMilliseconds);
     }
 
     private static void UpdateEntity(KeyMetricsTtm entity, FmpKeyMetricsTtmData data, DateTime now)
