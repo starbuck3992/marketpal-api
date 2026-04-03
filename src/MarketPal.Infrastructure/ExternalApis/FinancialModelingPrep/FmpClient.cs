@@ -55,6 +55,47 @@ public class FmpClient : IFmpClient
             : records.Select(Map).ToList();
     }
     
+    public async Task<List<FmpStockQuoteData>> GetBulkStockQuotesAsync(int part, CancellationToken ct = default)
+    {
+        var url = $"/stable/profile-bulk?part={part}&apikey={_apiKey}";
+        string csvContent;
+
+        try
+        {
+            csvContent = await _httpClient.GetStringAsync(url, ct);
+        }
+        catch
+        {
+            return [];
+        }
+
+        if (string.IsNullOrWhiteSpace(csvContent))
+            return [];
+
+        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
+        {
+            PrepareHeaderForMatch = args => args.Header.ToLower(),
+            MissingFieldFound = null,
+            HeaderValidated = null,
+            BadDataFound = null
+        };
+
+        using var reader = new StringReader(csvContent);
+        using var csv = new CsvReader(reader, config);
+
+        var records = csv.GetRecords<FmpStockQuoteResponseDto>().ToList();
+
+        return records.Count == 0
+            ? []
+            : records.Select(r => new FmpStockQuoteData(
+                Symbol: r.Symbol,
+                Price: ParseDecimal(r.Price, 18, 4),
+                Change: ParseDecimal(r.Change, 18, 4),
+                ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
+                MarketCap: ParseDecimal(r.MarketCap)
+            )).ToList();
+    }
+
     public async Task<List<FmpIncomeStatementData>> GetBulkIncomeStatementsAsync(int year, string period, CancellationToken ct = default)
     {
         var url = $"/stable/income-statement-bulk?year={year}&period={period}&apikey={_apiKey}";
@@ -872,6 +913,15 @@ public class FmpClient : IFmpClient
 }
 
 // Internal DTO — only used here, matches exact FMP JSON field names
+internal class FmpStockQuoteResponseDto
+{
+    public string Symbol { get; set; } = string.Empty;
+    public string? Price { get; set; }
+    public string? Change { get; set; }
+    public string? ChangePercentage { get; set; }
+    public string? MarketCap { get; set; }
+}
+
 internal class FmpCompanyProfileResponseDto
 {
     public string Symbol { get; set; } = string.Empty;
