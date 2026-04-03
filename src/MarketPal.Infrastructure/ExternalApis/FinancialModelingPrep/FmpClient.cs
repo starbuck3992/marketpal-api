@@ -23,97 +23,69 @@ public class FmpClient : IFmpClient
     public async Task<List<FmpCompanyProfileData>> GetBulkCompanyProfilesAsync(int part, CancellationToken ct = default)
     {
         var url = $"/stable/profile-bulk?part={part}&apikey={_apiKey}";
-        string csvContent;
 
         try
         {
-            csvContent = await _httpClient.GetStringAsync(url, ct);
+            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var reader = new StreamReader(stream);
+            using var csv = new CsvReader(reader, CreateCsvConfig());
+
+            var records = csv.GetRecords<FmpCompanyProfileResponseDto>().ToList();
+
+            return records.Count == 0
+                ? []
+                : records.Select(Map).ToList();
         }
         catch
         {
             return [];
         }
-
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
-
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
-
-        var records = csv.GetRecords<FmpCompanyProfileResponseDto>().ToList();
-
-        return records.Count == 0
-            ? []
-            : records.Select(Map).ToList();
     }
     
     public async Task<List<FmpStockQuoteData>> GetBulkStockQuotesAsync(int part, CancellationToken ct = default)
     {
         var url = $"/stable/profile-bulk?part={part}&apikey={_apiKey}";
-        string csvContent;
 
         try
         {
-            csvContent = await _httpClient.GetStringAsync(url, ct);
+            using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var reader = new StreamReader(stream);
+            using var csv = new CsvReader(reader, CreateCsvConfig());
+
+            var records = csv.GetRecords<FmpStockQuoteResponseDto>().ToList();
+
+            return records.Count == 0
+                ? []
+                : records.Select(r => new FmpStockQuoteData(
+                    Symbol: r.Symbol,
+                    Price: ParseDecimal(r.Price, 18, 4),
+                    Change: ParseDecimal(r.Change, 18, 4),
+                    ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
+                    MarketCap: ParseDecimal(r.MarketCap)
+                )).ToList();
         }
         catch
         {
             return [];
         }
-
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
-
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
-
-        var records = csv.GetRecords<FmpStockQuoteResponseDto>().ToList();
-
-        return records.Count == 0
-            ? []
-            : records.Select(r => new FmpStockQuoteData(
-                Symbol: r.Symbol,
-                Price: ParseDecimal(r.Price, 18, 4),
-                Change: ParseDecimal(r.Change, 18, 4),
-                ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
-                MarketCap: ParseDecimal(r.MarketCap)
-            )).ToList();
     }
 
     public async Task<List<FmpIncomeStatementData>> GetBulkIncomeStatementsAsync(int year, string period, CancellationToken ct = default)
     {
         var url = $"/stable/income-statement-bulk?year={year}&period={period}&apikey={_apiKey}";
-        var csvContent = await _httpClient.GetStringAsync(url, ct);
 
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return [];
 
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+        using var csv = new CsvReader(reader, CreateCsvConfig());
 
         var records = csv.GetRecords<FmpIncomeStatementResponseDto>().ToList();
 
@@ -194,21 +166,13 @@ public class FmpClient : IFmpClient
     public async Task<List<FmpBalanceSheetData>> GetBulkBalanceSheetsAsync(int year, string period, CancellationToken ct = default)
     {
         var url = $"/stable/balance-sheet-statement-bulk?year={year}&period={period}&apikey={_apiKey}";
-        var csvContent = await _httpClient.GetStringAsync(url, ct);
 
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return [];
 
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+        using var csv = new CsvReader(reader, CreateCsvConfig());
 
         var records = csv.GetRecords<FmpBalanceSheetResponseDto>().ToList();
 
@@ -220,21 +184,13 @@ public class FmpClient : IFmpClient
     public async Task<List<FmpCashFlowStatementData>> GetBulkCashFlowStatementsAsync(int year, string period, CancellationToken ct = default)
     {
         var url = $"/stable/cash-flow-statement-bulk?year={year}&period={period}&apikey={_apiKey}";
-        var csvContent = await _httpClient.GetStringAsync(url, ct);
 
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return [];
 
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+        using var csv = new CsvReader(reader, CreateCsvConfig());
 
         var records = csv.GetRecords<FmpCashFlowStatementResponseDto>().ToList();
 
@@ -703,25 +659,25 @@ public class FmpClient : IFmpClient
 
     private static string? NullIfEmpty(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
+
+    private static CsvConfiguration CreateCsvConfig() => new(CultureInfo.InvariantCulture)
+    {
+        PrepareHeaderForMatch = args => args.Header.ToLower(),
+        MissingFieldFound = null,
+        HeaderValidated = null,
+        BadDataFound = null
+    };
     
     public async Task<List<FmpKeyMetricsTtmData>> GetBulkKeyMetricsTtmAsync(CancellationToken ct = default)
     {
         var url = $"/stable/key-metrics-ttm-bulk?apikey={_apiKey}";
-        var csvContent = await _httpClient.GetStringAsync(url, ct);
 
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return [];
 
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+        using var csv = new CsvReader(reader, CreateCsvConfig());
 
         var records = csv.GetRecords<FmpKeyMetricsTtmResponseDto>().ToList();
 
@@ -733,21 +689,13 @@ public class FmpClient : IFmpClient
     public async Task<List<FmpRatiosTtmData>> GetBulkRatiosTtmAsync(CancellationToken ct = default)
     {
         var url = $"/stable/ratios-ttm-bulk?apikey={_apiKey}";
-        var csvContent = await _httpClient.GetStringAsync(url, ct);
 
-        if (string.IsNullOrWhiteSpace(csvContent))
-            return [];
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!response.IsSuccessStatusCode) return [];
 
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            PrepareHeaderForMatch = args => args.Header.ToLower(),
-            MissingFieldFound = null,
-            HeaderValidated = null,
-            BadDataFound = null
-        };
-
-        using var reader = new StringReader(csvContent);
-        using var csv = new CsvReader(reader, config);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var reader = new StreamReader(stream);
+        using var csv = new CsvReader(reader, CreateCsvConfig());
 
         var records = csv.GetRecords<FmpRatiosTtmResponseDto>().ToList();
 
