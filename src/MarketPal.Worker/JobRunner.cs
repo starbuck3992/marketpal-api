@@ -1,6 +1,7 @@
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
+using MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
@@ -55,19 +56,20 @@ public class JobRunner(
                 await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
                 break;
 
-            case "import-income-statements":
-                await sender.Send(new ImportBulkIncomeStatementsCommand(now.Year, "annual"), ct);
-                await sender.Send(new ImportBulkIncomeStatementsCommand(now.Year, "quarter"), ct);
+            case "import-stock-quotes":
+                await sender.Send(new ImportBulkStockQuotesCommand(), ct);
                 break;
 
-            case "import-balance-sheets":
-                await sender.Send(new ImportBulkBalanceSheetsCommand(now.Year, "annual"), ct);
-                await sender.Send(new ImportBulkBalanceSheetsCommand(now.Year, "quarter"), ct);
+            case "import-financials-current-year":
+                await ImportFinancialsForYear(sender, now.Year, ct);
                 break;
 
-            case "import-cash-flow-statements":
-                await sender.Send(new ImportBulkCashFlowStatementsCommand(now.Year, "annual"), ct);
-                await sender.Send(new ImportBulkCashFlowStatementsCommand(now.Year, "quarter"), ct);
+            case "import-financials-previous-year":
+                await ImportFinancialsForYear(sender, now.Year - 1, ct);
+                break;
+
+            case "import-financials-older":
+                await ImportFinancialsForYear(sender, now.Year - 2, ct);
                 break;
 
             case "import-key-metrics-ttm":
@@ -93,5 +95,15 @@ public class JobRunner(
             default:
                 throw new ArgumentException($"Unknown job: {jobName}");
         }
+    }
+
+    private static async Task ImportFinancialsForYear(ISender sender, int year, CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkIncomeStatementsCommand(year, "quarter"), ct);
+        await sender.Send(new ImportBulkIncomeStatementsCommand(year, "annual"), ct);
+        await sender.Send(new ImportBulkBalanceSheetsCommand(year, "quarter"), ct);
+        await sender.Send(new ImportBulkBalanceSheetsCommand(year, "annual"), ct);
+        await sender.Send(new ImportBulkCashFlowStatementsCommand(year, "quarter"), ct);
+        await sender.Send(new ImportBulkCashFlowStatementsCommand(year, "annual"), ct);
     }
 }
