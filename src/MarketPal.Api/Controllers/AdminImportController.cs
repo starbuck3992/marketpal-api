@@ -2,6 +2,7 @@ using MarketPal.Api.Filters;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
+using MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
@@ -23,6 +24,13 @@ public class AdminImportController(ISender sender) : ControllerBase
     public async Task<IActionResult> ImportProfiles(CancellationToken ct)
     {
         await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
+        return Ok();
+    }
+
+    [HttpPost("stock-quotes")]
+    public async Task<IActionResult> ImportStockQuotes(CancellationToken ct)
+    {
+        await sender.Send(new ImportBulkStockQuotesCommand(), ct);
         return Ok();
     }
 
@@ -95,4 +103,23 @@ public class AdminImportController(ISender sender) : ControllerBase
         await sender.Send(new ImportInsiderTradingSearchCommand(symbol, page ?? 0, limit ?? 100), ct);
         return Ok();
     }
+
+    // [HttpPost("seed-historical-financials")]
+    // public async Task<IActionResult> SeedHistoricalFinancials(CancellationToken ct)
+    // {
+    //     int[] years = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+    //     string[] periods = ["quarter", "annual"];
+    //
+    //     foreach (var year in years)
+    //     {
+    //         foreach (var period in periods)
+    //         {
+    //             await sender.Send(new ImportBulkIncomeStatementsCommand(year, period), ct);
+    //             await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
+    //             await sender.Send(new ImportBulkBalanceSheetsCommand(year, period), ct);
+    //         }
+    //     }
+    //
+    //     return Ok("Historical financials seeded for 2020-2026, quarter + annual.");
+    // }
 }
