@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Common.Models.FmpClient;
 using MarketPal.Domain.Financials;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 
@@ -12,23 +14,32 @@ public class ImportBulkBalanceSheetsHandler : IRequestHandler<ImportBulkBalanceS
     private readonly IFmpClient _fmpClient;
     private readonly IStockRepository _stockRepository;
     private readonly IBalanceSheetRepository _balanceSheetRepository;
+    private readonly ILogger<ImportBulkBalanceSheetsHandler> _logger;
 
     public ImportBulkBalanceSheetsHandler(
         IFmpClient fmpClient,
         IStockRepository stockRepository,
-        IBalanceSheetRepository balanceSheetRepository)
+        IBalanceSheetRepository balanceSheetRepository,
+        ILogger<ImportBulkBalanceSheetsHandler> logger)
     {
         _fmpClient = fmpClient;
         _stockRepository = stockRepository;
         _balanceSheetRepository = balanceSheetRepository;
+        _logger = logger;
     }
 
     public async Task Handle(ImportBulkBalanceSheetsCommand request, CancellationToken ct)
     {
+        _logger.LogInformation("ImportBulkBalanceSheets started — year={Year}, period={Period}", request.Year, request.Period);
+        var sw = Stopwatch.StartNew();
+
         var statements = await _fmpClient.GetBulkBalanceSheetsAsync(request.Year, request.Period, ct);
 
         if (statements.Count == 0)
+        {
+            _logger.LogWarning("ImportBulkBalanceSheets: no data returned from FMP");
             return;
+        }
 
         var tickers = statements.Select(s => s.Symbol.ToUpper()).Distinct().ToList();
         var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
@@ -39,7 +50,10 @@ public class ImportBulkBalanceSheetsHandler : IRequestHandler<ImportBulkBalanceS
             .ToList();
 
         if (matched.Count == 0)
+        {
+            _logger.LogWarning("ImportBulkBalanceSheets: no matching stocks found");
             return;
+        }
 
         var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
@@ -61,10 +75,19 @@ public class ImportBulkBalanceSheetsHandler : IRequestHandler<ImportBulkBalanceS
         }
 
         if (toInsert.Count == 0)
+        {
+            sw.Stop();
+            _logger.LogInformation("ImportBulkBalanceSheets: all {Matched} matched records already exist, nothing to insert — completed in {ElapsedMs}ms",
+                matched.Count, sw.ElapsedMilliseconds);
             return;
+        }
 
         _balanceSheetRepository.AddRange(toInsert);
         await _balanceSheetRepository.SaveChangesAsync(ct);
+
+        sw.Stop();
+        _logger.LogInformation("ImportBulkBalanceSheets: fetched {Fetched}, matched {Matched}, skipped {Skipped} existing, inserted {Inserted} — completed in {ElapsedMs}ms",
+            statements.Count, matched.Count, existingKeys.Count, toInsert.Count, sw.ElapsedMilliseconds);
     }
 
     private static BalanceSheet CreateEntity(FmpBalanceSheetData data, Guid stockId) => new()

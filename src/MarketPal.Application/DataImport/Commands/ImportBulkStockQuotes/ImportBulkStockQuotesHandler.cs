@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models.FmpClient;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
 
@@ -9,19 +11,24 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
     private readonly IFmpClient _fmpClient;
     private readonly IStockRepository _stockRepository;
     private readonly IStockQuoteRepository _stockQuoteRepository;
+    private readonly ILogger<ImportBulkStockQuotesHandler> _logger;
 
     public ImportBulkStockQuotesHandler(
         IFmpClient fmpClient,
         IStockRepository stockRepository,
-        IStockQuoteRepository stockQuoteRepository)
+        IStockQuoteRepository stockQuoteRepository,
+        ILogger<ImportBulkStockQuotesHandler> logger)
     {
         _fmpClient = fmpClient;
         _stockRepository = stockRepository;
         _stockQuoteRepository = stockQuoteRepository;
+        _logger = logger;
     }
 
     public async Task Handle(ImportBulkStockQuotesCommand request, CancellationToken ct)
     {
+        _logger.LogInformation("ImportBulkStockQuotes started");
+        var sw = Stopwatch.StartNew();
         var part = 0;
 
         while (true)
@@ -31,12 +38,15 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
             if (quotes.Count == 0)
                 break;
 
-            await UpdateQuotesAsync(quotes, ct);
+            await UpdateQuotesAsync(quotes, part, ct);
             part++;
         }
+
+        sw.Stop();
+        _logger.LogInformation("ImportBulkStockQuotes completed in {ElapsedMs}ms — total parts: {Parts}", sw.ElapsedMilliseconds, part);
     }
 
-    private async Task UpdateQuotesAsync(List<FmpStockQuoteData> quotes, CancellationToken ct)
+    private async Task UpdateQuotesAsync(List<FmpStockQuoteData> quotes, int part, CancellationToken ct)
     {
         var tickers = quotes.Select(q => q.Symbol.ToUpper()).Distinct().ToList();
         var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
@@ -47,6 +57,7 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
         var quoteByStockId = existingQuotes.ToDictionary(q => q.StockId);
 
         var now = DateTime.UtcNow;
+        var updated = 0;
 
         foreach (var data in quotes)
         {
@@ -61,8 +72,12 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
             quote.ChangePct = data.ChangePct;
             quote.MarketCap = data.MarketCap;
             quote.UpdatedAt = now;
+            updated++;
         }
 
         await _stockQuoteRepository.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Part {Part}: fetched {Fetched}, matched {Matched}, updated {Updated}",
+            part, quotes.Count, stockByTicker.Count, updated);
     }
 }

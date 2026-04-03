@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Common.Models.FmpClient;
 using MarketPal.Domain.Financials;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 
@@ -12,23 +14,32 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
     private readonly IFmpClient _fmpClient;
     private readonly IStockRepository _stockRepository;
     private readonly ICashFlowStatementRepository _cashFlowStatementRepository;
+    private readonly ILogger<ImportBulkCashFlowStatementsHandler> _logger;
 
     public ImportBulkCashFlowStatementsHandler(
         IFmpClient fmpClient,
         IStockRepository stockRepository,
-        ICashFlowStatementRepository cashFlowStatementRepository)
+        ICashFlowStatementRepository cashFlowStatementRepository,
+        ILogger<ImportBulkCashFlowStatementsHandler> logger)
     {
         _fmpClient = fmpClient;
         _stockRepository = stockRepository;
         _cashFlowStatementRepository = cashFlowStatementRepository;
+        _logger = logger;
     }
 
     public async Task Handle(ImportBulkCashFlowStatementsCommand request, CancellationToken ct)
     {
+        _logger.LogInformation("ImportBulkCashFlowStatements started — year={Year}, period={Period}", request.Year, request.Period);
+        var sw = Stopwatch.StartNew();
+
         var statements = await _fmpClient.GetBulkCashFlowStatementsAsync(request.Year, request.Period, ct);
 
         if (statements.Count == 0)
+        {
+            _logger.LogWarning("ImportBulkCashFlowStatements: no data returned from FMP");
             return;
+        }
 
         var tickers = statements.Select(s => s.Symbol.ToUpper()).Distinct().ToList();
         var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
@@ -39,7 +50,10 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
             .ToList();
 
         if (matched.Count == 0)
+        {
+            _logger.LogWarning("ImportBulkCashFlowStatements: no matching stocks found");
             return;
+        }
 
         var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
@@ -60,10 +74,19 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
         }
 
         if (toInsert.Count == 0)
+        {
+            sw.Stop();
+            _logger.LogInformation("ImportBulkCashFlowStatements: all {Matched} matched records already exist, nothing to insert — completed in {ElapsedMs}ms",
+                matched.Count, sw.ElapsedMilliseconds);
             return;
+        }
 
         _cashFlowStatementRepository.AddRange(toInsert);
         await _cashFlowStatementRepository.SaveChangesAsync(ct);
+
+        sw.Stop();
+        _logger.LogInformation("ImportBulkCashFlowStatements: fetched {Fetched}, matched {Matched}, skipped {Skipped} existing, inserted {Inserted} — completed in {ElapsedMs}ms",
+            statements.Count, matched.Count, existingKeys.Count, toInsert.Count, sw.ElapsedMilliseconds);
     }
 
     private static CashFlowStatement CreateEntity(FmpCashFlowStatementData data, Guid stockId) => new()

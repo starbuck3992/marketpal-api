@@ -1,38 +1,46 @@
+using System.Diagnostics;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Domain.Financials;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 
 public class ImportBulkRatiosTtmHandler(
     IFmpClient fmpClient,
     IStockRepository stockRepository,
-    IRatiosTtmRepository ratiosTtmRepository)
+    IRatiosTtmRepository ratiosTtmRepository,
+    ILogger<ImportBulkRatiosTtmHandler> logger)
     : IRequestHandler<ImportBulkRatiosTtmCommand>
 {
     public async Task Handle(ImportBulkRatiosTtmCommand request, CancellationToken ct)
     {
-        // 1. Fetch all ratios TTM data from FMP bulk endpoint
+        logger.LogInformation("ImportBulkRatiosTtm started");
+        var sw = Stopwatch.StartNew();
+
         var ratiosData = await fmpClient.GetBulkRatiosTtmAsync(ct);
 
         if (ratiosData.Count == 0)
+        {
+            logger.LogWarning("ImportBulkRatiosTtm: no data returned from FMP");
             return;
+        }
 
-        // 2. Resolve FMP symbols → our Stock entities
         var tickers = ratiosData.Select(r => r.Symbol.ToUpper()).Distinct().ToList();
         var stocks = await stockRepository.GetByTickersAsync(tickers, ct);
         var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
 
-        // 3. Keep only ratios whose stock exists in our DB
         var matched = ratiosData
             .Where(r => stockByTicker.ContainsKey(r.Symbol.ToUpper()))
             .ToList();
 
         if (matched.Count == 0)
+        {
+            logger.LogWarning("ImportBulkRatiosTtm: no matching stocks found");
             return;
+        }
 
-        // 4. Load existing RatiosTtm records (tracked — no AsNoTracking!)
         var stockIds = matched
             .Select(r => stockByTicker[r.Symbol.ToUpper()].Id)
             .Distinct()
@@ -40,8 +48,8 @@ public class ImportBulkRatiosTtmHandler(
         var existing = await ratiosTtmRepository.GetByStockIdsAsync(stockIds, ct);
         var existingByStockId = existing.ToDictionary(e => e.StockId);
 
-        // 5. Upsert: update existing, collect new for insert
         var toInsert = new List<RatiosTtm>();
+        var updated = 0;
         var now = DateTime.UtcNow;
 
         foreach (var data in matched)
@@ -51,6 +59,7 @@ public class ImportBulkRatiosTtmHandler(
             if (existingByStockId.TryGetValue(stock.Id, out var entity))
             {
                 UpdateEntity(entity, data, now);
+                updated++;
             }
             else
             {
@@ -62,6 +71,10 @@ public class ImportBulkRatiosTtmHandler(
             ratiosTtmRepository.AddRange(toInsert);
 
         await ratiosTtmRepository.SaveChangesAsync(ct);
+
+        sw.Stop();
+        logger.LogInformation("ImportBulkRatiosTtm: fetched {Fetched}, matched {Matched}, updated {Updated}, inserted {Inserted} — completed in {ElapsedMs}ms",
+            ratiosData.Count, matched.Count, updated, toInsert.Count, sw.ElapsedMilliseconds);
     }
 
     private static void UpdateEntity(RatiosTtm entity, FmpRatiosTtmData data, DateTime now)

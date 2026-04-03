@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Common.Models.FmpClient;
 using MarketPal.Domain.Financials;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 
@@ -12,38 +14,47 @@ public class ImportBulkIncomeStatementsHandler : IRequestHandler<ImportBulkIncom
     private readonly IFmpClient _fmpClient;
     private readonly IStockRepository _stockRepository;
     private readonly IIncomeStatementRepository _incomeStatementRepository;
+    private readonly ILogger<ImportBulkIncomeStatementsHandler> _logger;
 
     public ImportBulkIncomeStatementsHandler(
         IFmpClient fmpClient,
         IStockRepository stockRepository,
-        IIncomeStatementRepository incomeStatementRepository)
+        IIncomeStatementRepository incomeStatementRepository,
+        ILogger<ImportBulkIncomeStatementsHandler> logger)
     {
         _fmpClient = fmpClient;
         _stockRepository = stockRepository;
         _incomeStatementRepository = incomeStatementRepository;
+        _logger = logger;
     }
-    
+
     public async Task Handle(ImportBulkIncomeStatementsCommand request, CancellationToken ct)
     {
+        _logger.LogInformation("ImportBulkIncomeStatements started — year={Year}, period={Period}", request.Year, request.Period);
+        var sw = Stopwatch.StartNew();
+
         var statements = await _fmpClient.GetBulkIncomeStatementsAsync(request.Year, request.Period, ct);
 
         if (statements.Count == 0)
+        {
+            _logger.LogWarning("ImportBulkIncomeStatements: no data returned from FMP");
             return;
+        }
 
-        // Resolve symbols → StockIds
         var tickers = statements.Select(s => s.Symbol.ToUpper()).Distinct().ToList();
         var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
         var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
 
-        // Filter to only statements whose stock exists in our DB
         var matched = statements
             .Where(s => stockByTicker.ContainsKey(s.Symbol.ToUpper()))
             .ToList();
 
         if (matched.Count == 0)
+        {
+            _logger.LogWarning("ImportBulkIncomeStatements: no matching stocks found");
             return;
+        }
 
-        // Check for existing statements to avoid duplicates
         var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
         var existing = await _incomeStatementRepository.GetByStockIdsAndPeriodsAsync(
@@ -64,10 +75,19 @@ public class ImportBulkIncomeStatementsHandler : IRequestHandler<ImportBulkIncom
         }
 
         if (toInsert.Count == 0)
+        {
+            sw.Stop();
+            _logger.LogInformation("ImportBulkIncomeStatements: all {Matched} matched records already exist, nothing to insert — completed in {ElapsedMs}ms",
+                matched.Count, sw.ElapsedMilliseconds);
             return;
+        }
 
         _incomeStatementRepository.AddRange(toInsert);
         await _incomeStatementRepository.SaveChangesAsync(ct);
+
+        sw.Stop();
+        _logger.LogInformation("ImportBulkIncomeStatements: fetched {Fetched}, matched {Matched}, skipped {Skipped} existing, inserted {Inserted} — completed in {ElapsedMs}ms",
+            statements.Count, matched.Count, existingKeys.Count, toInsert.Count, sw.ElapsedMilliseconds);
     }
     
     private static IncomeStatement CreateEntity(FmpIncomeStatementData data, Guid stockId) => new()
