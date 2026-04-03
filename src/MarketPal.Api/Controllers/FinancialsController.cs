@@ -5,6 +5,7 @@ using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
 using MarketPal.Application.Financials.Queries.GetHistoricalPrice;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
+using MarketPal.Application.Financials.Queries.GetRatiosTtm;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
 using MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
 using MediatR;
@@ -54,6 +55,14 @@ public class FinancialsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetKeyMetricsTtm(string ticker, CancellationToken ct)
     {
         var result = await sender.Send(new GetKeyMetricsTtmQuery(ticker), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("ratios-ttm")]
+    public async Task<IActionResult> GetRatiosTtm(string ticker, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetRatiosTtmQuery(ticker), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
