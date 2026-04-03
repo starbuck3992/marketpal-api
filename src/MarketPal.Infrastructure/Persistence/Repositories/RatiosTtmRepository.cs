@@ -13,6 +13,13 @@ public class RatiosTtmRepository : RepositoryBase<RatiosTtm>, IRatiosTtmReposito
         _context = context;
     }
 
+    public async Task<RatiosTtm?> GetByStockIdAsync(Guid stockId, CancellationToken ct = default)
+    {
+        return await _context.RatiosTtm
+            .AsNoTracking()
+            .FirstOrDefaultAsync(r => r.StockId == stockId, ct);
+    }
+
     public async Task<List<RatiosTtm>> GetByStockIdsAsync(List<Guid> stockIds, CancellationToken ct = default)
     {
         return await _context.RatiosTtm
