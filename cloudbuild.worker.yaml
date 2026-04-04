@@ -1,0 +1,30 @@
+steps:
+  # Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--platform'
+      - 'linux/amd64'
+      - '-f'
+      - 'Dockerfile.worker'
+      - '-t'
+      - '${_REGISTRY}/${_WORKER_REPO}/${_REGISTRY_PACKAGE}:${SHORT_SHA}'
+      - '-t'
+      - '${_REGISTRY}/${_WORKER_REPO}/${_REGISTRY_PACKAGE}:latest'
+      - '.'
+
+  # Push to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '${_REGISTRY}/${_WORKER_REPO}/${_REGISTRY_PACKAGE}'
+
+substitutions:
+  _REGION: us-central1
+  _REGISTRY: us-central1-docker.pkg.dev/marketpal-dev
+  _REGISTRY_PACKAGE: worker
+  _WORKER_REPO: marketpal-api-worker
+
+options:
+  logging: CLOUD_LOGGING_ONLY
