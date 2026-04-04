@@ -17,9 +17,9 @@ public class InsiderTradeConfiguration : IEntityTypeConfiguration<InsiderTrade>
 
         builder.Property(e => e.ReportingCik).IsRequired().HasMaxLength(20);
         builder.Property(e => e.CompanyCik).HasMaxLength(20);
-        builder.Property(e => e.TransactionType).IsRequired().HasMaxLength(50);
+        builder.Property(e => e.TransactionType).IsRequired().HasMaxLength(100);
         builder.Property(e => e.ReportingName).IsRequired().HasMaxLength(200);
-        builder.Property(e => e.TypeOfOwner).IsRequired().HasMaxLength(50);
+        builder.Property(e => e.TypeOfOwner).IsRequired().HasMaxLength(200);
         builder.Property(e => e.AcquisitionOrDisposition).IsRequired().HasMaxLength(5);
         builder.Property(e => e.DirectOrIndirect).IsRequired().HasMaxLength(5);
         builder.Property(e => e.FormType).IsRequired().HasMaxLength(10);
