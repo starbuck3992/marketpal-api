@@ -405,10 +405,78 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpStockNewsData>> GetStockNewsByTickerAsync(
+        string ticker, int page = 0, int limit = 100, string? from = null, string? to = null, CancellationToken ct = default)
+    {
+        var url = $"/stable/news/stock?symbols={ticker}&page={page}&limit={limit}&apikey={_apiKey}";
+        if (!string.IsNullOrEmpty(from)) url += $"&from={from}";
+        if (!string.IsNullOrEmpty(to)) url += $"&to={to}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockNewsResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(r => new FmpStockNewsData(
+                Symbol: r.Symbol ?? string.Empty,
+                PublishedDate: DateTime.TryParse(r.PublishedDate, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var pd) ? pd : default,
+                Publisher: r.Publisher ?? string.Empty,
+                Title: r.Title ?? string.Empty,
+                Image: NullIfEmpty(r.Image),
+                Site: r.Site ?? string.Empty,
+                Text: NullIfEmpty(r.Text),
+                Url: r.Url ?? string.Empty
+            )).Where(x => !string.IsNullOrEmpty(x.Symbol) && !string.IsNullOrEmpty(x.Url))
+              .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     public async Task<List<FmpPressReleaseData>> GetPressReleasesAsync(
         int page = 0, int limit = 100, CancellationToken ct = default)
     {
         var url = $"/stable/news/press-releases-latest?page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockNewsResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items.Select(r => new FmpPressReleaseData(
+                Symbol: r.Symbol ?? string.Empty,
+                PublishedDate: DateTime.TryParse(r.PublishedDate, CultureInfo.InvariantCulture,
+                    DateTimeStyles.None, out var pd) ? pd : default,
+                Publisher: r.Publisher ?? string.Empty,
+                Title: r.Title ?? string.Empty,
+                Image: NullIfEmpty(r.Image),
+                Site: r.Site ?? string.Empty,
+                Text: NullIfEmpty(r.Text),
+                Url: r.Url ?? string.Empty
+            )).Where(x => !string.IsNullOrEmpty(x.Symbol) && !string.IsNullOrEmpty(x.Url))
+              .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<List<FmpPressReleaseData>> GetPressReleasesByTickerAsync(
+        string ticker, int page = 0, int limit = 100, string? from = null, string? to = null, CancellationToken ct = default)
+    {
+        var url = $"/stable/news/press-releases?symbols={ticker}&page={page}&limit={limit}&apikey={_apiKey}";
+        if (!string.IsNullOrEmpty(from)) url += $"&from={from}";
+        if (!string.IsNullOrEmpty(to)) url += $"&to={to}";
 
         try
         {
