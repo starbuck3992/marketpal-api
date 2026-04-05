@@ -24,6 +24,13 @@ public class PressReleaseRepository : RepositoryBase<PressRelease>, IPressReleas
         return existing.ToHashSet();
     }
 
+    public async Task<int> CountByStockIdAsync(Guid stockId, CancellationToken ct = default)
+    {
+        return await _context.PressReleases
+            .Where(n => n.StockId == stockId)
+            .CountAsync(ct);
+    }
+
     public async Task<List<PressRelease>> GetByStockIdAsync(
         Guid stockId, int limit, int offset, CancellationToken ct = default)
     {

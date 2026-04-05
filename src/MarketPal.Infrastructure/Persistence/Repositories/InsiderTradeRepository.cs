@@ -25,6 +25,13 @@ public class InsiderTradeRepository : RepositoryBase<InsiderTrade>, IInsiderTrad
         return existing.ToHashSet();
     }
 
+    public async Task<int> CountByStockIdAsync(Guid stockId, CancellationToken ct = default)
+    {
+        return await _context.InsiderTrades
+            .Where(e => e.StockId == stockId)
+            .CountAsync(ct);
+    }
+
     public async Task<List<InsiderTrade>> GetByStockIdAsync(
         Guid stockId, DateTime from, DateTime to, CancellationToken ct = default)
     {
