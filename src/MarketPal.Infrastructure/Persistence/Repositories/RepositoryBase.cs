@@ -47,4 +47,9 @@ public abstract class RepositoryBase<TEntity> where TEntity : BaseEntity
     {
         return _context.SaveChangesAsync(ct);
     }
+
+    public void ClearChangeTracker()
+    {
+        _context.ChangeTracker.Clear();
+    }
 }
