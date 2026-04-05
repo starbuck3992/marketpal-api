@@ -864,11 +864,13 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<long>("SecuritiesOwned")
-                        .HasColumnType("bigint");
+                    b.Property<decimal>("SecuritiesOwned")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
-                    b.Property<long>("SecuritiesTransacted")
-                        .HasColumnType("bigint");
+                    b.Property<decimal>("SecuritiesTransacted")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
 
                     b.Property<string>("SecurityName")
                         .HasMaxLength(200)
@@ -900,10 +902,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Url")
-                        .IsUnique();
-
                     b.HasIndex("StockId", "TransactionDate");
+
+                    b.HasIndex("Url", "SecuritiesTransacted", "TransactionDate", "SecurityName")
+                        .IsUnique();
 
                     b.ToTable("insider_trades", "financials");
                 });

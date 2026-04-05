@@ -52,6 +52,7 @@ public class GetPressReleasesHandler(
         var existingUrls = await pressReleaseRepository.GetExistingUrlsAsync(urls, ct);
 
         var toInsert = items
+            .DistinctBy(i => i.Url)
             .Where(i => !existingUrls.Contains(i.Url))
             .Select(i => new PressRelease
             {

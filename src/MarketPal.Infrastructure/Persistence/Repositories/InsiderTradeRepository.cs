@@ -25,6 +25,17 @@ public class InsiderTradeRepository : RepositoryBase<InsiderTrade>, IInsiderTrad
         return existing.ToHashSet();
     }
 
+    public async Task<HashSet<(string Url, decimal SecuritiesTransacted, DateTime TransactionDate, string? SecurityName)>>
+        GetExistingCompositeKeysAsync(Guid stockId, IEnumerable<string> urls, CancellationToken ct = default)
+    {
+        var urlList = urls.ToList();
+        var existing = await _context.InsiderTrades
+            .Where(e => e.StockId == stockId && urlList.Contains(e.Url))
+            .Select(e => new { e.Url, e.SecuritiesTransacted, e.TransactionDate, e.SecurityName })
+            .ToListAsync(ct);
+        return existing.Select(e => (e.Url, e.SecuritiesTransacted, e.TransactionDate, e.SecurityName)).ToHashSet();
+    }
+
     public async Task<int> CountByStockIdAsync(Guid stockId, CancellationToken ct = default)
     {
         return await _context.InsiderTrades

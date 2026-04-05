@@ -62,11 +62,12 @@ public class GetInsiderTradesHandler(
 
         if (allItems.Count == 0) return;
 
-        var urls = allItems.Select(i => i.Url).ToList();
-        var existingUrls = await insiderTradeRepository.GetExistingUrlsAsync(urls, ct);
+        var urls = allItems.Select(i => i.Url).Distinct().ToList();
+        var existingKeys = await insiderTradeRepository.GetExistingCompositeKeysAsync(stockId, urls, ct);
 
         var toInsert = allItems
-            .Where(i => !existingUrls.Contains(i.Url))
+            .DistinctBy(i => (i.Url, i.SecuritiesTransacted, i.TransactionDate, i.SecurityName))
+            .Where(i => !existingKeys.Contains((i.Url, i.SecuritiesTransacted, i.TransactionDate, i.SecurityName)))
             .Select(i => new InsiderTrade
             {
                 Id = Guid.NewGuid(),
