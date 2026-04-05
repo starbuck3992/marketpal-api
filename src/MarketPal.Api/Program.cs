@@ -61,6 +61,37 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Basic auth gate for API docs
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value ?? "";
+    if (path.StartsWith("/scalar", StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith("/openapi", StringComparison.OrdinalIgnoreCase))
+    {
+        var authHeader = context.Request.Headers.Authorization.ToString();
+        if (!authHeader.StartsWith("Basic "))
+        {
+            context.Response.Headers["WWW-Authenticate"] = "Basic realm=\"API Docs\"";
+            context.Response.StatusCode = 401;
+            return;
+        }
+
+        var credentials = Encoding.UTF8.GetString(Convert.FromBase64String(authHeader["Basic ".Length..]));
+        var parts = credentials.Split(':', 2);
+        var expectedUser = app.Configuration["Scalar:Username"] ?? "admin";
+        var expectedPass = app.Configuration["Scalar:Password"] ?? "admin";
+
+        if (parts.Length != 2 || parts[0] != expectedUser || parts[1] != expectedPass)
+        {
+            context.Response.Headers["WWW-Authenticate"] = "Basic realm=\"API Docs\"";
+            context.Response.StatusCode = 401;
+            return;
+        }
+    }
+
+    await next();
+});
+
 // OpenAPI always enabled — frontend uses the spec for JS model generation
 app.MapOpenApi();
 app.MapScalarApiReference();
