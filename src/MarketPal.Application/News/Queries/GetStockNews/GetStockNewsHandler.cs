@@ -52,6 +52,7 @@ public class GetStockNewsHandler(
         var existingUrls = await stockNewsRepository.GetExistingUrlsAsync(urls, ct);
 
         var toInsert = items
+            .DistinctBy(i => i.Url)
             .Where(i => !existingUrls.Contains(i.Url))
             .Select(i => new StockNews
             {
