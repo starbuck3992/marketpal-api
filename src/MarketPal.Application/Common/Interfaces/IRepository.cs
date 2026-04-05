@@ -9,4 +9,5 @@ public interface IRepository<T>
     void AddRange(List<T> entities);
     void UpdateRange(List<T> entities);
     Task SaveChangesAsync(CancellationToken ct = default);
+    void ClearChangeTracker();
 }

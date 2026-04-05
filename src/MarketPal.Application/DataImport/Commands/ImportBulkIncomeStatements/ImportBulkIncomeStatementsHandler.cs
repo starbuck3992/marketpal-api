@@ -80,12 +80,13 @@ public class ImportBulkIncomeStatementsHandler : IRequestHandler<ImportBulkIncom
             return;
         }
 
-        const int batchSize = 5000;
+        const int batchSize = 2000;
         for (var i = 0; i < toInsert.Count; i += batchSize)
         {
             var batch = toInsert.Skip(i).Take(batchSize).ToList();
             _incomeStatementRepository.AddRange(batch);
             await _incomeStatementRepository.SaveChangesAsync(ct);
+            _incomeStatementRepository.ClearChangeTracker();
             _logger.LogInformation("ImportBulkIncomeStatements: saved batch {BatchNum}/{TotalBatches} ({BatchCount} records)",
                 i / batchSize + 1, (toInsert.Count + batchSize - 1) / batchSize, batch.Count);
         }
