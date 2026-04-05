@@ -56,8 +56,8 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
 
         var stockIds = matched.Select(s => tickerIdMap[s.Symbol.ToUpper()]).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
-        var existing = await _cashFlowStatementRepository.GetByStockIdsAndPeriodsAsync(stockIds, request.Year, dbPeriods, ct);
-        var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
+        var existingKeys = await _cashFlowStatementRepository.GetExistingKeysAsync(
+            stockIds, request.Year, dbPeriods, ct);
 
         var toInsert = new List<CashFlowStatement>();
 

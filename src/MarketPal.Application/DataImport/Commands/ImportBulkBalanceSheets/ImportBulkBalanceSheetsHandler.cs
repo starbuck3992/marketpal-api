@@ -56,9 +56,8 @@ public class ImportBulkBalanceSheetsHandler : IRequestHandler<ImportBulkBalanceS
 
         var stockIds = matched.Select(s => tickerIdMap[s.Symbol.ToUpper()]).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
-        var existing = await _balanceSheetRepository.GetByStockIdsAndPeriodsAsync(
+        var existingKeys = await _balanceSheetRepository.GetExistingKeysAsync(
             stockIds, request.Year, dbPeriods, ct);
-        var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
 
         var toInsert = new List<BalanceSheet>();
 
