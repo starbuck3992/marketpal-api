@@ -82,8 +82,15 @@ public class ImportBulkBalanceSheetsHandler : IRequestHandler<ImportBulkBalanceS
             return;
         }
 
-        _balanceSheetRepository.AddRange(toInsert);
-        await _balanceSheetRepository.SaveChangesAsync(ct);
+        const int batchSize = 5000;
+        for (var i = 0; i < toInsert.Count; i += batchSize)
+        {
+            var batch = toInsert.Skip(i).Take(batchSize).ToList();
+            _balanceSheetRepository.AddRange(batch);
+            await _balanceSheetRepository.SaveChangesAsync(ct);
+            _logger.LogInformation("ImportBulkBalanceSheets: saved batch {BatchNum}/{TotalBatches} ({BatchCount} records)",
+                i / batchSize + 1, (toInsert.Count + batchSize - 1) / batchSize, batch.Count);
+        }
 
         sw.Stop();
         _logger.LogInformation("ImportBulkBalanceSheets: fetched {Fetched}, matched {Matched}, skipped {Skipped} existing, inserted {Inserted} — completed in {ElapsedMs}ms",
