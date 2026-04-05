@@ -81,8 +81,15 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
             return;
         }
 
-        _cashFlowStatementRepository.AddRange(toInsert);
-        await _cashFlowStatementRepository.SaveChangesAsync(ct);
+        const int batchSize = 5000;
+        for (var i = 0; i < toInsert.Count; i += batchSize)
+        {
+            var batch = toInsert.Skip(i).Take(batchSize).ToList();
+            _cashFlowStatementRepository.AddRange(batch);
+            await _cashFlowStatementRepository.SaveChangesAsync(ct);
+            _logger.LogInformation("ImportBulkCashFlowStatements: saved batch {BatchNum}/{TotalBatches} ({BatchCount} records)",
+                i / batchSize + 1, (toInsert.Count + batchSize - 1) / batchSize, batch.Count);
+        }
 
         sw.Stop();
         _logger.LogInformation("ImportBulkCashFlowStatements: fetched {Fetched}, matched {Matched}, skipped {Skipped} existing, inserted {Inserted} — completed in {ElapsedMs}ms",
