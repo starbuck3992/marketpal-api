@@ -53,43 +53,43 @@ public class JobRunner(
         switch (jobName)
         {
             case "import-profiles":
-                // await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
+                await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
                 break;
 
             case "import-stock-quotes":
-                // await sender.Send(new ImportBulkStockQuotesCommand(), ct);
+                await sender.Send(new ImportBulkStockQuotesCommand(), ct);
                 break;
 
             case "import-financials-current-year":
-                // await ImportFinancialsForYear(sender, now.Year, ct);
+                await ImportFinancialsForYear(sender, now.Year, ct);
                 break;
 
             case "import-financials-previous-year":
-                // await ImportFinancialsForYear(sender, now.Year - 1, ct);
+                await ImportFinancialsForYear(sender, now.Year - 1, ct);
                 break;
 
             case "import-financials-older":
-                // await ImportFinancialsForYear(sender, now.Year - 2, ct);
+                await ImportFinancialsForYear(sender, now.Year - 2, ct);
                 break;
 
             case "import-key-metrics-ttm":
-                // await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
+                await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
                 break;
 
             case "import-ratios-ttm":
-                // await sender.Send(new ImportBulkRatiosTtmCommand(), ct);
+                await sender.Send(new ImportBulkRatiosTtmCommand(), ct);
                 break;
 
             case "import-stock-news":
-                // await sender.Send(new ImportStockNewsCommand(), ct);
+                await sender.Send(new ImportStockNewsCommand(), ct);
                 break;
 
             case "import-press-releases":
-                // await sender.Send(new ImportPressReleasesCommand(), ct);
+                await sender.Send(new ImportPressReleasesCommand(), ct);
                 break;
 
             case "import-insider-trading":
-                // await sender.Send(new ImportInsiderTradingLatestCommand(), ct);
+                await sender.Send(new ImportInsiderTradingLatestCommand(), ct);
                 break;
 
             default:
