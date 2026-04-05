@@ -56,9 +56,8 @@ public class ImportBulkIncomeStatementsHandler : IRequestHandler<ImportBulkIncom
 
         var stockIds = matched.Select(s => tickerIdMap[s.Symbol.ToUpper()]).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
-        var existing = await _incomeStatementRepository.GetByStockIdsAndPeriodsAsync(
+        var existingKeys = await _incomeStatementRepository.GetExistingKeysAsync(
             stockIds, request.Year, dbPeriods, ct);
-        var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
 
         var toInsert = new List<IncomeStatement>();
 

@@ -6,5 +6,6 @@ public interface IBalanceSheetRepository : IRepository<BalanceSheet>
 {
     Task<List<BalanceSheet>> GetByStockIdsAndPeriodsAsync(
         List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default);
+    Task<HashSet<(Guid StockId, int FiscalYear, string Period)>> GetExistingKeysAsync(List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default);
     Task<List<BalanceSheet>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default);
 }

@@ -21,6 +21,17 @@ public class CashFlowStatementRepository : RepositoryBase<CashFlowStatement>, IC
             .ToListAsync(ct);
     }
 
+    public async Task<HashSet<(Guid StockId, int FiscalYear, string Period)>> GetExistingKeysAsync(
+        List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
+    {
+        var keys = await _context.CashFlowStatements
+            .AsNoTracking()
+            .Where(c => stockIds.Contains(c.StockId) && c.FiscalYear == year && periods.Contains(c.Period))
+            .Select(c => new { c.StockId, c.FiscalYear, c.Period })
+            .ToListAsync(ct);
+        return keys.Select(k => (k.StockId, k.FiscalYear, k.Period)).ToHashSet();
+    }
+
     public async Task<List<CashFlowStatement>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
     {
         return await _context.CashFlowStatements
