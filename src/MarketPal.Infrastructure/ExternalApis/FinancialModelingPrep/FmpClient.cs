@@ -1302,13 +1302,13 @@ internal class FmpInsiderTradeResponseDto
     public string? ReportingCik { get; set; }
     public string? CompanyCik { get; set; }
     public string? TransactionType { get; set; }
-    public long? SecuritiesOwned { get; set; }
+    public decimal? SecuritiesOwned { get; set; }
     public string? ReportingName { get; set; }
     public string? TypeOfOwner { get; set; }
     public string? AcquisitionOrDisposition { get; set; }
     public string? DirectOrIndirect { get; set; }
     public string? FormType { get; set; }
-    public long? SecuritiesTransacted { get; set; }
+    public decimal? SecuritiesTransacted { get; set; }
     public decimal? Price { get; set; }
     public string? SecurityName { get; set; }
     public string? Url { get; set; }
