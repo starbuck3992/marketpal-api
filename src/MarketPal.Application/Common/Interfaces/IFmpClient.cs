@@ -28,8 +28,14 @@ public interface IFmpClient
     Task<List<FmpStockNewsData>> GetStockNewsAsync(
         int page = 0, int limit = 100, CancellationToken ct = default);
 
+    Task<List<FmpStockNewsData>> GetStockNewsByTickerAsync(
+        string ticker, int page = 0, int limit = 100, string? from = null, string? to = null, CancellationToken ct = default);
+
     Task<List<FmpPressReleaseData>> GetPressReleasesAsync(
         int page = 0, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpPressReleaseData>> GetPressReleasesByTickerAsync(
+        string ticker, int page = 0, int limit = 100, string? from = null, string? to = null, CancellationToken ct = default);
 
     Task<List<FmpInsiderTradeData>> GetInsiderTradingLatestAsync(
         int page = 0, int limit = 100, CancellationToken ct = default);
