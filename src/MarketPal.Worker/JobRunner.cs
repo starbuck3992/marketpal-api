@@ -62,11 +62,11 @@ public class JobRunner(
                 break;
 
             case "import-financials-previous-year":
-                // await ImportFinancialsForYear(scopeFactory, now.Year - 1, ct);
+                await ImportFinancialsForYear(scopeFactory, now.Year - 1, ct);
                 break;
 
             case "import-financials-older":
-                // await ImportFinancialsForYear(scopeFactory, now.Year - 2, ct);
+                await ImportFinancialsForYear(scopeFactory, now.Year - 2, ct);
                 break;
 
             case "import-key-metrics-ttm":
