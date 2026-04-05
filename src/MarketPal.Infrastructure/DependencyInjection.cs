@@ -17,7 +17,14 @@ public static class DependencyInjection
     {
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"),
-                npgsqlOptions => npgsqlOptions.CommandTimeout(60)));
+                npgsqlOptions =>
+                {
+                    npgsqlOptions.CommandTimeout(120);
+                    npgsqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 3,
+                        maxRetryDelay: TimeSpan.FromSeconds(10),
+                        errorCodesToAdd: null);
+                }));
 
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<IStockQuoteRepository, StockQuoteRepository>();
