@@ -11,13 +11,13 @@ public class InsiderTrade : BaseEntity
     public required string ReportingCik { get; set; }
     public string? CompanyCik { get; set; }
     public required string TransactionType { get; set; }
-    public long SecuritiesOwned { get; set; }
+    public decimal SecuritiesOwned { get; set; }
     public required string ReportingName { get; set; }
     public required string TypeOfOwner { get; set; }
     public required string AcquisitionOrDisposition { get; set; }
     public required string DirectOrIndirect { get; set; }
     public required string FormType { get; set; }
-    public long SecuritiesTransacted { get; set; }
+    public decimal SecuritiesTransacted { get; set; }
     public decimal Price { get; set; }
     public string? SecurityName { get; set; }
     public required string Url { get; set; }
