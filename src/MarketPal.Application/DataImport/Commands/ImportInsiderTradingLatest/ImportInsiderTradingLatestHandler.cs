@@ -39,11 +39,10 @@ public class ImportInsiderTradingLatestHandler : IRequestHandler<ImportInsiderTr
         }
 
         var tickers = trades.Select(t => t.Symbol.ToUpper()).Distinct().ToList();
-        var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
-        var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
+        var tickerIdMap = await _stockRepository.GetTickerIdMapAsync(tickers, ct);
 
         var matched = trades
-            .Where(t => stockByTicker.ContainsKey(t.Symbol.ToUpper()))
+            .Where(t => tickerIdMap.ContainsKey(t.Symbol.ToUpper()))
             .ToList();
 
         if (matched.Count == 0)
@@ -63,11 +62,11 @@ public class ImportInsiderTradingLatestHandler : IRequestHandler<ImportInsiderTr
             if (existingUrls.Contains(data.Url) || !seenUrls.Add(data.Url))
                 continue;
 
-            var stock = stockByTicker[data.Symbol.ToUpper()];
+            var stockId = tickerIdMap[data.Symbol.ToUpper()];
             toInsert.Add(new InsiderTrade
             {
                 Id = Guid.NewGuid(),
-                StockId = stock.Id,
+                StockId = stockId,
                 FilingDate = DateTime.SpecifyKind(data.FilingDate, DateTimeKind.Utc),
                 TransactionDate = DateTime.SpecifyKind(data.TransactionDate, DateTimeKind.Utc),
                 ReportingCik = data.ReportingCik,

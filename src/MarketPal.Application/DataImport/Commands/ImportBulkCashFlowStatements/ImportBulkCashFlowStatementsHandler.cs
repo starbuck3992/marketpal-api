@@ -42,11 +42,10 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
         }
 
         var tickers = statements.Select(s => s.Symbol.ToUpper()).Distinct().ToList();
-        var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
-        var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
+        var tickerIdMap = await _stockRepository.GetTickerIdMapAsync(tickers, ct);
 
         var matched = statements
-            .Where(s => stockByTicker.ContainsKey(s.Symbol.ToUpper()))
+            .Where(s => tickerIdMap.ContainsKey(s.Symbol.ToUpper()))
             .ToList();
 
         if (matched.Count == 0)
@@ -55,7 +54,7 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
             return;
         }
 
-        var stockIds = matched.Select(s => stockByTicker[s.Symbol.ToUpper()].Id).Distinct().ToList();
+        var stockIds = matched.Select(s => tickerIdMap[s.Symbol.ToUpper()]).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
         var existing = await _cashFlowStatementRepository.GetByStockIdsAndPeriodsAsync(stockIds, request.Year, dbPeriods, ct);
         var existingKeys = existing.Select(e => (e.StockId, e.FiscalYear, e.Period)).ToHashSet();
@@ -64,13 +63,13 @@ public class ImportBulkCashFlowStatementsHandler : IRequestHandler<ImportBulkCas
 
         foreach (var data in matched)
         {
-            var stock = stockByTicker[data.Symbol.ToUpper()];
-            var key = (stock.Id, data.FiscalYear, data.Period);
+            var stockId = tickerIdMap[data.Symbol.ToUpper()];
+            var key = (stockId, data.FiscalYear, data.Period);
 
             if (existingKeys.Contains(key))
                 continue;
 
-            toInsert.Add(CreateEntity(data, stock.Id));
+            toInsert.Add(CreateEntity(data, stockId));
         }
 
         if (toInsert.Count == 0)

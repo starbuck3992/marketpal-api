@@ -28,11 +28,10 @@ public class ImportBulkKeyMetricsTtmHandler(
         }
 
         var tickers = metricsData.Select(m => m.Symbol.ToUpper()).Distinct().ToList();
-        var stocks = await stockRepository.GetByTickersAsync(tickers, ct);
-        var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
+        var tickerIdMap = await stockRepository.GetTickerIdMapAsync(tickers, ct);
 
         var matched = metricsData
-            .Where(m => stockByTicker.ContainsKey(m.Symbol.ToUpper()))
+            .Where(m => tickerIdMap.ContainsKey(m.Symbol.ToUpper()))
             .ToList();
 
         if (matched.Count == 0)
@@ -42,7 +41,7 @@ public class ImportBulkKeyMetricsTtmHandler(
         }
 
         var stockIds = matched
-            .Select(m => stockByTicker[m.Symbol.ToUpper()].Id)
+            .Select(m => tickerIdMap[m.Symbol.ToUpper()])
             .Distinct()
             .ToList();
         var existing = await keyMetricsTtmRepository.GetByStockIdsAsync(stockIds, ct);
@@ -54,16 +53,16 @@ public class ImportBulkKeyMetricsTtmHandler(
 
         foreach (var data in matched)
         {
-            var stock = stockByTicker[data.Symbol.ToUpper()];
+            var stockId = tickerIdMap[data.Symbol.ToUpper()];
 
-            if (existingByStockId.TryGetValue(stock.Id, out var entity))
+            if (existingByStockId.TryGetValue(stockId, out var entity))
             {
                 UpdateEntity(entity, data, now);
                 updated++;
             }
             else
             {
-                toInsert.Add(CreateEntity(data, stock.Id, now));
+                toInsert.Add(CreateEntity(data, stockId, now));
             }
         }
 
