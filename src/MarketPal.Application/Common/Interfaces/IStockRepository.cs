@@ -6,5 +6,6 @@ public interface IStockRepository : IRepository<Stock>
 {
     Task<Stock?> GetByTickerAsync(string ticker, CancellationToken ct = default);
     Task<List<Stock>> GetByTickersAsync(IEnumerable<string> tickers, CancellationToken ct = default);
+    Task<Dictionary<string, Guid>> GetTickerIdMapAsync(IEnumerable<string> tickers, CancellationToken ct = default);
     Task<List<Stock>> SearchAsync(string query, CancellationToken ct = default);
 }

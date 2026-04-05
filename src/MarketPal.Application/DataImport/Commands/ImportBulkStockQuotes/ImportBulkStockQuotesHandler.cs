@@ -49,10 +49,9 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
     private async Task UpdateQuotesAsync(List<FmpStockQuoteData> quotes, int part, CancellationToken ct)
     {
         var tickers = quotes.Select(q => q.Symbol.ToUpper()).Distinct().ToList();
-        var stocks = await _stockRepository.GetByTickersAsync(tickers, ct);
-        var stockByTicker = stocks.ToDictionary(s => s.Ticker.ToUpper());
+        var tickerIdMap = await _stockRepository.GetTickerIdMapAsync(tickers, ct);
 
-        var stockIds = stockByTicker.Values.Select(s => s.Id).ToList();
+        var stockIds = tickerIdMap.Values.ToList();
         var existingQuotes = await _stockQuoteRepository.GetByStockIdsAsync(stockIds, ct);
         var quoteByStockId = existingQuotes.ToDictionary(q => q.StockId);
 
@@ -61,10 +60,10 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
 
         foreach (var data in quotes)
         {
-            if (!stockByTicker.TryGetValue(data.Symbol.ToUpper(), out var stock))
+            if (!tickerIdMap.TryGetValue(data.Symbol.ToUpper(), out var stockId))
                 continue;
 
-            if (!quoteByStockId.TryGetValue(stock.Id, out var quote))
+            if (!quoteByStockId.TryGetValue(stockId, out var quote))
                 continue;
 
             quote.Price = data.Price;
@@ -78,6 +77,6 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
         await _stockQuoteRepository.SaveChangesAsync(ct);
 
         _logger.LogInformation("Part {Part}: fetched {Fetched}, matched {Matched}, updated {Updated}",
-            part, quotes.Count, stockByTicker.Count, updated);
+            part, quotes.Count, tickerIdMap.Count, updated);
     }
 }

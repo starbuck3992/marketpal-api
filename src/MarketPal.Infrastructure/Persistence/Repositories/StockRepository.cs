@@ -25,6 +25,15 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
         return await _context.Stocks.Where(s => tickers.Contains(s.Ticker)).ToListAsync(cancellationToken: ct);
     }
 
+    public async Task<Dictionary<string, Guid>> GetTickerIdMapAsync(IEnumerable<string> tickers, CancellationToken ct = default)
+    {
+        return await _context.Stocks
+            .AsNoTracking()
+            .Where(s => tickers.Contains(s.Ticker))
+            .Select(s => new { s.Ticker, s.Id })
+            .ToDictionaryAsync(s => s.Ticker.ToUpper(), s => s.Id, ct);
+    }
+
     public async Task<List<Stock>> SearchAsync(string query, CancellationToken ct = default)
     {
         var upperQuery = query.ToUpper();
