@@ -28,10 +28,7 @@ public class JobRunner(
 
         try
         {
-            using var scope = scopeFactory.CreateScope();
-            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
-
-            await RunJobAsync(sender, jobName, ct);
+            await RunJobAsync(jobName, ct);
 
             logger.LogInformation("Job {Job} completed successfully", jobName);
         }
@@ -46,50 +43,50 @@ public class JobRunner(
         }
     }
 
-    private static async Task RunJobAsync(ISender sender, string jobName, CancellationToken ct)
+    private async Task RunJobAsync(string jobName, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
 
         switch (jobName)
         {
             case "import-profiles":
-                await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
+                await SendInNewScope<ImportBulkCompanyProfilesCommand>(scopeFactory, new(), ct);
                 break;
 
             case "import-stock-quotes":
-                await sender.Send(new ImportBulkStockQuotesCommand(), ct);
+                await SendInNewScope<ImportBulkStockQuotesCommand>(scopeFactory, new(), ct);
                 break;
 
             case "import-financials-current-year":
-                await ImportFinancialsForYear(sender, now.Year, ct);
+                await ImportFinancialsForYear(scopeFactory, now.Year, ct);
                 break;
 
             case "import-financials-previous-year":
-                await ImportFinancialsForYear(sender, now.Year - 1, ct);
+                await ImportFinancialsForYear(scopeFactory, now.Year - 1, ct);
                 break;
 
             case "import-financials-older":
-                await ImportFinancialsForYear(sender, now.Year - 2, ct);
+                await ImportFinancialsForYear(scopeFactory, now.Year - 2, ct);
                 break;
 
             case "import-key-metrics-ttm":
-                await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
+                await SendInNewScope<ImportBulkKeyMetricsTtmCommand>(scopeFactory, new(), ct);
                 break;
 
             case "import-ratios-ttm":
-                await sender.Send(new ImportBulkRatiosTtmCommand(), ct);
+                await SendInNewScope<ImportBulkRatiosTtmCommand>(scopeFactory, new(), ct);
                 break;
 
             case "import-stock-news":
-                await sender.Send(new ImportStockNewsCommand(), ct);
+                await SendInNewScope<ImportStockNewsCommand>(scopeFactory, new(), ct);
                 break;
 
             case "import-press-releases":
-                await sender.Send(new ImportPressReleasesCommand(), ct);
+                await SendInNewScope<ImportPressReleasesCommand>(scopeFactory, new(), ct);
                 break;
 
             case "import-insider-trading":
-                await sender.Send(new ImportInsiderTradingLatestCommand(), ct);
+                await SendInNewScope<ImportInsiderTradingLatestCommand>(scopeFactory, new(), ct);
                 break;
 
             default:
@@ -99,13 +96,21 @@ public class JobRunner(
 
     private static readonly string[] AllPeriods = ["FY", "Q1", "Q2", "Q3", "Q4"];
 
-    private static async Task ImportFinancialsForYear(ISender sender, int year, CancellationToken ct)
+    private static async Task ImportFinancialsForYear(IServiceScopeFactory scopeFactory, int year, CancellationToken ct)
     {
         foreach (var period in AllPeriods)
         {
-            await sender.Send(new ImportBulkIncomeStatementsCommand(year, period), ct);
-            await sender.Send(new ImportBulkBalanceSheetsCommand(year, period), ct);
-            await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
+            await SendInNewScope<ImportBulkIncomeStatementsCommand>(scopeFactory, new(year, period), ct);
+            await SendInNewScope<ImportBulkBalanceSheetsCommand>(scopeFactory, new(year, period), ct);
+            await SendInNewScope<ImportBulkCashFlowStatementsCommand>(scopeFactory, new(year, period), ct);
         }
+    }
+
+    private static async Task SendInNewScope<TRequest>(IServiceScopeFactory scopeFactory, TRequest request, CancellationToken ct)
+        where TRequest : IRequest
+    {
+        using var scope = scopeFactory.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        await sender.Send(request, ct);
     }
 }
