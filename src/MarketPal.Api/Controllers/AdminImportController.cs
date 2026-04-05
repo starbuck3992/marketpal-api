@@ -1,4 +1,5 @@
 using MarketPal.Api.Filters;
+using MarketPal.Application.Common;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
@@ -38,6 +39,8 @@ public class AdminImportController(ISender sender) : ControllerBase
     public async Task<IActionResult> ImportIncomeStatements(
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
+        if (!PeriodMapper.IsValid(period))
+            return BadRequest("Invalid period. Valid values: FY, Q1, Q2, Q3, Q4");
         await sender.Send(new ImportBulkIncomeStatementsCommand(year, period), ct);
         return Ok();
     }
@@ -46,6 +49,8 @@ public class AdminImportController(ISender sender) : ControllerBase
     public async Task<IActionResult> ImportBalanceSheets(
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
+        if (!PeriodMapper.IsValid(period))
+            return BadRequest("Invalid period. Valid values: FY, Q1, Q2, Q3, Q4");
         await sender.Send(new ImportBulkBalanceSheetsCommand(year, period), ct);
         return Ok();
     }
@@ -54,6 +59,8 @@ public class AdminImportController(ISender sender) : ControllerBase
     public async Task<IActionResult> ImportCashFlowStatements(
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
+        if (!PeriodMapper.IsValid(period))
+            return BadRequest("Invalid period. Valid values: FY, Q1, Q2, Q3, Q4");
         await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
         return Ok();
     }
@@ -107,19 +114,102 @@ public class AdminImportController(ISender sender) : ControllerBase
     // [HttpPost("seed-historical-financials")]
     // public async Task<IActionResult> SeedHistoricalFinancials(CancellationToken ct)
     // {
-    //     int[] years = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
-    //     string[] periods = ["quarter", "annual"];
-    //
-    //     foreach (var year in years)
-    //     {
-    //         foreach (var period in periods)
-    //         {
-    //             await sender.Send(new ImportBulkIncomeStatementsCommand(year, period), ct);
-    //             await sender.Send(new ImportBulkCashFlowStatementsCommand(year, period), ct);
-    //             await sender.Send(new ImportBulkBalanceSheetsCommand(year, period), ct);
-    //         }
-    //     }
-    //
-    //     return Ok("Historical financials seeded for 2020-2026, quarter + annual.");
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2020, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2020, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2020, "Q2"), ct);
+        
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2020, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2020, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2020, "Q3"), ct);
+        
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2020, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2020, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2020, "Q4"), ct);
+        
+        
+        
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2021, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2021, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2021, "Q2"), ct);
+        
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2021, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2021, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2021, "Q3"), ct);
+        
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2021, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2021, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2021, "Q4"), ct);
+        //
+        //
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2022, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2022, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2022, "Q2"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2022, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2022, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2022, "Q3"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2022, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2022, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2022, "Q4"), ct);
+        //
+        //
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2023, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2023, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2023, "Q2"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2023, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2023, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2023, "Q3"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2023, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2023, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2023, "Q4"), ct);
+        //
+        //
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2024, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2024, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2024, "Q2"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2024, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2024, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2024, "Q3"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2024, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2024, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2024, "Q4"), ct);
+        //
+        //
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2025, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2025, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2025, "Q2"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2025, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2025, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2025, "Q3"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2025, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2025, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2025, "Q4"), ct);
+        //
+        //
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2026, "Q2"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2026, "Q2"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2026, "Q2"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2026, "Q3"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2026, "Q3"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2026, "Q3"), ct);
+        //
+        // await sender.Send(new ImportBulkIncomeStatementsCommand(2026, "Q4"), ct);
+        // await sender.Send(new ImportBulkCashFlowStatementsCommand(2026, "Q4"), ct);
+        // await sender.Send(new ImportBulkBalanceSheetsCommand(2026, "Q4"), ct);
+        
+    //     return Ok("Historical financials seeded for 2020-2026, Q2-Q4.");
     // }
 }
