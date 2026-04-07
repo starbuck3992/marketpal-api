@@ -676,8 +676,7 @@ public class FmpClient : IFmpClient
         }
     }
 
-    public async Task<List<FmpKeyMetricsData>> GetKeyMetricsAsync(
-        string symbol, int limit = 40, string period = "annual", CancellationToken ct = default)
+    public async Task<List<FmpKeyMetricsData>> GetKeyMetricsAsync(string symbol, int limit = 10, string period = "annual", CancellationToken ct = default)
     {
         var url = $"/stable/key-metrics?symbol={symbol}&limit={limit}&period={period}&apikey={_apiKey}";
 
@@ -748,7 +747,7 @@ public class FmpClient : IFmpClient
     }
 
     public async Task<List<FmpRatiosData>> GetRatiosAsync(
-        string symbol, int limit = 40, string period = "annual", CancellationToken ct = default)
+        string symbol, int limit = 10, string period = "annual", CancellationToken ct = default)
     {
         var url = $"/stable/ratios?symbol={symbol}&limit={limit}&period={period}&apikey={_apiKey}";
 

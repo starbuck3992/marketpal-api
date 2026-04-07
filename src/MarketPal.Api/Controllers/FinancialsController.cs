@@ -4,7 +4,9 @@ using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
 using MarketPal.Application.Financials.Queries.GetHistoricalPrice;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
+using MarketPal.Application.Financials.Queries.GetKeyMetrics;
 using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
+using MarketPal.Application.Financials.Queries.GetRatios;
 using MarketPal.Application.Financials.Queries.GetRatiosTtm;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
 using MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
@@ -51,6 +53,7 @@ public class FinancialsController(ISender sender) : ControllerBase
         return Ok(result.Data);
     }
     
+    // TODO remove
     [HttpGet("key-metrics-ttm")]
     public async Task<IActionResult> GetKeyMetricsTtm(string ticker, CancellationToken ct)
     {
@@ -59,10 +62,33 @@ public class FinancialsController(ISender sender) : ControllerBase
         return Ok(result.Data);
     }
 
+    // TODO remove
     [HttpGet("ratios-ttm")]
     public async Task<IActionResult> GetRatiosTtm(string ticker, CancellationToken ct)
     {
         var result = await sender.Send(new GetRatiosTtmQuery(ticker), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("key-metrics")]
+    public async Task<IActionResult> GetKeyMetrics(
+        string ticker, [FromQuery] string period, [FromQuery] int limit, CancellationToken ct)
+    {
+        if (period is not ("FY" or "quarter"))
+            return BadRequest("Invalid period. Valid values: FY, quarter");
+        var result = await sender.Send(new GetKeyMetricsQuery(ticker, period, limit), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("ratios")]
+    public async Task<IActionResult> GetRatios(
+        string ticker, [FromQuery] string period, [FromQuery] int limit, CancellationToken ct)
+    {
+        if (period is not ("FY" or "quarter"))
+            return BadRequest("Invalid period. Valid values: FY, quarter");
+        var result = await sender.Send(new GetRatiosQuery(ticker, period, limit), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
