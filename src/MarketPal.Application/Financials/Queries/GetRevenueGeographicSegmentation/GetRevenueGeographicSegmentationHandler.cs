@@ -53,7 +53,7 @@ public class GetRevenueGeographicSegmentationHandler : IRequestHandler<GetRevenu
                 Period: g.Key.Period,
                 FiscalYear: g.Key.FiscalYear,
                 ReportedCurrency: g.Key.ReportedCurrency,
-                Segments: g.ToDictionary(r => r.SegmentName, r => r.Revenue)))
+                Segments: g.Where(r => r.Revenue > 0).ToDictionary(r => r.SegmentName, r => r.Revenue)))
             .OrderByDescending(d => d.Date)
             .ToList();
 
