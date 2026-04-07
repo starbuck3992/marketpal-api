@@ -676,6 +676,164 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpKeyMetricsData>> GetKeyMetricsAsync(
+        string symbol, int limit = 40, string period = "annual", CancellationToken ct = default)
+    {
+        var url = $"/stable/key-metrics?symbol={symbol}&limit={limit}&period={period}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpKeyMetricsResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrEmpty(r.Symbol) && !string.IsNullOrEmpty(r.Period))
+                .Select(r => new FmpKeyMetricsData(
+                    Symbol: r.Symbol!,
+                    Date: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
+                    FiscalYear: int.TryParse(r.FiscalYear, out var fy) ? fy : 0,
+                    Period: r.Period!,
+                    ReportedCurrency: r.ReportedCurrency ?? "USD",
+                    MarketCap: Clamp(r.MarketCap, 24, 2),
+                    EnterpriseValue: Clamp(r.EnterpriseValue, 24, 2),
+                    EvToSales: Clamp(r.EvToSales, 18, 6),
+                    EvToOperatingCashFlow: Clamp(r.EvToOperatingCashFlow, 18, 6),
+                    EvToFreeCashFlow: Clamp(r.EvToFreeCashFlow, 18, 6),
+                    EvToEbitda: Clamp(r.EvToEBITDA, 18, 6),
+                    NetDebtToEbitda: Clamp(r.NetDebtToEBITDA, 18, 6),
+                    CurrentRatio: Clamp(r.CurrentRatio, 18, 6),
+                    IncomeQuality: Clamp(r.IncomeQuality, 18, 6),
+                    GrahamNumber: Clamp(r.GrahamNumber, 18, 4),
+                    GrahamNetNet: Clamp(r.GrahamNetNet, 18, 4),
+                    TaxBurden: Clamp(r.TaxBurden, 18, 6),
+                    InterestBurden: Clamp(r.InterestBurden, 18, 6),
+                    WorkingCapital: Clamp(r.WorkingCapital, 24, 2),
+                    InvestedCapital: Clamp(r.InvestedCapital, 24, 2),
+                    ReturnOnAssets: Clamp(r.ReturnOnAssets, 18, 6),
+                    OperatingReturnOnAssets: Clamp(r.OperatingReturnOnAssets, 18, 6),
+                    ReturnOnTangibleAssets: Clamp(r.ReturnOnTangibleAssets, 18, 6),
+                    ReturnOnEquity: Clamp(r.ReturnOnEquity, 18, 6),
+                    ReturnOnInvestedCapital: Clamp(r.ReturnOnInvestedCapital, 18, 6),
+                    ReturnOnCapitalEmployed: Clamp(r.ReturnOnCapitalEmployed, 18, 6),
+                    EarningsYield: Clamp(r.EarningsYield, 18, 6),
+                    FreeCashFlowYield: Clamp(r.FreeCashFlowYield, 18, 6),
+                    CapexToOperatingCashFlow: Clamp(r.CapexToOperatingCashFlow, 18, 6),
+                    CapexToDepreciation: Clamp(r.CapexToDepreciation, 18, 6),
+                    CapexToRevenue: Clamp(r.CapexToRevenue, 18, 6),
+                    SgaToRevenue: Clamp(r.SalesGeneralAndAdministrativeToRevenue, 18, 6),
+                    RndToRevenue: Clamp(r.ResearchAndDevelopementToRevenue, 18, 6),
+                    StockBasedCompensationToRevenue: Clamp(r.StockBasedCompensationToRevenue, 18, 6),
+                    IntangiblesToTotalAssets: Clamp(r.IntangiblesToTotalAssets, 18, 6),
+                    AverageReceivables: Clamp(r.AverageReceivables, 24, 2),
+                    AveragePayables: Clamp(r.AveragePayables, 24, 2),
+                    AverageInventory: Clamp(r.AverageInventory, 24, 2),
+                    DaysOfSalesOutstanding: Clamp(r.DaysOfSalesOutstanding, 18, 6),
+                    DaysOfPayablesOutstanding: Clamp(r.DaysOfPayablesOutstanding, 18, 6),
+                    DaysOfInventoryOutstanding: Clamp(r.DaysOfInventoryOutstanding, 18, 6),
+                    OperatingCycle: Clamp(r.OperatingCycle, 18, 6),
+                    CashConversionCycle: Clamp(r.CashConversionCycle, 18, 6),
+                    FreeCashFlowToEquity: Clamp(r.FreeCashFlowToEquity, 24, 2),
+                    FreeCashFlowToFirm: Clamp(r.FreeCashFlowToFirm, 24, 2),
+                    TangibleAssetValue: Clamp(r.TangibleAssetValue, 24, 2),
+                    NetCurrentAssetValue: Clamp(r.NetCurrentAssetValue, 24, 2)
+                )).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<List<FmpRatiosData>> GetRatiosAsync(
+        string symbol, int limit = 40, string period = "annual", CancellationToken ct = default)
+    {
+        var url = $"/stable/ratios?symbol={symbol}&limit={limit}&period={period}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpRatiosResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrEmpty(r.Symbol) && !string.IsNullOrEmpty(r.Period))
+                .Select(r => new FmpRatiosData(
+                    Symbol: r.Symbol!,
+                    Date: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
+                    FiscalYear: int.TryParse(r.FiscalYear, out var fy) ? fy : 0,
+                    Period: r.Period!,
+                    ReportedCurrency: r.ReportedCurrency ?? "USD",
+                    GrossProfitMargin: Clamp(r.GrossProfitMargin, 18, 6),
+                    EbitMargin: Clamp(r.EbitMargin, 18, 6),
+                    EbitdaMargin: Clamp(r.EbitdaMargin, 18, 6),
+                    OperatingProfitMargin: Clamp(r.OperatingProfitMargin, 18, 6),
+                    PretaxProfitMargin: Clamp(r.PretaxProfitMargin, 18, 6),
+                    ContinuousOperationsProfitMargin: Clamp(r.ContinuousOperationsProfitMargin, 18, 6),
+                    NetProfitMargin: Clamp(r.NetProfitMargin, 18, 6),
+                    BottomLineProfitMargin: Clamp(r.BottomLineProfitMargin, 18, 6),
+                    ReceivablesTurnover: Clamp(r.ReceivablesTurnover, 18, 6),
+                    PayablesTurnover: Clamp(r.PayablesTurnover, 18, 6),
+                    InventoryTurnover: Clamp(r.InventoryTurnover, 18, 6),
+                    FixedAssetTurnover: Clamp(r.FixedAssetTurnover, 18, 6),
+                    AssetTurnover: Clamp(r.AssetTurnover, 18, 6),
+                    CurrentRatio: Clamp(r.CurrentRatio, 18, 6),
+                    QuickRatio: Clamp(r.QuickRatio, 18, 6),
+                    SolvencyRatio: Clamp(r.SolvencyRatio, 18, 6),
+                    CashRatio: Clamp(r.CashRatio, 18, 6),
+                    PriceToEarningsRatio: Clamp(r.PriceToEarningsRatio, 18, 6),
+                    PriceToEarningsGrowthRatio: Clamp(r.PriceToEarningsGrowthRatio, 18, 6),
+                    ForwardPriceToEarningsGrowthRatio: Clamp(r.ForwardPriceToEarningsGrowthRatio, 18, 6),
+                    PriceToBookRatio: Clamp(r.PriceToBookRatio, 18, 6),
+                    PriceToSalesRatio: Clamp(r.PriceToSalesRatio, 18, 6),
+                    PriceToFreeCashFlowRatio: Clamp(r.PriceToFreeCashFlowRatio, 18, 6),
+                    PriceToOperatingCashFlowRatio: Clamp(r.PriceToOperatingCashFlowRatio, 18, 6),
+                    DebtToAssetsRatio: Clamp(r.DebtToAssetsRatio, 18, 6),
+                    DebtToEquityRatio: Clamp(r.DebtToEquityRatio, 18, 6),
+                    DebtToCapitalRatio: Clamp(r.DebtToCapitalRatio, 18, 6),
+                    LongTermDebtToCapitalRatio: Clamp(r.LongTermDebtToCapitalRatio, 18, 6),
+                    FinancialLeverageRatio: Clamp(r.FinancialLeverageRatio, 18, 6),
+                    WorkingCapitalTurnoverRatio: Clamp(r.WorkingCapitalTurnoverRatio, 18, 6),
+                    OperatingCashFlowRatio: Clamp(r.OperatingCashFlowRatio, 18, 6),
+                    OperatingCashFlowSalesRatio: Clamp(r.OperatingCashFlowSalesRatio, 18, 6),
+                    FreeCashFlowOperatingCashFlowRatio: Clamp(r.FreeCashFlowOperatingCashFlowRatio, 18, 6),
+                    DebtServiceCoverageRatio: Clamp(r.DebtServiceCoverageRatio, 18, 6),
+                    InterestCoverageRatio: Clamp(r.InterestCoverageRatio, 18, 6),
+                    ShortTermOperatingCashFlowCoverageRatio: Clamp(r.ShortTermOperatingCashFlowCoverageRatio, 18, 6),
+                    OperatingCashFlowCoverageRatio: Clamp(r.OperatingCashFlowCoverageRatio, 18, 6),
+                    CapitalExpenditureCoverageRatio: Clamp(r.CapitalExpenditureCoverageRatio, 18, 6),
+                    DividendPaidAndCapexCoverageRatio: Clamp(r.DividendPaidAndCapexCoverageRatio, 18, 6),
+                    DividendPayoutRatio: Clamp(r.DividendPayoutRatio, 18, 6),
+                    DividendYield: Clamp(r.DividendYield, 18, 6),
+                    DividendYieldPercentage: Clamp(r.DividendYieldPercentage, 18, 6),
+                    RevenuePerShare: Clamp(r.RevenuePerShare, 18, 6),
+                    NetIncomePerShare: Clamp(r.NetIncomePerShare, 18, 6),
+                    InterestDebtPerShare: Clamp(r.InterestDebtPerShare, 18, 6),
+                    CashPerShare: Clamp(r.CashPerShare, 18, 6),
+                    BookValuePerShare: Clamp(r.BookValuePerShare, 18, 6),
+                    TangibleBookValuePerShare: Clamp(r.TangibleBookValuePerShare, 18, 6),
+                    ShareholdersEquityPerShare: Clamp(r.ShareholdersEquityPerShare, 18, 6),
+                    OperatingCashFlowPerShare: Clamp(r.OperatingCashFlowPerShare, 18, 6),
+                    CapexPerShare: Clamp(r.CapexPerShare, 18, 6),
+                    FreeCashFlowPerShare: Clamp(r.FreeCashFlowPerShare, 18, 6),
+                    NetIncomePerEbt: Clamp(r.NetIncomePerEBT, 18, 6),
+                    EbtPerEbit: Clamp(r.EbtPerEbit, 18, 6),
+                    PriceToFairValue: Clamp(r.PriceToFairValue, 18, 6),
+                    DebtToMarketCap: Clamp(r.DebtToMarketCap, 18, 6),
+                    EffectiveTaxRate: Clamp(r.EffectiveTaxRate, 18, 6),
+                    EnterpriseValueMultiple: Clamp(r.EnterpriseValueMultiple, 18, 6)
+                )).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private static FmpInsiderTradeData MapInsiderTrade(FmpInsiderTradeResponseDto r) => new(
         Symbol: r.Symbol ?? string.Empty,
         FilingDate: DateTime.TryParse(r.FilingDate, CultureInfo.InvariantCulture,
@@ -710,6 +868,9 @@ public class FmpClient : IFmpClient
             return 0m;
         }
     }
+
+    private static decimal Clamp(decimal? value, int precision = 24, int scale = 2)
+        => value.HasValue ? ClampToPrecision(value.Value, precision, scale) : 0m;
 
     private static decimal ClampToPrecision(decimal value, int precision, int scale)
     {
@@ -1375,4 +1536,122 @@ internal class FmpPriceTargetConsensusResponseDto
     public decimal? TargetLow { get; set; }
     public decimal? TargetConsensus { get; set; }
     public decimal? TargetMedian { get; set; }
+}
+
+internal class FmpKeyMetricsResponseDto
+{
+    public string? Symbol { get; set; }
+    public string? Date { get; set; }
+    public string? FiscalYear { get; set; }
+    public string? Period { get; set; }
+    public string? ReportedCurrency { get; set; }
+    public decimal? MarketCap { get; set; }
+    public decimal? EnterpriseValue { get; set; }
+    public decimal? EvToSales { get; set; }
+    public decimal? EvToOperatingCashFlow { get; set; }
+    public decimal? EvToFreeCashFlow { get; set; }
+    public decimal? EvToEBITDA { get; set; }
+    public decimal? NetDebtToEBITDA { get; set; }
+    public decimal? CurrentRatio { get; set; }
+    public decimal? IncomeQuality { get; set; }
+    public decimal? GrahamNumber { get; set; }
+    public decimal? GrahamNetNet { get; set; }
+    public decimal? TaxBurden { get; set; }
+    public decimal? InterestBurden { get; set; }
+    public decimal? WorkingCapital { get; set; }
+    public decimal? InvestedCapital { get; set; }
+    public decimal? ReturnOnAssets { get; set; }
+    public decimal? OperatingReturnOnAssets { get; set; }
+    public decimal? ReturnOnTangibleAssets { get; set; }
+    public decimal? ReturnOnEquity { get; set; }
+    public decimal? ReturnOnInvestedCapital { get; set; }
+    public decimal? ReturnOnCapitalEmployed { get; set; }
+    public decimal? EarningsYield { get; set; }
+    public decimal? FreeCashFlowYield { get; set; }
+    public decimal? CapexToOperatingCashFlow { get; set; }
+    public decimal? CapexToDepreciation { get; set; }
+    public decimal? CapexToRevenue { get; set; }
+    public decimal? SalesGeneralAndAdministrativeToRevenue { get; set; }
+    public decimal? ResearchAndDevelopementToRevenue { get; set; }
+    public decimal? StockBasedCompensationToRevenue { get; set; }
+    public decimal? IntangiblesToTotalAssets { get; set; }
+    public decimal? AverageReceivables { get; set; }
+    public decimal? AveragePayables { get; set; }
+    public decimal? AverageInventory { get; set; }
+    public decimal? DaysOfSalesOutstanding { get; set; }
+    public decimal? DaysOfPayablesOutstanding { get; set; }
+    public decimal? DaysOfInventoryOutstanding { get; set; }
+    public decimal? OperatingCycle { get; set; }
+    public decimal? CashConversionCycle { get; set; }
+    public decimal? FreeCashFlowToEquity { get; set; }
+    public decimal? FreeCashFlowToFirm { get; set; }
+    public decimal? TangibleAssetValue { get; set; }
+    public decimal? NetCurrentAssetValue { get; set; }
+}
+
+internal class FmpRatiosResponseDto
+{
+    public string? Symbol { get; set; }
+    public string? Date { get; set; }
+    public string? FiscalYear { get; set; }
+    public string? Period { get; set; }
+    public string? ReportedCurrency { get; set; }
+    public decimal? GrossProfitMargin { get; set; }
+    public decimal? EbitMargin { get; set; }
+    public decimal? EbitdaMargin { get; set; }
+    public decimal? OperatingProfitMargin { get; set; }
+    public decimal? PretaxProfitMargin { get; set; }
+    public decimal? ContinuousOperationsProfitMargin { get; set; }
+    public decimal? NetProfitMargin { get; set; }
+    public decimal? BottomLineProfitMargin { get; set; }
+    public decimal? ReceivablesTurnover { get; set; }
+    public decimal? PayablesTurnover { get; set; }
+    public decimal? InventoryTurnover { get; set; }
+    public decimal? FixedAssetTurnover { get; set; }
+    public decimal? AssetTurnover { get; set; }
+    public decimal? CurrentRatio { get; set; }
+    public decimal? QuickRatio { get; set; }
+    public decimal? SolvencyRatio { get; set; }
+    public decimal? CashRatio { get; set; }
+    public decimal? PriceToEarningsRatio { get; set; }
+    public decimal? PriceToEarningsGrowthRatio { get; set; }
+    public decimal? ForwardPriceToEarningsGrowthRatio { get; set; }
+    public decimal? PriceToBookRatio { get; set; }
+    public decimal? PriceToSalesRatio { get; set; }
+    public decimal? PriceToFreeCashFlowRatio { get; set; }
+    public decimal? PriceToOperatingCashFlowRatio { get; set; }
+    public decimal? DebtToAssetsRatio { get; set; }
+    public decimal? DebtToEquityRatio { get; set; }
+    public decimal? DebtToCapitalRatio { get; set; }
+    public decimal? LongTermDebtToCapitalRatio { get; set; }
+    public decimal? FinancialLeverageRatio { get; set; }
+    public decimal? WorkingCapitalTurnoverRatio { get; set; }
+    public decimal? OperatingCashFlowRatio { get; set; }
+    public decimal? OperatingCashFlowSalesRatio { get; set; }
+    public decimal? FreeCashFlowOperatingCashFlowRatio { get; set; }
+    public decimal? DebtServiceCoverageRatio { get; set; }
+    public decimal? InterestCoverageRatio { get; set; }
+    public decimal? ShortTermOperatingCashFlowCoverageRatio { get; set; }
+    public decimal? OperatingCashFlowCoverageRatio { get; set; }
+    public decimal? CapitalExpenditureCoverageRatio { get; set; }
+    public decimal? DividendPaidAndCapexCoverageRatio { get; set; }
+    public decimal? DividendPayoutRatio { get; set; }
+    public decimal? DividendYield { get; set; }
+    public decimal? DividendYieldPercentage { get; set; }
+    public decimal? RevenuePerShare { get; set; }
+    public decimal? NetIncomePerShare { get; set; }
+    public decimal? InterestDebtPerShare { get; set; }
+    public decimal? CashPerShare { get; set; }
+    public decimal? BookValuePerShare { get; set; }
+    public decimal? TangibleBookValuePerShare { get; set; }
+    public decimal? ShareholdersEquityPerShare { get; set; }
+    public decimal? OperatingCashFlowPerShare { get; set; }
+    public decimal? CapexPerShare { get; set; }
+    public decimal? FreeCashFlowPerShare { get; set; }
+    public decimal? NetIncomePerEBT { get; set; }
+    public decimal? EbtPerEbit { get; set; }
+    public decimal? PriceToFairValue { get; set; }
+    public decimal? DebtToMarketCap { get; set; }
+    public decimal? EffectiveTaxRate { get; set; }
+    public decimal? EnterpriseValueMultiple { get; set; }
 }

@@ -43,6 +43,12 @@ public interface IFmpClient
     Task<List<FmpInsiderTradeData>> GetInsiderTradingSearchAsync(
         string symbol, int page = 0, int limit = 100, CancellationToken ct = default);
 
+    Task<List<FmpKeyMetricsData>> GetKeyMetricsAsync(
+        string symbol, int limit = 40, string period = "annual", CancellationToken ct = default);
+
+    Task<List<FmpRatiosData>> GetRatiosAsync(
+        string symbol, int limit = 40, string period = "annual", CancellationToken ct = default);
+
     Task<List<FmpAnalystEstimateData>> GetAnalystEstimatesAsync(
         string symbol, string period = "annual", CancellationToken ct = default);
 
