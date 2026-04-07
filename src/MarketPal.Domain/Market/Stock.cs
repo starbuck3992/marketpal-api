@@ -35,7 +35,9 @@ public class Stock : BaseEntity
     public List<RevenueGeographicSegmentation> RevenueGeographicSegmentations { get; set; } = [];
     
     public KeyMetricsTtm? KeyMetricsTtm { get; set; }
+    public List<KeyMetrics> KeyMetrics { get; set; } = [];
     public RatiosTtm? RatiosTtm { get; set; }
+    public List<Ratios> Ratios { get; set; } = [];
     public List<InsiderTrade> InsiderTrades { get; set; } = [];
     public List<AnalystEstimate> AnalystEstimates { get; set; } = [];
 
