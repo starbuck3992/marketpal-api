@@ -27,6 +27,10 @@ public class GetStockByTickerHandler : IRequestHandler<GetStockByTickerQuery, St
         if (stock == null)
             return null;
 
+        stock.LastRetrieval = DateTime.UtcNow;
+        _stockRepository.Update(stock);
+        await _stockRepository.SaveChangesAsync(ct);
+
         if (stock.Profile is { Description: not null, DescriptionCs: null })
         {
             stock.Profile.DescriptionCs = await _translationService.TranslateToCzechAsync(

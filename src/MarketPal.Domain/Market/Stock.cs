@@ -22,6 +22,7 @@ public class Stock : BaseEntity
     public bool IsAdr { get; set; }
     public bool IsFund { get; set; }
     public bool IsActive { get; set; } = true;
+    public DateTime? LastRetrieval { get; set; }
     
     // Navigation properties — Market
     public StockQuote? Quote { get; set; }
