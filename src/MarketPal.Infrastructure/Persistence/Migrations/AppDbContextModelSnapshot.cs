@@ -646,6 +646,57 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("cash_flow_statements", "financials");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.EarningsCalendar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AnnouncementTime")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("EpsActual")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("EpsEstimated")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateOnly?>("FmpLastUpdated")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("RevenueActual")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<decimal?>("RevenueEstimated")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("StockId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("earnings_calendar", "financials");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.IncomeStatement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2263,6 +2314,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Financials.EarningsCalendar", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany("EarningsCalendars")
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.IncomeStatement", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
@@ -2402,6 +2464,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("BalanceSheets");
 
                     b.Navigation("CashFlowStatements");
+
+                    b.Navigation("EarningsCalendars");
 
                     b.Navigation("IncomeStatements");
 

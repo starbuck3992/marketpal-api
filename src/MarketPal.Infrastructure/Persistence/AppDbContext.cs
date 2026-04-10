@@ -32,6 +32,7 @@ public class AppDbContext : DbContext
     public DbSet<RevenueGeographicSegmentation> RevenueGeographicSegmentations => Set<RevenueGeographicSegmentation>();
     public DbSet<InsiderTrade> InsiderTrades => Set<InsiderTrade>();
     public DbSet<AnalystEstimate> AnalystEstimates => Set<AnalystEstimate>();
+    public DbSet<EarningsCalendar> EarningsCalendars => Set<EarningsCalendar>();
 
     // News schema
     public DbSet<StockNews> StockNews => Set<StockNews>();
