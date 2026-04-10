@@ -12,7 +12,7 @@ public class InsiderTradeConfiguration : IEntityTypeConfiguration<InsiderTrade>
 
         builder.HasKey(e => e.Id);
 
-        builder.HasIndex(e => new { e.Url, e.SecuritiesTransacted, e.TransactionDate, e.SecurityName })
+        builder.HasIndex(e => new { e.StockId, e.Url, e.SecuritiesTransacted, e.TransactionDate, e.SecurityName })
             .IsUnique();
         builder.HasIndex(e => new { e.StockId, e.TransactionDate });
 

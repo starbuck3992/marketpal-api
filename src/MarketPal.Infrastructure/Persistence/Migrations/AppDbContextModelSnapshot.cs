@@ -955,7 +955,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StockId", "TransactionDate");
 
-                    b.HasIndex("Url", "SecuritiesTransacted", "TransactionDate", "SecurityName")
+                    b.HasIndex("StockId", "Url", "SecuritiesTransacted", "TransactionDate", "SecurityName")
                         .IsUnique();
 
                     b.ToTable("insider_trades", "financials");
