@@ -8,6 +8,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
+using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
@@ -100,6 +101,14 @@ public class AdminImportController(ISender sender) : ControllerBase
         [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
         await sender.Send(new ImportInsiderTradingLatestCommand(page ?? 0, limit ?? 100), ct);
+        return Ok();
+    }
+
+    [HttpPost("earnings-calendar")]
+    public async Task<IActionResult> ImportEarningsCalendar(
+        [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
+    {
+        await sender.Send(new ImportEarningsCalendarCommand(from, to), ct);
         return Ok();
     }
 

@@ -52,6 +52,9 @@ public interface IFmpClient
     Task<List<FmpAnalystEstimateData>> GetAnalystEstimatesAsync(
         string symbol, string period = "annual", CancellationToken ct = default);
 
+    Task<List<FmpEarningsCalendarData>> GetEarningsCalendarAsync(
+        DateOnly from, DateOnly to, int page = 0, CancellationToken ct = default);
+
     Task<List<FmpHistoricalPriceData>> GetHistoricalPriceEodAsync(
         string symbol, string from, string to, CancellationToken ct = default);
 

@@ -833,6 +833,38 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpEarningsCalendarData>> GetEarningsCalendarAsync(
+        DateOnly from, DateOnly to, int page = 0, CancellationToken ct = default)
+    {
+        var url = $"/stable/earnings-calendar?from={from:yyyy-MM-dd}&to={to:yyyy-MM-dd}&page={page}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpEarningsCalendarResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Symbol))
+                .Select(r => new FmpEarningsCalendarData(
+                    Symbol: r.Symbol!.Trim(),
+                    Date: DateOnly.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
+                    EpsActual: r.EpsActual.HasValue ? ClampToPrecision(r.EpsActual.Value, 18, 6) : null,
+                    EpsEstimated: r.EpsEstimated.HasValue ? ClampToPrecision(r.EpsEstimated.Value, 18, 6) : null,
+                    RevenueActual: r.RevenueActual.HasValue ? ClampToPrecision(r.RevenueActual.Value, 24, 2) : null,
+                    RevenueEstimated: r.RevenueEstimated.HasValue ? ClampToPrecision(r.RevenueEstimated.Value, 24, 2) : null,
+                    AnnouncementTime: NullIfEmpty(r.Time),
+                    LastUpdated: DateOnly.TryParse(r.LastUpdated, CultureInfo.InvariantCulture, DateTimeStyles.None, out var lu) ? lu : null
+                )).ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     private static FmpInsiderTradeData MapInsiderTrade(FmpInsiderTradeResponseDto r) => new(
         Symbol: r.Symbol ?? string.Empty,
         FilingDate: DateTime.TryParse(r.FilingDate, CultureInfo.InvariantCulture,
@@ -1653,4 +1685,16 @@ internal class FmpRatiosResponseDto
     public decimal? DebtToMarketCap { get; set; }
     public decimal? EffectiveTaxRate { get; set; }
     public decimal? EnterpriseValueMultiple { get; set; }
+}
+
+internal class FmpEarningsCalendarResponseDto
+{
+    public string? Symbol { get; set; }
+    public string? Date { get; set; }
+    public decimal? EpsActual { get; set; }
+    public decimal? EpsEstimated { get; set; }
+    public decimal? RevenueActual { get; set; }
+    public decimal? RevenueEstimated { get; set; }
+    public string? Time { get; set; }
+    public string? LastUpdated { get; set; }
 }

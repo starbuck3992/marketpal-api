@@ -41,6 +41,7 @@ public class Stock : BaseEntity
     public List<Ratios> Ratios { get; set; } = [];
     public List<InsiderTrade> InsiderTrades { get; set; } = [];
     public List<AnalystEstimate> AnalystEstimates { get; set; } = [];
+    public List<EarningsCalendar> EarningsCalendars { get; set; } = [];
 
     // Navigation properties — News
     public List<StockNews> News { get; set; } = [];
