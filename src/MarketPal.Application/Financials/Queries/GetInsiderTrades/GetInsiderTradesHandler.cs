@@ -66,8 +66,8 @@ public class GetInsiderTradesHandler(
         var existingKeys = await insiderTradeRepository.GetExistingCompositeKeysAsync(stockId, urls, ct);
 
         var toInsert = allItems
-            .DistinctBy(i => (i.Url, i.SecuritiesTransacted, i.TransactionDate, i.SecurityName))
-            .Where(i => !existingKeys.Contains((i.Url, i.SecuritiesTransacted, i.TransactionDate, i.SecurityName)))
+            .DistinctBy(i => (i.Url, i.SecuritiesTransacted, DateTime.SpecifyKind(i.TransactionDate, DateTimeKind.Utc), i.SecurityName))
+            .Where(i => !existingKeys.Contains((i.Url, i.SecuritiesTransacted, DateTime.SpecifyKind(i.TransactionDate, DateTimeKind.Utc), i.SecurityName)))
             .Select(i => new InsiderTrade
             {
                 Id = Guid.NewGuid(),
