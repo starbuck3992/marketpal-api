@@ -25,7 +25,7 @@ public record RatiosDto(
     decimal? CashRatio,
     decimal? PriceToEarningsRatio,
     decimal? PriceToEarningsGrowthRatio,
-    decimal? ForwardPriceToEarningsGrowthRatio,
+    // decimal? ForwardPriceToEarningsGrowthRatio, // INFO FMP returns wrong values (always equal to PriceToEarningsGrowthRatio)
     decimal? PriceToBookRatio,
     decimal? PriceToSalesRatio,
     decimal? PriceToFreeCashFlowRatio,

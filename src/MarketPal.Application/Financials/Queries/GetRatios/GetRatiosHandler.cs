@@ -49,7 +49,7 @@ public class GetRatiosHandler(
             CashRatio: r.CashRatio,
             PriceToEarningsRatio: r.PriceToEarningsRatio,
             PriceToEarningsGrowthRatio: r.PriceToEarningsGrowthRatio,
-            ForwardPriceToEarningsGrowthRatio: r.ForwardPriceToEarningsGrowthRatio,
+            // ForwardPriceToEarningsGrowthRatio: r.ForwardPriceToEarningsGrowthRatio,
             PriceToBookRatio: r.PriceToBookRatio,
             PriceToSalesRatio: r.PriceToSalesRatio,
             PriceToFreeCashFlowRatio: r.PriceToFreeCashFlowRatio,
