@@ -17,7 +17,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
-// [Authorize]
+[Authorize]
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
@@ -54,22 +54,22 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
     
     // TODO remove
-    [HttpGet("key-metrics-ttm")]
-    public async Task<IActionResult> GetKeyMetricsTtm(string ticker, CancellationToken ct)
-    {
-        var result = await sender.Send(new GetKeyMetricsTtmQuery(ticker), ct);
-        if (!result.StockFound) return NotFound();
-        return Ok(result.Data);
-    }
+    // [HttpGet("key-metrics-ttm")]
+    // public async Task<IActionResult> GetKeyMetricsTtm(string ticker, CancellationToken ct)
+    // {
+    //     var result = await sender.Send(new GetKeyMetricsTtmQuery(ticker), ct);
+    //     if (!result.StockFound) return NotFound();
+    //     return Ok(result.Data);
+    // }
 
     // TODO remove
-    [HttpGet("ratios-ttm")]
-    public async Task<IActionResult> GetRatiosTtm(string ticker, CancellationToken ct)
-    {
-        var result = await sender.Send(new GetRatiosTtmQuery(ticker), ct);
-        if (!result.StockFound) return NotFound();
-        return Ok(result.Data);
-    }
+    // [HttpGet("ratios-ttm")]
+    // public async Task<IActionResult> GetRatiosTtm(string ticker, CancellationToken ct)
+    // {
+    //     var result = await sender.Send(new GetRatiosTtmQuery(ticker), ct);
+    //     if (!result.StockFound) return NotFound();
+    //     return Ok(result.Data);
+    // }
 
     [HttpGet("key-metrics")]
     public async Task<IActionResult> GetKeyMetrics(
