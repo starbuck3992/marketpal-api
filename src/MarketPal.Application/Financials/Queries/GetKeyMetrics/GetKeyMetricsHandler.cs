@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
 using MarketPal.Domain.Financials;
@@ -23,9 +24,13 @@ public class GetKeyMetricsHandler(
         if (count == 0)
             await ImportFromFmp(request.Ticker, stock.Id, ct);
 
-        var metrics = await keyMetricsRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.Limit, ct);
+        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
+        var extraRecords = dbPeriods.Contains("FY") ? 1 : 4;
+        var metrics = await keyMetricsRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.Limit + extraRecords, ct);
 
-        var dtos = metrics.Select(m => new KeyMetricsDto(
+        var dtos = YoyGrowthCalculator.WithGrowth(
+            metrics,
+            m => new KeyMetricsDto(
             Date: m.Date,
             FiscalYear: m.FiscalYear,
             Period: m.Period,
@@ -72,7 +77,10 @@ public class GetKeyMetricsHandler(
             FreeCashFlowToFirm: m.FreeCashFlowToFirm,
             TangibleAssetValue: m.TangibleAssetValue,
             NetCurrentAssetValue: m.NetCurrentAssetValue
-        )).ToList();
+        ),
+            m => m.FiscalYear,
+            m => m.Period,
+            request.Limit);
 
         return new GetKeyMetricsResult(true, dtos);
     }

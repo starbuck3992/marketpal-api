@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
 using MarketPal.Domain.Financials;
@@ -23,9 +24,13 @@ public class GetRatiosHandler(
         if (count == 0)
             await ImportFromFmp(request.Ticker, stock.Id, ct);
 
-        var ratios = await ratiosRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.Limit, ct);
+        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
+        var extraRecords = dbPeriods.Contains("FY") ? 1 : 4;
+        var ratios = await ratiosRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.Limit + extraRecords, ct);
 
-        var dtos = ratios.Select(r => new RatiosDto(
+        var dtos = YoyGrowthCalculator.WithGrowth(
+            ratios,
+            r => new RatiosDto(
             Date: r.Date,
             FiscalYear: r.FiscalYear,
             Period: r.Period,
@@ -88,7 +93,10 @@ public class GetRatiosHandler(
             DebtToMarketCap: r.DebtToMarketCap,
             EffectiveTaxRate: r.EffectiveTaxRate,
             EnterpriseValueMultiple: r.EnterpriseValueMultiple
-        )).ToList();
+        ),
+            r => r.FiscalYear,
+            r => r.Period,
+            request.Limit);
 
         return new GetRatiosResult(true, dtos);
     }

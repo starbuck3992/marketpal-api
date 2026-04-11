@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
 using MediatR;
@@ -26,10 +27,14 @@ public class GetIncomeStatementsHandler(
             ? ["Q1", "Q2", "Q3", "Q4"]
             : new List<string> { periodUpper };
 
+        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
+        var extraRecords = periods.Contains("FY") ? 1 : 4;
         var statements = await incomeStatementRepository.GetByStockIdAsync(
-            stock.Id, request.Limit, periods, ct);
+            stock.Id, request.Limit + extraRecords, periods, ct);
 
-        var dtos = statements.Select(s => new IncomeStatementDto(
+        var dtos = YoyGrowthCalculator.WithGrowth(
+            statements,
+            s => new IncomeStatementDto(
             Date: s.Date,
             Period: s.Period,
             FiscalYear: s.FiscalYear,
@@ -65,7 +70,10 @@ public class GetIncomeStatementsHandler(
             EpsDiluted: s.EpsDiluted,
             WeightedAverageShsOut: s.WeightedAverageShsOut,
             WeightedAverageShsOutDil: s.WeightedAverageShsOutDil
-        )).ToList();
+        ),
+            s => s.FiscalYear,
+            s => s.Period,
+            request.Limit);
 
         return new GetIncomeStatementsResult(true, true, dtos);
     }
