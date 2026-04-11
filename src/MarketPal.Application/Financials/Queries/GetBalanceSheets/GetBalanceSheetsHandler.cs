@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
 using MediatR;
@@ -26,10 +27,14 @@ public class GetBalanceSheetsHandler(
             ? ["Q1", "Q2", "Q3", "Q4"]
             : new List<string> { periodUpper };
 
+        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
+        var extraRecords = periods.Contains("FY") ? 1 : 4;
         var statements = await balanceSheetRepository.GetByStockIdAsync(
-            stock.Id, request.Limit, periods, ct);
+            stock.Id, request.Limit + extraRecords, periods, ct);
 
-        var dtos = statements.Select(s => new BalanceSheetDto(
+        var dtos = YoyGrowthCalculator.WithGrowth(
+            statements,
+            s => new BalanceSheetDto(
             Date: s.Date,
             Period: s.Period,
             FiscalYear: s.FiscalYear,
@@ -87,7 +92,10 @@ public class GetBalanceSheetsHandler(
             TotalInvestments: s.TotalInvestments,
             TotalDebt: s.TotalDebt,
             NetDebt: s.NetDebt
-        )).ToList();
+        ),
+            s => s.FiscalYear,
+            s => s.Period,
+            request.Limit);
 
         return new GetBalanceSheetsResult(true, true, dtos);
     }
