@@ -552,9 +552,9 @@ public class FmpClient : IFmpClient
     }
 
     public async Task<List<FmpAnalystEstimateData>> GetAnalystEstimatesAsync(
-        string symbol, string period = "annual", CancellationToken ct = default)
+        string symbol, string period = "annual", int limit = 10, CancellationToken ct = default)
     {
-        var url = $"/stable/analyst-estimates?symbol={symbol}&period={period}&apikey={_apiKey}";
+        var url = $"/stable/analyst-estimates?symbol={symbol}&period={period}&limit={limit}&apikey={_apiKey}";
 
         try
         {

@@ -50,7 +50,7 @@ public interface IFmpClient
         string symbol, int limit = 40, string period = "annual", CancellationToken ct = default);
 
     Task<List<FmpAnalystEstimateData>> GetAnalystEstimatesAsync(
-        string symbol, string period = "annual", CancellationToken ct = default);
+        string symbol, string period = "annual", int limit = 10, CancellationToken ct = default);
 
     Task<List<FmpEarningsCalendarData>> GetEarningsCalendarAsync(
         DateOnly from, DateOnly to, int page = 0, CancellationToken ct = default);

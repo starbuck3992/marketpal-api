@@ -37,7 +37,8 @@ public class GetAnalystEstimatesHandler : IRequestHandler<GetAnalystEstimatesQue
         var fmpPeriod = request.Period == "quarter" || request.Period is "Q1" or "Q2" or "Q3" or "Q4"
             ? "quarter"
             : "annual";
-        await TryImportFromFmpAsync(stock.Id, request.Ticker, fmpPeriod, ct);
+        
+        await TryImportFromFmpAsync(stock.Id, request.Ticker, fmpPeriod, request.Limit, ct);
 
         // Resolve which DB periods to query
         var dbPeriods = request.Period == "quarter"
@@ -78,11 +79,11 @@ public class GetAnalystEstimatesHandler : IRequestHandler<GetAnalystEstimatesQue
         return new GetAnalystEstimatesResult(true, true, dtos);
     }
 
-    private async Task TryImportFromFmpAsync(Guid stockId, string ticker, string fmpPeriod, CancellationToken ct)
+    private async Task TryImportFromFmpAsync(Guid stockId, string ticker, string fmpPeriod, int limit, CancellationToken ct)
     {
         try
         {
-            var fmpData = await _fmpClient.GetAnalystEstimatesAsync(ticker, fmpPeriod, ct);
+            var fmpData = await _fmpClient.GetAnalystEstimatesAsync(ticker, fmpPeriod, limit, ct);
             if (fmpData.Count == 0) return;
 
             var fmpPeriods = fmpData.Select(d => MapPeriod(fmpPeriod, d.Date)).Distinct().ToList();
