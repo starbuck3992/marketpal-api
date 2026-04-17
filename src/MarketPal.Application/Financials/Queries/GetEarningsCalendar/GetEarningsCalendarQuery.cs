@@ -3,5 +3,5 @@ using MediatR;
 
 namespace MarketPal.Application.Financials.Queries.GetEarningsCalendar;
 
-public record GetEarningsCalendarQuery(DateOnly From, DateOnly To)
-    : IRequest<List<EarningsCalendarDto>>;
+public record GetEarningsCalendarQuery(DateOnly From, DateOnly To, int Limit)
+    : IRequest<List<EarningsCalendarDayDto>>;
