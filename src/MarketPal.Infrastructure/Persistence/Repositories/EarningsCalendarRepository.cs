@@ -28,6 +28,7 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
         return await _context.EarningsCalendars
             .AsNoTracking()
             .Include(e => e.Stock)
+                .ThenInclude(s => s.Quote)
             .Where(e => e.Date >= from && e.Date <= to)
             .OrderBy(e => e.Date)
             .ToListAsync(ct);
