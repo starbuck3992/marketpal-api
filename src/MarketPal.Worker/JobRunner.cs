@@ -5,6 +5,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
 using MarketPal.Application.DataImport.Commands.ImportBulkIncomeStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
+using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
@@ -87,6 +88,14 @@ public class JobRunner(
 
             case "import-insider-trading":
                 await SendInNewScope<ImportInsiderTradingLatestCommand>(scopeFactory, new(), ct);
+                break;
+
+            case "import-earnings-calendar":
+                var today = DateOnly.FromDateTime(now);
+                await SendInNewScope<ImportEarningsCalendarCommand>(
+                    scopeFactory,
+                    new(today.AddMonths(-1), today.AddMonths(6)),
+                    ct);
                 break;
 
             default:
