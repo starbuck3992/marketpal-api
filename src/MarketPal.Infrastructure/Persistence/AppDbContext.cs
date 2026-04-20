@@ -2,6 +2,7 @@ using MarketPal.Domain.Auth;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
+using MarketPal.Domain.Watchlist;
 using Microsoft.EntityFrameworkCore;
 
 namespace MarketPal.Infrastructure.Persistence;
@@ -37,6 +38,9 @@ public class AppDbContext : DbContext
     // News schema
     public DbSet<StockNews> StockNews => Set<StockNews>();
     public DbSet<PressRelease> PressReleases => Set<PressRelease>();
+
+    // Watchlist schema
+    public DbSet<FavoriteStock> FavoriteStocks => Set<FavoriteStock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
