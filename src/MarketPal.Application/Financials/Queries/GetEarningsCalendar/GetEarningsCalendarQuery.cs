@@ -7,6 +7,5 @@ public record GetEarningsCalendarQuery(
     DateOnly From,
     DateOnly To,
     int Limit,
-    bool FavoritesOnly,
-    Guid? UserId)
+    IReadOnlyCollection<string>? Tickers)
     : IRequest<List<EarningsCalendarDayDto>>;
