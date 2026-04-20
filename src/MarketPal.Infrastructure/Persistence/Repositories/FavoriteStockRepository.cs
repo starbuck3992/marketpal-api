@@ -35,6 +35,15 @@ public class FavoriteStockRepository : RepositoryBase<FavoriteStock>, IFavoriteS
             .ToListAsync(ct);
     }
 
+    public async Task<List<Guid>> GetFavoriteStockIdsAsync(Guid userId, CancellationToken ct = default)
+    {
+        return await _context.FavoriteStocks
+            .AsNoTracking()
+            .Where(f => f.UserId == userId)
+            .Select(f => f.StockId)
+            .ToListAsync(ct);
+    }
+
     public void Remove(FavoriteStock entity)
     {
         _context.FavoriteStocks.Remove(entity);

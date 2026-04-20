@@ -12,7 +12,11 @@ public class EarningsCalendarController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetEarningsCalendar(
-        [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] int? limit, CancellationToken ct)
+        [FromQuery] DateOnly from,
+        [FromQuery] DateOnly to,
+        [FromQuery] int? limit,
+        [FromQuery(Name = "tickers")] string[]? tickers,
+        CancellationToken ct)
     {
         if (from > to)
             return BadRequest("'from' must be before or equal to 'to'.");
@@ -21,7 +25,16 @@ public class EarningsCalendarController(ISender sender) : ControllerBase
         if (effectiveLimit < 1)
             return BadRequest("'limit' must be greater than 0.");
 
-        var result = await sender.Send(new GetEarningsCalendarQuery(from, to, effectiveLimit), ct);
+        IReadOnlyCollection<string>? tickerList = Request.Query.ContainsKey("tickers")
+            ? (tickers ?? [])
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t.Trim().ToUpperInvariant())
+                .Distinct()
+                .ToList()
+            : null;
+
+        var result = await sender.Send(
+            new GetEarningsCalendarQuery(from, to, effectiveLimit, tickerList), ct);
         return Ok(result);
     }
 }
