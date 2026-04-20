@@ -8,5 +8,5 @@ public interface IEarningsCalendarRepository : IRepository<EarningsCalendar>
         IEnumerable<Guid> stockIds, DateOnly from, DateOnly to, CancellationToken ct = default);
 
     Task<List<EarningsCalendar>> GetByDateRangeAsync(
-        DateOnly from, DateOnly to, CancellationToken ct = default);
+        DateOnly from, DateOnly to, IEnumerable<Guid>? stockIds = null, CancellationToken ct = default);
 }

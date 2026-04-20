@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MarketPal.Application.Financials.Queries.GetEarningsCalendar;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -12,7 +13,11 @@ public class EarningsCalendarController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetEarningsCalendar(
-        [FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] int? limit, CancellationToken ct)
+        [FromQuery] DateOnly from,
+        [FromQuery] DateOnly to,
+        [FromQuery] int? limit,
+        [FromQuery] bool favoritesOnly,
+        CancellationToken ct)
     {
         if (from > to)
             return BadRequest("'from' must be before or equal to 'to'.");
@@ -21,7 +26,17 @@ public class EarningsCalendarController(ISender sender) : ControllerBase
         if (effectiveLimit < 1)
             return BadRequest("'limit' must be greater than 0.");
 
-        var result = await sender.Send(new GetEarningsCalendarQuery(from, to, effectiveLimit), ct);
+        Guid? userId = null;
+        if (favoritesOnly)
+        {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var parsedUserId))
+                return Unauthorized();
+            userId = parsedUserId;
+        }
+
+        var result = await sender.Send(
+            new GetEarningsCalendarQuery(from, to, effectiveLimit, favoritesOnly, userId), ct);
         return Ok(result);
     }
 }

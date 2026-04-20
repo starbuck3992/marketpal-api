@@ -23,13 +23,21 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
     }
 
     public async Task<List<EarningsCalendar>> GetByDateRangeAsync(
-        DateOnly from, DateOnly to, CancellationToken ct = default)
+        DateOnly from, DateOnly to, IEnumerable<Guid>? stockIds = null, CancellationToken ct = default)
     {
-        return await _context.EarningsCalendars
+        var query = _context.EarningsCalendars
             .AsNoTracking()
             .Include(e => e.Stock)
                 .ThenInclude(s => s.Quote)
-            .Where(e => e.Date >= from && e.Date <= to)
+            .Where(e => e.Date >= from && e.Date <= to);
+
+        if (stockIds is not null)
+        {
+            var ids = stockIds.ToList();
+            query = query.Where(e => ids.Contains(e.StockId));
+        }
+
+        return await query
             .OrderBy(e => e.Date)
             .ToListAsync(ct);
     }
