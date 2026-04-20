@@ -7,13 +7,29 @@ using MediatR;
 namespace MarketPal.Application.Financials.Queries.GetEarningsCalendar;
 
 public class GetEarningsCalendarHandler(
-    IEarningsCalendarRepository earningsCalendarRepository)
+    IEarningsCalendarRepository earningsCalendarRepository,
+    IFavoriteStockRepository favoriteStockRepository)
     : IRequestHandler<GetEarningsCalendarQuery, List<EarningsCalendarDayDto>>
 {
     public async Task<List<EarningsCalendarDayDto>> Handle(
         GetEarningsCalendarQuery request, CancellationToken ct)
     {
-        var rows = await earningsCalendarRepository.GetByDateRangeAsync(request.From, request.To, ct);
+        IEnumerable<Guid>? stockIds = null;
+        if (request.FavoritesOnly)
+        {
+            if (!request.UserId.HasValue)
+                return [];
+
+            var favoriteIds = await favoriteStockRepository
+                .GetFavoriteStockIdsAsync(request.UserId.Value, ct);
+            if (favoriteIds.Count == 0)
+                return [];
+
+            stockIds = favoriteIds;
+        }
+
+        var rows = await earningsCalendarRepository.GetByDateRangeAsync(
+            request.From, request.To, stockIds, ct);
 
         return rows
             .GroupBy(r => r.Date)
