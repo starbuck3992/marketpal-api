@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using MarketPal.Application.Financials.Queries.GetEarningsCalendar;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -16,7 +15,7 @@ public class EarningsCalendarController(ISender sender) : ControllerBase
         [FromQuery] DateOnly from,
         [FromQuery] DateOnly to,
         [FromQuery] int? limit,
-        [FromQuery] bool favoritesOnly,
+        [FromQuery(Name = "tickers")] string[]? tickers,
         CancellationToken ct)
     {
         if (from > to)
@@ -26,17 +25,16 @@ public class EarningsCalendarController(ISender sender) : ControllerBase
         if (effectiveLimit < 1)
             return BadRequest("'limit' must be greater than 0.");
 
-        Guid? userId = null;
-        if (favoritesOnly)
-        {
-            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var parsedUserId))
-                return Unauthorized();
-            userId = parsedUserId;
-        }
+        IReadOnlyCollection<string>? tickerList = Request.Query.ContainsKey("tickers")
+            ? (tickers ?? [])
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t.Trim().ToUpperInvariant())
+                .Distinct()
+                .ToList()
+            : null;
 
         var result = await sender.Send(
-            new GetEarningsCalendarQuery(from, to, effectiveLimit, favoritesOnly, userId), ct);
+            new GetEarningsCalendarQuery(from, to, effectiveLimit, tickerList), ct);
         return Ok(result);
     }
 }

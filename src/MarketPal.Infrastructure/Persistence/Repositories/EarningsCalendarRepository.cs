@@ -23,7 +23,7 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
     }
 
     public async Task<List<EarningsCalendar>> GetByDateRangeAsync(
-        DateOnly from, DateOnly to, IEnumerable<Guid>? stockIds = null, CancellationToken ct = default)
+        DateOnly from, DateOnly to, IEnumerable<string>? tickers = null, CancellationToken ct = default)
     {
         var query = _context.EarningsCalendars
             .AsNoTracking()
@@ -31,10 +31,10 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
                 .ThenInclude(s => s.Quote)
             .Where(e => e.Date >= from && e.Date <= to);
 
-        if (stockIds is not null)
+        if (tickers is not null)
         {
-            var ids = stockIds.ToList();
-            query = query.Where(e => ids.Contains(e.StockId));
+            var normalized = tickers.Select(t => t.ToUpper()).ToList();
+            query = query.Where(e => normalized.Contains(e.Stock.Ticker.ToUpper()));
         }
 
         return await query
