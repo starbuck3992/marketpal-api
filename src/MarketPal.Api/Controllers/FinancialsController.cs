@@ -1,4 +1,5 @@
 using MarketPal.Application.Financials.Queries.GetBalanceSheets;
+using MarketPal.Application.Financials.Queries.GetEarningsCalendar;
 using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
 using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
@@ -143,5 +144,29 @@ public class FinancialsController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetHistoricalPriceQuery(ticker, from, to), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
+    }
+
+    [HttpGet("/earnings-calendar")]
+    public async Task<IActionResult> GetEarningsCalendar(
+        [FromQuery] DateOnly from,
+        [FromQuery] DateOnly to,
+        [FromQuery] int? limit,
+        [FromQuery] string[]? tickers,
+        CancellationToken ct)
+    {
+        if (from > to)
+            return BadRequest("'from' must be before or equal to 'to'.");
+
+        var effectiveLimit = limit ?? DefaultLimit;
+        if (effectiveLimit < 1)
+            return BadRequest("'limit' must be greater than 0.");
+
+        IReadOnlyCollection<string>? tickerList = HttpContext.Request.Query.ContainsKey("tickers")
+            ? tickers ?? []
+            : null;
+
+        var result = await sender.Send(
+            new GetEarningsCalendarQuery(from, to, effectiveLimit, tickerList), ct);
+        return Ok(result);
     }
 }
