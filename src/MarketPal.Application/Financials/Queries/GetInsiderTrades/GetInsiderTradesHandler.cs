@@ -1,5 +1,6 @@
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
+using MarketPal.Application.Financials.Helpers;
 using MarketPal.Domain.Financials;
 using MediatR;
 
@@ -44,7 +45,13 @@ public class GetInsiderTradesHandler(
             SecuritiesTransacted: t.SecuritiesTransacted,
             Price: t.Price,
             SecurityName: t.SecurityName,
-            Url: t.Url
+            Url: t.Url,
+            TransactionValue: InsiderTradeClassifier.GetTransactionValue(t.SecuritiesTransacted, t.Price),
+            PercentageOfHoldings: InsiderTradeClassifier.GetPercentageOfHoldings(
+                t.SecuritiesTransacted, t.SecuritiesOwned, t.AcquisitionOrDisposition),
+            TransactionCategory: InsiderTradeClassifier.GetCategory(t.TransactionType),
+            SentimentDirection: InsiderTradeClassifier.GetSentiment(t.TransactionType),
+            FormTypeBase: InsiderTradeClassifier.GetFormTypeBase(t.FormType)
         )).ToList();
 
         return new GetInsiderTradesResult(true, dtos);
