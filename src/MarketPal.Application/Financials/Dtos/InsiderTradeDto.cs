@@ -15,4 +15,11 @@ public record InsiderTradeDto(
     decimal SecuritiesTransacted,
     decimal Price,
     string? SecurityName,
-    string Url);
+    string Url,
+
+    // Computed fields — derived from raw data for FE filtering and chart rendering
+    decimal TransactionValue,
+    decimal? PercentageOfHoldings,
+    string TransactionCategory,
+    string SentimentDirection,
+    string FormTypeBase);
