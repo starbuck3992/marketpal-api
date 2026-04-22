@@ -2309,6 +2309,62 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("favorite_stocks", "watchlist");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Watchlist.Watchlist", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("watchlists", "watchlist");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Watchlist.WatchlistStock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WatchlistId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId");
+
+                    b.HasIndex("WatchlistId", "StockId")
+                        .IsUnique();
+
+                    b.ToTable("watchlist_stocks", "watchlist");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Financials.AnalystEstimate", b =>
                 {
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
@@ -2504,6 +2560,36 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Watchlist.Watchlist", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Auth.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Watchlist.WatchlistStock", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany()
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketPal.Domain.Watchlist.Watchlist", "Watchlist")
+                        .WithMany("WatchlistStocks")
+                        .HasForeignKey("WatchlistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+
+                    b.Navigation("Watchlist");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Market.Stock", b =>
                 {
                     b.Navigation("AnalystEstimates");
@@ -2537,6 +2623,11 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("RevenueGeographicSegmentations");
 
                     b.Navigation("RevenueProductSegmentations");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Watchlist.Watchlist", b =>
+                {
+                    b.Navigation("WatchlistStocks");
                 });
 #pragma warning restore 612, 618
         }
