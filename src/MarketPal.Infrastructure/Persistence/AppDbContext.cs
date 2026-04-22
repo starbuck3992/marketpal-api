@@ -41,6 +41,8 @@ public class AppDbContext : DbContext
 
     // Watchlist schema
     public DbSet<FavoriteStock> FavoriteStocks => Set<FavoriteStock>();
+    public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
+    public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

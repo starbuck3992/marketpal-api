@@ -48,6 +48,7 @@ public static class DependencyInjection
 
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IFavoriteStockRepository, FavoriteStockRepository>();
+        services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
