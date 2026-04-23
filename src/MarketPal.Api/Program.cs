@@ -1,4 +1,5 @@
 using System.Text;
+using MarketPal.Api.Binders;
 using MarketPal.Application;
 using MarketPal.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -7,7 +8,10 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.ModelBinderProviders.Insert(0, new CommaSeparatedArrayModelBinderProvider());
+});
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
