@@ -13,11 +13,21 @@ public class GetEarningsCalendarHandler(
     public async Task<List<EarningsCalendarDayDto>> Handle(
         GetEarningsCalendarQuery request, CancellationToken ct)
     {
-        if (request.Tickers is { Count: 0 })
-            return [];
+        IReadOnlyCollection<string>? normalizedTickers = null;
+        if (request.Tickers is not null)
+        {
+            normalizedTickers = request.Tickers
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Select(t => t.Trim().ToUpperInvariant())
+                .Distinct()
+                .ToList();
+
+            if (normalizedTickers.Count == 0)
+                return [];
+        }
 
         var rows = await earningsCalendarRepository.GetByDateRangeAsync(
-            request.From, request.To, request.Tickers, ct);
+            request.From, request.To, normalizedTickers, ct);
 
         return rows
             .GroupBy(r => r.Date)
