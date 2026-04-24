@@ -3,6 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Financials.Queries.GetBalanceSheets;
 
-public record GetBalanceSheetsQuery(string Ticker, int Limit, string Period) : IRequest<GetBalanceSheetsResult>;
+public record GetBalanceSheetsQuery(string Ticker, int Limit, string Period, string[]? Properties = null)
+    : IRequest<GetBalanceSheetsResult>;
 
 public record GetBalanceSheetsResult(bool StockFound, bool ValidPeriod, List<BalanceSheetDto> Data);

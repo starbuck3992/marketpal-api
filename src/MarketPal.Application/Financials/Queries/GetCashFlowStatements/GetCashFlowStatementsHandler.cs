@@ -83,6 +83,8 @@ public class GetCashFlowStatementsHandler(
             s => s.Period,
             request.Limit);
 
+        PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
+
         return new GetCashFlowStatementsResult(true, true, dtos);
     }
 }

@@ -75,6 +75,8 @@ public class GetIncomeStatementsHandler(
             s => s.Period,
             request.Limit);
 
+        PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
+
         return new GetIncomeStatementsResult(true, true, dtos);
     }
 }
