@@ -3,6 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Financials.Queries.GetRatios;
 
-public record GetRatiosQuery(string Ticker, string Period, int Limit) : IRequest<GetRatiosResult>;
+public record GetRatiosQuery(string Ticker, string Period, int Limit, string[]? Properties = null)
+    : IRequest<GetRatiosResult>;
 
 public record GetRatiosResult(bool StockFound, List<RatiosDto> Data);
