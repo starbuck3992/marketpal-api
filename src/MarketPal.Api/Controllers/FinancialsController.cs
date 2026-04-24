@@ -26,9 +26,14 @@ public class FinancialsController(ISender sender) : ControllerBase
     
     [HttpGet("income-statements")]
     public async Task<IActionResult> GetIncomeStatements(
-        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+        string ticker,
+        [FromQuery] int? limit,
+        [FromQuery] string period,
+        [FromQuery] string[]? properties,
+        CancellationToken ct)
     {
-        var result = await sender.Send(new GetIncomeStatementsQuery(ticker, limit ?? DefaultLimit, period), ct);
+        var result = await sender.Send(
+            new GetIncomeStatementsQuery(ticker, limit ?? DefaultLimit, period, properties), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -36,9 +41,14 @@ public class FinancialsController(ISender sender) : ControllerBase
 
     [HttpGet("balance-sheets")]
     public async Task<IActionResult> GetBalanceSheets(
-        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+        string ticker,
+        [FromQuery] int? limit,
+        [FromQuery] string period,
+        [FromQuery] string[]? properties,
+        CancellationToken ct)
     {
-        var result = await sender.Send(new GetBalanceSheetsQuery(ticker, limit ?? DefaultLimit, period), ct);
+        var result = await sender.Send(
+            new GetBalanceSheetsQuery(ticker, limit ?? DefaultLimit, period, properties), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -46,9 +56,14 @@ public class FinancialsController(ISender sender) : ControllerBase
 
     [HttpGet("cash-flow-statements")]
     public async Task<IActionResult> GetCashFlowStatements(
-        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+        string ticker,
+        [FromQuery] int? limit,
+        [FromQuery] string period,
+        [FromQuery] string[]? properties,
+        CancellationToken ct)
     {
-        var result = await sender.Send(new GetCashFlowStatementsQuery(ticker, limit ?? DefaultLimit, period), ct);
+        var result = await sender.Send(
+            new GetCashFlowStatementsQuery(ticker, limit ?? DefaultLimit, period, properties), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -74,22 +89,30 @@ public class FinancialsController(ISender sender) : ControllerBase
 
     [HttpGet("key-metrics")]
     public async Task<IActionResult> GetKeyMetrics(
-        string ticker, [FromQuery] string period, [FromQuery] int limit, CancellationToken ct)
+        string ticker,
+        [FromQuery] string period,
+        [FromQuery] int limit,
+        [FromQuery] string[]? properties,
+        CancellationToken ct)
     {
         if (period is not ("FY" or "quarter"))
             return BadRequest("Invalid period. Valid values: FY, quarter");
-        var result = await sender.Send(new GetKeyMetricsQuery(ticker, period, limit), ct);
+        var result = await sender.Send(new GetKeyMetricsQuery(ticker, period, limit, properties), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
 
     [HttpGet("ratios")]
     public async Task<IActionResult> GetRatios(
-        string ticker, [FromQuery] string period, [FromQuery] int limit, CancellationToken ct)
+        string ticker,
+        [FromQuery] string period,
+        [FromQuery] int limit,
+        [FromQuery] string[]? properties,
+        CancellationToken ct)
     {
         if (period is not ("FY" or "quarter"))
             return BadRequest("Invalid period. Valid values: FY, quarter");
-        var result = await sender.Send(new GetRatiosQuery(ticker, period, limit), ct);
+        var result = await sender.Send(new GetRatiosQuery(ticker, period, limit, properties), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }

@@ -82,6 +82,8 @@ public class GetKeyMetricsHandler(
             m => m.Period,
             request.Limit);
 
+        PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
+
         return new GetKeyMetricsResult(true, dtos);
     }
 
