@@ -98,6 +98,8 @@ public class GetRatiosHandler(
             r => r.Period,
             request.Limit);
 
+        PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
+
         return new GetRatiosResult(true, dtos);
     }
 

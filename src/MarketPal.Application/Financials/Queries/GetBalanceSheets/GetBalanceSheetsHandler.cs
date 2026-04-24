@@ -97,6 +97,8 @@ public class GetBalanceSheetsHandler(
             s => s.Period,
             request.Limit);
 
+        PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
+
         return new GetBalanceSheetsResult(true, true, dtos);
     }
 }
