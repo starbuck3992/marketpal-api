@@ -26,6 +26,32 @@ Dependency direction: `Api → Infrastructure → Application → Domain`
 
 ---
 
+## Per-module guidance
+
+Each major module has its own `CLAUDE.md` with conventions, gotchas, and reasoning specific to that area. Claude Code auto-loads these when files in that directory are touched. **Read them before working in that area** and **update them when you change a pattern there**.
+
+| Module | File | Covers |
+|---|---|---|
+| Application layer | `src/MarketPal.Application/CLAUDE.md` | CQRS, DTOs, query/command structure |
+| Shared utilities | `src/MarketPal.Application/Common/CLAUDE.md` | `YoyGrowthCalculator`, `PropertyFilter`, `InsiderTradeClassifier` |
+| FMP client | `src/MarketPal.Infrastructure/ExternalApis/FinancialModelingPrep/CLAUDE.md` | JSON vs CSV, decimal clamping, response DTOs |
+| Persistence | `src/MarketPal.Infrastructure/Persistence/CLAUDE.md` | EF configs, repositories, migrations |
+| API controllers | `src/MarketPal.Api/Controllers/CLAUDE.md` | Endpoint conventions, auth, error responses |
+| Worker | `src/MarketPal.Worker/CLAUDE.md` | JobRunner pattern, Cloud Run Jobs |
+
+## Recipes (step-by-step playbooks)
+
+Concrete walkthroughs for common additions. Use these when adding new things — they save a lot of back-and-forth and keep everything consistent.
+
+| Task | File |
+|---|---|
+| Add a new API endpoint | `docs/recipes/add-endpoint.md` |
+| Add a new FMP client method | `docs/recipes/add-fmp-method.md` |
+| Add a new domain entity (with migration) | `docs/recipes/add-entity.md` |
+| Add a new worker job | `docs/recipes/add-worker-job.md` |
+
+---
+
 ## Architecture: Clean Architecture + lightweight CQRS
 
 ### Layer rules
@@ -280,13 +306,20 @@ These agents/skills activate **without being asked** when their conditions are m
 
 After every significant change, update relevant documentation:
 
-1. **CLAUDE.md** — Keep this file current. When adding new endpoints, schemas, entities, or changing architecture, update the corresponding sections above.
-2. **API Endpoints table** — Add/update rows when endpoints change.
-3. **Database schema table** — Update when new schemas/tables are added.
-4. **Known Gotchas** — Add new gotchas discovered during development.
-5. **What Is Not Yet Built** — Remove items as they get implemented, add new planned items.
-6. **Changelog** — Use `changelog-generator` agent to generate release notes before each release.
-7. **Architecture diagrams** — Use `diagram-architect` agent to create/update Mermaid diagrams when architecture changes.
+1. **Root CLAUDE.md** — Keep this file current. When adding new endpoints, schemas, entities, or changing architecture, update the corresponding sections above.
+2. **Module CLAUDE.md** — When you change a pattern, convention, or gotcha in any of the modules listed in the "Per-module guidance" table above, update **that module's** CLAUDE.md too. Examples that REQUIRE a module CLAUDE.md update:
+   - Adding a new shared utility under `Application/Common/` → update `Application/Common/CLAUDE.md`
+   - Changing how the FMP client handles errors / decimals / streaming → update `FinancialModelingPrep/CLAUDE.md`
+   - Introducing a new EF pattern (e.g., a different way of handling unique indexes) → update `Persistence/CLAUDE.md`
+   - Changing how endpoints handle auth or query params → update `Controllers/CLAUDE.md`
+   - Changing the JobRunner switch pattern → update `Worker/CLAUDE.md`
+3. **Recipes** — When the standard "how to add X" flow changes, update `docs/recipes/`. The recipes must always reflect the current canonical way to do things.
+4. **API Endpoints table** — Add/update rows when endpoints change.
+5. **Database schema table** — Update when new schemas/tables are added.
+6. **Known Gotchas** — Add new gotchas discovered during development. Project-wide gotchas go in root CLAUDE.md; module-specific ones go in the module's CLAUDE.md.
+7. **What Is Not Yet Built** — Remove items as they get implemented, add new planned items.
+8. **Changelog** — Use `changelog-generator` agent to generate release notes before each release.
+9. **Architecture diagrams** — Use `diagram-architect` agent to create/update Mermaid diagrams when architecture changes.
 
 ---
 
