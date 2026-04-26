@@ -60,78 +60,45 @@ public class ImportEarningsCalendarHandler(
             return;
         }
 
-        // Load existing records (tracked) for upsert
-        var stockIds = matched.Select(r => tickerIdMap[r.Symbol.ToUpper()]).Distinct().ToList();
-        var existingRecords = await earningsCalendarRepository.GetByStockIdsAndDateRangeAsync(
-            stockIds, request.From, request.To, ct);
-        var existingByKey = existingRecords.ToDictionary(e => (e.StockId, e.Date));
-
-        var toInsert = new List<EarningsCalendar>();
-        var seenKeys = new HashSet<(Guid, DateOnly)>(existingByKey.Keys);
-        var updatedCount = 0;
+        // Build the new record set, deduplicating (StockId, Date) pairs within the batch.
+        // The repository will atomically delete existing rows for these stocks in the date
+        // range and insert these new ones — handles cases where FMP shifts a ticker's
+        // earnings date so the stale record is removed instead of accumulating.
+        var seenKeys = new HashSet<(Guid, DateOnly)>();
+        var stockIds = new HashSet<Guid>();
+        var toInsert = new List<EarningsCalendar>(matched.Count);
         var now = DateTime.UtcNow;
 
         foreach (var data in matched)
         {
             var stockId = tickerIdMap[data.Symbol.ToUpper()];
-            var key = (stockId, data.Date);
+            stockIds.Add(stockId);
 
-            if (existingByKey.TryGetValue(key, out var existing))
+            if (!seenKeys.Add((stockId, data.Date)))
+                continue;
+
+            toInsert.Add(new EarningsCalendar
             {
-                // Update existing record
-                existing.EpsActual = data.EpsActual;
-                existing.EpsEstimated = data.EpsEstimated;
-                existing.RevenueActual = data.RevenueActual;
-                existing.RevenueEstimated = data.RevenueEstimated;
-                existing.AnnouncementTime = data.AnnouncementTime;
-                existing.FmpLastUpdated = data.LastUpdated;
-                existing.UpdatedAt = now;
-                updatedCount++;
-            }
-            else if (seenKeys.Add(key))
-            {
-                // Insert new record (seenKeys.Add prevents duplicates within the same batch)
-                toInsert.Add(new EarningsCalendar
-                {
-                    Id = Guid.NewGuid(),
-                    StockId = stockId,
-                    Date = data.Date,
-                    EpsActual = data.EpsActual,
-                    EpsEstimated = data.EpsEstimated,
-                    RevenueActual = data.RevenueActual,
-                    RevenueEstimated = data.RevenueEstimated,
-                    AnnouncementTime = data.AnnouncementTime,
-                    FmpLastUpdated = data.LastUpdated,
-                    CreatedAt = now,
-                    UpdatedAt = now
-                });
-            }
+                Id = Guid.NewGuid(),
+                StockId = stockId,
+                Date = data.Date,
+                EpsActual = data.EpsActual,
+                EpsEstimated = data.EpsEstimated,
+                RevenueActual = data.RevenueActual,
+                RevenueEstimated = data.RevenueEstimated,
+                AnnouncementTime = data.AnnouncementTime,
+                FmpLastUpdated = data.LastUpdated,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
         }
 
-        // Save updates (existing tracked entities)
-        if (updatedCount > 0)
-            await earningsCalendarRepository.SaveChangesAsync(ct);
-
-        // Batch insert new records
-        if (toInsert.Count > 0)
-        {
-            earningsCalendarRepository.ClearChangeTracker();
-
-            const int batchSize = 2000;
-            for (var i = 0; i < toInsert.Count; i += batchSize)
-            {
-                var batch = toInsert.Skip(i).Take(batchSize).ToList();
-                earningsCalendarRepository.AddRange(batch);
-                await earningsCalendarRepository.SaveChangesAsync(ct);
-                earningsCalendarRepository.ClearChangeTracker();
-                logger.LogInformation("ImportEarningsCalendar: inserted batch {BatchNum}/{TotalBatches} ({BatchCount} records)",
-                    i / batchSize + 1, (toInsert.Count + batchSize - 1) / batchSize, batch.Count);
-            }
-        }
+        var (deleted, inserted) = await earningsCalendarRepository.ReplaceForStocksInRangeAsync(
+            stockIds, request.From, request.To, toInsert, ct);
 
         sw.Stop();
         logger.LogInformation(
-            "ImportEarningsCalendar: fetched {Fetched}, matched {Matched}, updated {Updated}, inserted {Inserted} — completed in {ElapsedMs}ms",
-            allRecords.Count, matched.Count, updatedCount, toInsert.Count, sw.ElapsedMilliseconds);
+            "ImportEarningsCalendar: fetched {Fetched}, matched {Matched}, deleted {Deleted}, inserted {Inserted} — completed in {ElapsedMs}ms",
+            allRecords.Count, matched.Count, deleted, inserted, sw.ElapsedMilliseconds);
     }
 }

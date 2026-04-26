@@ -4,9 +4,20 @@ namespace MarketPal.Application.Common.Interfaces;
 
 public interface IEarningsCalendarRepository : IRepository<EarningsCalendar>
 {
-    Task<List<EarningsCalendar>> GetByStockIdsAndDateRangeAsync(
-        IEnumerable<Guid> stockIds, DateOnly from, DateOnly to, CancellationToken ct = default);
-
     Task<List<EarningsCalendar>> GetByDateRangeAsync(
         DateOnly from, DateOnly to, IEnumerable<string>? tickers = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// Replaces earnings rows for the given stocks in the given date range.
+    /// Deletes all existing rows where StockId ∈ stockIds AND Date ∈ [from, to], then
+    /// inserts <paramref name="newRecords"/>. Used by the FMP import to handle date
+    /// shifts (FMP can move a ticker's earnings date between imports — without delete,
+    /// stale rows accumulate).
+    /// </summary>
+    Task<(int Deleted, int Inserted)> ReplaceForStocksInRangeAsync(
+        IEnumerable<Guid> stockIds,
+        DateOnly from,
+        DateOnly to,
+        List<EarningsCalendar> newRecords,
+        CancellationToken ct = default);
 }
