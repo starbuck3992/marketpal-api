@@ -13,15 +13,6 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
         _context = context;
     }
 
-    public async Task<List<EarningsCalendar>> GetByStockIdsAndDateRangeAsync(
-        IEnumerable<Guid> stockIds, DateOnly from, DateOnly to, CancellationToken ct = default)
-    {
-        var ids = stockIds.ToList();
-        return await _context.EarningsCalendars
-            .Where(e => ids.Contains(e.StockId) && e.Date >= from && e.Date <= to)
-            .ToListAsync(ct);
-    }
-
     public async Task<List<EarningsCalendar>> GetByDateRangeAsync(
         DateOnly from, DateOnly to, IEnumerable<string>? tickers = null, CancellationToken ct = default)
     {
@@ -40,5 +31,27 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
         return await query
             .OrderBy(e => e.Date)
             .ToListAsync(ct);
+    }
+
+    public async Task<(int Deleted, int Inserted)> ReplaceForStocksInRangeAsync(
+        IEnumerable<Guid> stockIds,
+        DateOnly from,
+        DateOnly to,
+        List<EarningsCalendar> newRecords,
+        CancellationToken ct = default)
+    {
+        if (newRecords.Count == 0) return (0, 0);
+        var ids = stockIds.ToList();
+        if (ids.Count == 0) return (0, 0);
+
+        var existing = await _context.EarningsCalendars
+            .Where(e => ids.Contains(e.StockId) && e.Date >= from && e.Date <= to)
+            .ToListAsync(ct);
+
+        _context.EarningsCalendars.RemoveRange(existing);
+        _context.EarningsCalendars.AddRange(newRecords);
+        await _context.SaveChangesAsync(ct);
+
+        return (existing.Count, newRecords.Count);
     }
 }
