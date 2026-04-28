@@ -30,6 +30,18 @@ public class WatchlistRepository : RepositoryBase<Domain.Watchlist.Watchlist>, I
             .ToListAsync(ct);
     }
 
+    public async Task<List<Domain.Watchlist.Watchlist>> GetContainingTickerForUserAsync(
+        string ticker, Guid userId, CancellationToken ct = default)
+    {
+        var upper = ticker.Trim().ToUpper();
+        return await _context.Watchlists
+            .AsNoTracking()
+            .Where(w => w.UserId == userId
+                        && w.WatchlistStocks.Any(ws => ws.Stock.Ticker.ToUpper() == upper))
+            .OrderBy(w => w.CreatedAt)
+            .ToListAsync(ct);
+    }
+
     public async Task<bool> ExistsByNameAsync(
         Guid userId, string name, Guid? excludeWatchlistId = null, CancellationToken ct = default)
     {

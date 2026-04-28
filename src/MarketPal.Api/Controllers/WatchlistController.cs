@@ -7,6 +7,7 @@ using MarketPal.Application.Watchlist.Commands.RenameWatchlist;
 using MarketPal.Application.Watchlist.Commands.ToggleFavoriteStock;
 using MarketPal.Application.Watchlist.Queries.GetFavoriteStocks;
 using MarketPal.Application.Watchlist.Queries.GetWatchlists;
+using MarketPal.Application.Watchlist.Queries.GetWatchlistsContainingTicker;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistStocks;
 using MarketPal.Application.Watchlist.Queries.IsFavoriteStock;
 using MediatR;
@@ -111,6 +112,19 @@ public class WatchlistController(ISender sender) : ControllerBase
 
         if (!result.WatchlistFound) return NotFound();
         return Ok(new { result.RemovedCount });
+    }
+
+    /// <summary>
+    /// Returns the user's watchlists that contain <paramref name="ticker"/>.
+    /// Empty array if the ticker is not in any watchlist.
+    /// </summary>
+    [HttpGet("contains/{ticker}")]
+    public async Task<IActionResult> GetWatchlistsContaining(string ticker, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(new GetWatchlistsContainingTickerQuery(userId, ticker), ct);
+        return Ok(result);
     }
 
     // ────────────────────────────────────────────────────────────
