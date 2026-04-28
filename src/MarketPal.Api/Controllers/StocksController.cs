@@ -1,5 +1,6 @@
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
+using MarketPal.Application.Market.Queries.GetStocksByTickers;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,20 @@ public class StocksController(ISender sender) : ControllerBase
     public async Task<IActionResult> Search([FromQuery] string query, CancellationToken ct)
     {
         var result = await sender.Send(new SearchStocksQuery(query), ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Multi-ticker lightweight summary, comma-separated tickers in the query string,
+    /// e.g. <c>/stocks?tickers=AAPL,MSFT,GOOGL</c>.
+    /// Returns an array of <see cref="StockSummaryDto"/> (always); empty when no
+    /// tickers match. No translation, no heavy profile fields — built for list views.
+    /// </summary>
+    [HttpGet]
+    public async Task<ActionResult<List<StockSummaryDto>>> GetByTickers(
+        [FromQuery] string[] tickers, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetStocksByTickersQuery(tickers), ct);
         return Ok(result);
     }
 

@@ -25,6 +25,17 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
         return await _context.Stocks.Where(s => tickers.Contains(s.Ticker)).ToListAsync(cancellationToken: ct);
     }
 
+    public async Task<List<Stock>> GetSummaryByTickersAsync(IEnumerable<string> tickers, CancellationToken ct = default)
+    {
+        // Includes Quote only (no Profile) — feeds the lightweight multi-ticker summary endpoint.
+        // Skipping Profile keeps the join cost down for watchlist-style list views.
+        var upperTickers = tickers.Select(t => t.ToUpper()).ToList();
+        return await _context.Stocks
+            .Include(s => s.Quote)
+            .Where(s => upperTickers.Contains(s.Ticker.ToUpper()))
+            .ToListAsync(ct);
+    }
+
     public async Task<Dictionary<string, Guid>> GetTickerIdMapAsync(IEnumerable<string> tickers, CancellationToken ct = default)
     {
         return await _context.Stocks
