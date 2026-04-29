@@ -12,6 +12,7 @@ public record StockSummaryDto(
     string Name,
     string Exchange,
     string Sector,
+    string Currency,
     string? LogoUrl,
     decimal? Price,
     decimal? Change,
