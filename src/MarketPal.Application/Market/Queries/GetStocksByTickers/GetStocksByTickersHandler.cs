@@ -40,6 +40,7 @@ public class GetStocksByTickersHandler(IStockRepository stockRepository)
             Name: s.Name,
             Exchange: s.Exchange,
             Sector: s.Sector,
+            Currency: s.Currency,
             LogoUrl: s.LogoUrl,
             Price: s.Quote?.Price,
             Change: s.Quote?.Change,
