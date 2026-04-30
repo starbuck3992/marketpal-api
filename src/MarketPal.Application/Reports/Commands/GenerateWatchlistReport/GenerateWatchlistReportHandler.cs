@@ -1,0 +1,348 @@
+using System.Text.Json;
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Financials.Helpers;
+using MarketPal.Application.Reports.Dtos;
+using MarketPal.Domain.Reports;
+using MediatR;
+
+namespace MarketPal.Application.Reports.Commands.GenerateWatchlistReport;
+
+public class GenerateWatchlistReportHandler(
+    IWatchlistRepository watchlistRepository,
+    IStockRepository stockRepository,
+    IStockNewsRepository stockNewsRepository,
+    IPressReleaseRepository pressReleaseRepository,
+    IInsiderTradeRepository insiderTradeRepository,
+    IEarningsCalendarRepository earningsCalendarRepository,
+    IFmpClient fmpClient,
+    IReportRepository reportRepository,
+    IAnthropicClient anthropicClient)
+    : IRequestHandler<GenerateWatchlistReportCommand, GenerateWatchlistReportResult>
+{
+    private const decimal SignificantPriceChangePct = 2m;
+    private const int FallbackTopMoversCount = 3;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public async Task<GenerateWatchlistReportResult> Handle(
+        GenerateWatchlistReportCommand request, CancellationToken ct)
+    {
+        // 1. Watchlist ownership check
+        var watchlist = await watchlistRepository.GetByIdForUserAsync(request.WatchlistId, request.UserId, ct);
+        if (watchlist is null)
+            return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.WatchlistNotFound, null, null);
+
+        // 2. Compute previous completed week (Mon-Sun)
+        var (weekStart, weekEnd) = PreviousCompletedWeek(DateOnly.FromDateTime(DateTime.UtcNow));
+
+        // 3. Idempotency — if report already exists for this user/watchlist/week, return it
+        var existing = await reportRepository.FindAsync(
+            request.UserId, request.WatchlistId, ReportTypes.WatchlistWeekly, weekStart, ct);
+        if (existing is not null)
+        {
+            var existingDto = JsonSerializer.Deserialize<WatchlistWeeklyReportDto>(existing.Content, JsonOptions);
+            return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.AlreadyExists, existing.Id, existingDto);
+        }
+
+        // 4. Get watchlist tickers
+        var tickers = await watchlistRepository.GetStockTickersAsync(request.WatchlistId, ct);
+        if (tickers.Count == 0)
+            return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.EmptyWatchlist, null, null);
+        
+        // 5. Gather data for all stocks
+        var stockData = await GatherStockData(tickers, weekStart, weekEnd, ct);
+
+        // 6. Pre-filter to "significant" stocks; fallback to top movers if none qualify
+        var candidates = stockData.Where(IsSignificant).ToList();
+        if (candidates.Count == 0)
+        {
+            candidates = stockData
+                .OrderByDescending(d => Math.Abs(d.PriceChangePct))
+                .Take(FallbackTopMoversCount)
+                .ToList();
+        }
+
+        // 7. If we still have nothing (e.g., FMP didn't return any prices), persist a stub
+        if (candidates.Count == 0)
+        {
+            var stub = new WatchlistWeeklyReportDto(
+                weekStart, weekEnd,
+                "No price or event data was available for this watchlist's stocks this week.",
+                [], tickers);
+            var saved = await PersistReport(request, weekStart, weekEnd, stub, ct);
+            return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, saved.Id, stub);
+        }
+
+        // 8. Call Claude for analysis
+        var quietTickers = stockData
+            .Where(d => !candidates.Contains(d))
+            .Select(d => d.Ticker)
+            .ToList();
+
+        var claudeOutput = await CallClaude(weekStart, weekEnd, candidates, quietTickers, ct);
+
+        // 9. Compose final DTO (server-set fields + Claude's output)
+        var finalReport = new WatchlistWeeklyReportDto(
+            WeekStart: weekStart,
+            WeekEnd: weekEnd,
+            Summary: claudeOutput.Summary,
+            Stocks: claudeOutput.Stocks,
+            QuietStocks: quietTickers);
+
+        // 10. Persist
+        var report = await PersistReport(request, weekStart, weekEnd, finalReport, ct);
+
+        return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, report.Id, finalReport);
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Returns Monday–Sunday of the most recently completed week relative to <paramref name="today"/>.
+    /// E.g., today=Tue 2026-04-21 → week of 2026-04-13 (Mon) to 2026-04-19 (Sun).
+    /// today=Mon 2026-04-20 → week of 2026-04-13 (Mon) to 2026-04-19 (Sun) — current week not yet complete.
+    /// </summary>
+    private static (DateOnly Start, DateOnly End) PreviousCompletedWeek(DateOnly today)
+    {
+        // DayOfWeek: Sunday=0, Monday=1, ..., Saturday=6.
+        // Compute days since the most recent past Sunday (which is the last day of a completed week).
+        var daysSincePastSunday = ((int)today.DayOfWeek + 7) % 7;
+        if (daysSincePastSunday == 0) daysSincePastSunday = 7; // today is Sunday → use last week
+        var sunday = today.AddDays(-daysSincePastSunday);
+        var monday = sunday.AddDays(-6);
+        return (monday, sunday);
+    }
+
+    private async Task<Dictionary<Guid, List<EarningsCalendarSnapshot>>> GetEarningsByStockId(
+        List<string> tickers, DateOnly weekStart, DateOnly weekEnd, CancellationToken ct)
+    {
+        // Pull earnings ±7d around the report window so "upcoming this week" still surfaces watchpoints
+        var from = weekStart.AddDays(-7);
+        var to = weekEnd.AddDays(7);
+        var earnings = await earningsCalendarRepository.GetByDateRangeAsync(from, to, tickers, ct);
+
+        return earnings
+            .GroupBy(e => e.StockId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(e => new EarningsCalendarSnapshot(
+                        e.Date, e.EpsActual, e.EpsEstimated, e.RevenueActual, e.RevenueEstimated))
+                    .ToList());
+    }
+
+    private async Task<List<StockData>> GatherStockData(List<string> tickers, DateOnly weekStart, DateOnly weekEnd, CancellationToken ct)
+    {
+        // 5. Resolve ticker → stockId
+        var tickerIdMap = await stockRepository.GetTickerIdMapAsync(tickers, ct);
+
+        // 6. Fetch per-stock data in parallel
+        var fromUtc = weekStart.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toUtc = weekEnd.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+
+        var earningsByStockId = await GetEarningsByStockId(tickers, weekStart, weekEnd, ct);
+        
+        List<StockData> stockData = [];
+        
+        foreach(var kv in tickerIdMap)
+        {
+            var stockId = kv.Value;
+            var ticker = kv.Key;
+            
+            var news = await stockNewsRepository.GetByStockIdAsync(stockId, fromUtc, toUtc, ct);
+            var pressReleases = await pressReleaseRepository.GetByStockIdAsync(stockId, fromUtc, toUtc, ct);
+            var insiderTrades = await insiderTradeRepository.GetByStockIdAsync(stockId, fromUtc, toUtc, ct);
+            var prices = (await fmpClient.GetHistoricalPriceEodAsync(ticker, weekStart.ToString("yyyy-MM-dd"), weekEnd.ToString("yyyy-MM-dd"), ct)).OrderBy(p => p.Date).ToList();
+
+
+            var newsSnapshots = news
+                .Select(n => new NewsSnapshot(n.PublishedDate, n.Site, n.Title))
+                .ToList();
+
+            var pressReleaseSnapshots = pressReleases
+                .Select(p => new NewsSnapshot(p.PublishedDate, p.Site, p.Title))
+                .ToList();
+
+            var insiderTradeSnapshots = insiderTrades
+                .Select(t => new InsiderTradeSnapshot(
+                    t.TransactionDate,
+                    t.ReportingName,
+                    InsiderTradeClassifier.GetCategory(t.TransactionType),
+                    t.SecuritiesTransacted,
+                    InsiderTradeClassifier.GetTransactionValue(t.SecuritiesTransacted, t.Price),
+                    InsiderTradeClassifier.GetPercentageOfHoldings(
+                        t.SecuritiesTransacted, t.SecuritiesOwned, t.AcquisitionOrDisposition)))
+                .ToList();
+
+            decimal priceChangePct = 0m;
+            decimal? startPrice = null;
+            decimal? endPrice = null;
+            if (prices.Count >= 2)
+            {
+                startPrice = prices.First().Price;
+                endPrice = prices.Last().Price;
+                if (startPrice > 0)
+                    priceChangePct = Math.Round((endPrice.Value - startPrice.Value) / startPrice.Value * 100m, 2);
+            }
+
+            earningsByStockId.TryGetValue(stockId, out var earnings);
+
+            stockData.Add(new StockData(
+                Ticker: ticker,
+                StockId: stockId,
+                PriceChangePct: priceChangePct,
+                StartPrice: startPrice,
+                EndPrice: endPrice,
+                News: newsSnapshots,
+                PressReleases: pressReleaseSnapshots,
+                InsiderTrades: insiderTradeSnapshots,
+                Earnings: earnings ?? []));
+        }
+        
+        return stockData;
+    }
+
+    private static bool IsSignificant(StockData d)
+    {
+        if (Math.Abs(d.PriceChangePct) >= SignificantPriceChangePct) return true;
+        if (d.News.Count > 0) return true;
+        if (d.PressReleases.Count > 0) return true;
+        if (d.InsiderTrades.Count > 0) return true;
+        if (d.Earnings.Count > 0) return true;
+        return false;
+    }
+
+    private async Task<ClaudeOutput> CallClaude(
+        DateOnly weekStart,
+        DateOnly weekEnd,
+        List<StockData> candidates,
+        List<string> quietTickers,
+        CancellationToken ct)
+    {
+        var systemPrompt =
+            "You are a financial analyst writing concise weekly stock reports for retail investors. " +
+            "You receive 7-day data per stock: price movement, news headlines, insider trades, and earnings events. " +
+            "Your job:\n" +
+            "1. Write a `summary` of up to 6 sentences synthesising the week across the watchlist — " +
+            "biggest movers, common themes, key events. Be specific, cite numbers, no hype.\n" +
+            "2. For each stock provided, output one entry with:\n" +
+            "   - headline: 1-line synthesis of what happened.\n" +
+            "   - drivers: bullet list of the specific events explaining the price movement.\n" +
+            "   - outlook: \"Bullish\" | \"Bearish\" | \"Neutral\" based on the week's signals.\n" +
+            "   - watchPoints: upcoming things to watch (earnings dates, executive moves).\n" +
+            "Tone: factual, no boilerplate, no disclaimers. Output via the submit_report tool.";
+
+        var userPayload = new
+        {
+            weekStart = weekStart.ToString("yyyy-MM-dd"),
+            weekEnd = weekEnd.ToString("yyyy-MM-dd"),
+            quietStocks = quietTickers,
+            stocks = candidates.Select(c => new
+            {
+                ticker = c.Ticker,
+                priceChangePct = c.PriceChangePct,
+                startPrice = c.StartPrice,
+                endPrice = c.EndPrice,
+                news = c.News,
+                pressReleases = c.PressReleases,
+                insiderTrades = c.InsiderTrades,
+                earnings = c.Earnings
+            })
+        };
+
+        var userMessage = JsonSerializer.Serialize(userPayload, JsonOptions);
+
+        var inputSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                summary = new { type = "string" },
+                stocks = new
+                {
+                    type = "array",
+                    items = new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            ticker = new { type = "string" },
+                            priceChangePct = new { type = "number" },
+                            headline = new { type = "string" },
+                            drivers = new { type = "array", items = new { type = "string" } },
+                            outlook = new { type = "string", @enum = new[] { "Bullish", "Bearish", "Neutral" } },
+                            watchPoints = new { type = "array", items = new { type = "string" } }
+                        },
+                        required = new[] { "ticker", "priceChangePct", "headline", "drivers", "outlook", "watchPoints" }
+                    }
+                }
+            },
+            required = new[] { "summary", "stocks" }
+        };
+
+        return await anthropicClient.GenerateStructuredAsync<ClaudeOutput>(
+            systemPrompt: systemPrompt,
+            userMessage: userMessage,
+            toolName: "submit_report",
+            toolDescription: "Submit the structured weekly watchlist report.",
+            inputSchema: inputSchema,
+            ct: ct);
+    }
+
+    private async Task<Report> PersistReport(
+        GenerateWatchlistReportCommand request,
+        DateOnly weekStart,
+        DateOnly weekEnd,
+        WatchlistWeeklyReportDto dto,
+        CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var report = new Report
+        {
+            Id = Guid.NewGuid(),
+            UserId = request.UserId,
+            Type = ReportTypes.WatchlistWeekly,
+            WatchlistId = request.WatchlistId,
+            PeriodStart = weekStart,
+            PeriodEnd = weekEnd,
+            Content = JsonSerializer.Serialize(dto, JsonOptions),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        reportRepository.Add(report);
+        await reportRepository.SaveChangesAsync(ct);
+        return report;
+    }
+
+    // ── Internal records used in the prompt and intermediate state ──────
+
+    private record StockData(
+        string Ticker,
+        Guid StockId,
+        decimal PriceChangePct,
+        decimal? StartPrice,
+        decimal? EndPrice,
+        List<NewsSnapshot> News,
+        List<NewsSnapshot> PressReleases,
+        List<InsiderTradeSnapshot> InsiderTrades,
+        List<EarningsCalendarSnapshot> Earnings);
+
+    private record NewsSnapshot(DateTime PublishedDate, string Source, string Title);
+
+    private record InsiderTradeSnapshot(
+        DateTime TransactionDate,
+        string ReportingName,
+        string Category,
+        decimal Quantity,
+        decimal Value,
+        decimal? PercentageOfHoldings);
+
+    private record EarningsCalendarSnapshot(
+        DateOnly Date,
+        decimal? EpsActual,
+        decimal? EpsEstimated,
+        decimal? RevenueActual,
+        decimal? RevenueEstimated);
+
+    /// <summary>What we expect Claude to return via tool_use.</summary>
+    private record ClaudeOutput(string Summary, List<StockReportItemDto> Stocks);
+}
