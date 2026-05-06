@@ -45,6 +45,27 @@ PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
 
 **⚠️ Generic overload gotcha**: `Apply` is exposed only as `Apply<TDto>(IEnumerable<TDto> dtos, ...)`. There **is no single-DTO overload** because `List<TDto>` would also satisfy `Apply<TDto>(TDto dto, ...)` and the compiler picked the wrong one (silently treating the list as a single object, finding zero `decimal?` properties on `List<T>`, and doing nothing). Don't add a single-DTO public overload — keep that path private.
 
+### `FinancialStatementHasher`
+Computes a stable SHA-256 hex hash over the FMP-sourced fields of a financial statement DTO **or** entity. Used by the bulk financial import handlers to detect FMP historical restatements without loading full rows from the database.
+
+**Use when**: An import handler ingests data that FMP may restate after the fact (Income/Balance/CashFlow statements). The handler hashes the incoming DTO, compares it to the persisted `Hash` column, and either skips, updates, or inserts.
+
+**Convention**:
+- Pass either the FMP DTO (`FmpBalanceSheetData`, etc.) or the entity (`BalanceSheet`, etc.). Same property values must hash to the same string regardless of which type carries them.
+- Internal/non-FMP properties are excluded by name: `Id`, `StockId`, `Symbol`, `CreatedAt`, `UpdatedAt`, `Hash`, `Stock`. Adding more entity-only fields requires extending `IgnoredProperties` so backfill stays consistent with import.
+
+**How handlers call it**:
+```csharp
+var newHash = FinancialStatementHasher.Compute(fmpData);
+if (existing.TryGetValue(key, out var info) && info.Hash == newHash) continue; // unchanged
+```
+
+**⚠️ Stability guarantees** — must be preserved if you tweak `FormatValue`:
+- Decimals format with `"0.############################"` invariant — `1.50m` and `1.5m` must produce the same hash.
+- DateTimes format components only (`yyyy-MM-ddTHH:mm:ss.fffffff`) — `Kind` is ignored because the entity stores `AcceptedDate` as `Utc` while the FMP DTO arrives as `Unspecified`.
+- Properties are sorted alphabetically (Ordinal) before hashing — declaration order changes don't break stability.
+- Field delimiter `|` and null sentinel `<NULL>` are visible characters; both are absent from any FMP-sourced value (Cik is digits, currency is letters, periods are `Q1`/`FY`).
+
 ### `InsiderTradeClassifier`
 Maps raw FMP insider-trade fields to FE-friendly category, sentiment, and form-type-base labels.
 

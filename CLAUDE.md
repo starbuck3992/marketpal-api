@@ -199,6 +199,7 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - `Microsoft.AspNetCore.Identity.EntityFrameworkCore` requires `<FrameworkReference Include="Microsoft.AspNetCore.App" />` in `Infrastructure.csproj` when used — without it, MSBuild breaks glob evaluation on Linux. **Do not add ASP.NET Core framework packages to Infrastructure without adding the FrameworkReference.**
 - JetBrains Rider on macOS creates `bin\Debug` directories with literal backslashes. These are excluded in `.dockerignore` but will break Docker builds if they slip through.
 - FMP bulk profile data has ~15,000+ rows split across multiple parts (part=0, part=1, ...). The import loops until it gets an empty response.
+- FMP restates historical financial statements (Income/Balance/CashFlow) without changing the natural key. The bulk import handlers detect this via a per-row SHA-256 `Hash` column — see the "FMP historical restatements" section in `src/MarketPal.Application/CLAUDE.md`. Rows with `Hash IS NULL` (predating the column) lazy-fill on the next import that touches them — `null != newHash` routes the row through the update path, which sets `Hash` and `UpdatedAt`.
 - `appsettings.Development.json` is gitignored — new developers need to create it manually.
 
 ---

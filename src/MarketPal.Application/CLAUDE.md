@@ -94,6 +94,22 @@ The bulk import handlers (Financials, KeyMetrics, Ratios, etc.) historically OOM
 
 If you write a bulk handler that doesn't follow this pattern, it WILL OOM. See `Persistence/CLAUDE.md` for the repo-side responsibilities.
 
+### Detecting FMP historical restatements
+The financial statement bulk handlers (Income/Balance/CashFlow) cannot rely on a "key exists → skip" check, because FMP retroactively restates historical filings. The pattern is:
+
+1. Compute `FinancialStatementHasher.Compute(fmpDto)` for every incoming row (see `Common/CLAUDE.md`).
+2. Project `(Id, CreatedAt, Hash)` alongside the existence key from the repo: `GetExistingKeysWithHashAsync(...)` returns `Dictionary<(StockId, FiscalYear, Period), (Guid Id, DateTime CreatedAt, string? Hash)>`.
+3. Three branches per row:
+   - Key absent → insert (with computed `Hash`).
+   - Key present, `Hash` matches → skip (`unchanged++`).
+   - Key present, `Hash` mismatch (or null on a pre-backfill row) → build a fresh entity, copy `Id` and `CreatedAt` from the existing row, set `UpdatedAt = UtcNow`, set new `Hash`, and add to `toUpdate`. EF's full-row UPDATE preserves `CreatedAt` because the stub carries the original.
+4. Save inserts and updates in separate batched passes — `AddRange` then `UpdateRange`, each followed by `SaveChanges` + `ClearChangeTracker`.
+
+Don't attempt this without the `Hash` column — full-row equality checks would require loading every existing entity, which OOMs at this scale.
+
+### Lazy-fill for rows that predate the Hash column
+Rows persisted before the `Hash` column was added have `Hash IS NULL`. The import flow handles this naturally: `null != newHash` is true, so the row goes down the update path, which writes the new field values + computed `Hash` + `UpdatedAt`. Each null-hash row pays a single full-row UPDATE the first time FMP returns it again; subsequent imports skip cleanly.
+
 ### Result records vs exceptions
 Don't throw `KeyNotFoundException` etc. for "not found" or "invalid input" cases. Use a flag on the result record. The controller maps the flag to the HTTP code.
 
