@@ -56,46 +56,84 @@ public class ImportBulkIncomeStatementsHandler : IRequestHandler<ImportBulkIncom
 
         var stockIds = matched.Select(s => tickerIdMap[s.Symbol.ToUpper()]).Distinct().ToList();
         var dbPeriods = PeriodMapper.ToDbPeriods(request.Period);
-        var existingKeys = await _incomeStatementRepository.GetExistingKeysAsync(
+        var existing = await _incomeStatementRepository.GetExistingKeysWithHashAsync(
             stockIds, request.Year, dbPeriods, ct);
 
         var toInsert = new List<IncomeStatement>();
+        var toUpdate = new List<IncomeStatement>();
+        var unchanged = 0;
 
         foreach (var data in matched)
         {
             var stockId = tickerIdMap[data.Symbol.ToUpper()];
             var key = (stockId, data.FiscalYear, data.Period);
+            var newHash = FinancialStatementHasher.Compute(data);
 
-            if (existingKeys.Contains(key))
-                continue;
+            if (existing.TryGetValue(key, out var info))
+            {
+                if (info.Hash == newHash)
+                {
+                    unchanged++;
+                    continue;
+                }
 
-            toInsert.Add(CreateEntity(data, stockId));
+                var entity = CreateEntity(data, stockId);
+                entity.Id = info.Id;
+                entity.CreatedAt = info.CreatedAt;
+                entity.UpdatedAt = DateTime.UtcNow;
+                entity.Hash = newHash;
+                toUpdate.Add(entity);
+            }
+            else
+            {
+                var entity = CreateEntity(data, stockId);
+                entity.Hash = newHash;
+                toInsert.Add(entity);
+            }
         }
 
-        if (toInsert.Count == 0)
+        if (toInsert.Count == 0 && toUpdate.Count == 0)
         {
             sw.Stop();
-            _logger.LogInformation("ImportBulkIncomeStatements: all {Matched} matched records already exist, nothing to insert — completed in {ElapsedMs}ms",
+            _logger.LogInformation(
+                "ImportBulkIncomeStatements: all {Matched} matched records unchanged — completed in {ElapsedMs}ms",
                 matched.Count, sw.ElapsedMilliseconds);
             return;
         }
 
         const int batchSize = 2000;
-        for (var i = 0; i < toInsert.Count; i += batchSize)
-        {
-            var batch = toInsert.Skip(i).Take(batchSize).ToList();
-            _incomeStatementRepository.AddRange(batch);
-            await _incomeStatementRepository.SaveChangesAsync(ct);
-            _incomeStatementRepository.ClearChangeTracker();
-            _logger.LogInformation("ImportBulkIncomeStatements: saved batch {BatchNum}/{TotalBatches} ({BatchCount} records)",
-                i / batchSize + 1, (toInsert.Count + batchSize - 1) / batchSize, batch.Count);
-        }
+        await SaveInBatchesAsync(toInsert, batchSize, isUpdate: false, ct);
+        await SaveInBatchesAsync(toUpdate, batchSize, isUpdate: true, ct);
 
         sw.Stop();
-        _logger.LogInformation("ImportBulkIncomeStatements: fetched {Fetched}, matched {Matched}, skipped {Skipped} existing, inserted {Inserted} — completed in {ElapsedMs}ms",
-            statements.Count, matched.Count, existingKeys.Count, toInsert.Count, sw.ElapsedMilliseconds);
+        _logger.LogInformation(
+            "ImportBulkIncomeStatements: fetched {Fetched}, matched {Matched}, inserted {Inserted}, updated {Updated}, unchanged {Unchanged} — completed in {ElapsedMs}ms",
+            statements.Count, matched.Count, toInsert.Count, toUpdate.Count, unchanged, sw.ElapsedMilliseconds);
     }
-    
+
+    private async Task SaveInBatchesAsync(List<IncomeStatement> entities, int batchSize, bool isUpdate, CancellationToken ct)
+    {
+        if (entities.Count == 0) return;
+
+        var totalBatches = (entities.Count + batchSize - 1) / batchSize;
+        var verb = isUpdate ? "updated" : "inserted";
+
+        for (var i = 0; i < entities.Count; i += batchSize)
+        {
+            var batch = entities.Skip(i).Take(batchSize).ToList();
+            if (isUpdate)
+                _incomeStatementRepository.UpdateRange(batch);
+            else
+                _incomeStatementRepository.AddRange(batch);
+
+            await _incomeStatementRepository.SaveChangesAsync(ct);
+            _incomeStatementRepository.ClearChangeTracker();
+
+            _logger.LogInformation("ImportBulkIncomeStatements: {Verb} batch {BatchNum}/{TotalBatches} ({BatchCount} records)",
+                verb, i / batchSize + 1, totalBatches, batch.Count);
+        }
+    }
+
     private static IncomeStatement CreateEntity(FmpIncomeStatementData data, Guid stockId) => new()
     {
         Id = Guid.NewGuid(),

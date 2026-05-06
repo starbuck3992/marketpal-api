@@ -24,6 +24,11 @@ public class BalanceSheetConfiguration : IEntityTypeConfiguration<BalanceSheet>
         builder.Property(e => e.Cik)
             .HasMaxLength(20);
 
+        // SHA-256 hex (64 chars). Nullable so existing rows survive the migration
+        // until the backfill command populates them.
+        builder.Property(e => e.Hash)
+            .HasMaxLength(64);
+
         // ── Unique constraint: one statement per stock/date/period ────────
         builder.HasIndex(e => new { e.StockId, e.FiscalYear, e.Period })
             .IsUnique();

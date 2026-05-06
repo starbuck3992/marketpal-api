@@ -62,6 +62,9 @@ public class CashFlowStatement : BaseEntity
     public decimal IncomeTaxesPaid { get; set; }
     public decimal InterestPaid { get; set; }
 
+    // SHA-256 hex of the FMP-sourced field values; null until backfilled.
+    public string? Hash { get; set; }
+
     // ── Navigation ───────────────────────────────────────────────────────
     public Stock Stock { get; set; } = null!;
 }

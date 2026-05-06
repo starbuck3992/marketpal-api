@@ -21,15 +21,18 @@ public class BalanceSheetRepository : RepositoryBase<BalanceSheet>, IBalanceShee
             .ToListAsync(ct);
     }
 
-    public async Task<HashSet<(Guid StockId, int FiscalYear, string Period)>> GetExistingKeysAsync(
-        List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
+    public async Task<Dictionary<(Guid StockId, int FiscalYear, string Period), (Guid Id, DateTime CreatedAt, string? Hash)>>
+        GetExistingKeysWithHashAsync(List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
     {
-        var keys = await _context.BalanceSheets
+        var rows = await _context.BalanceSheets
             .AsNoTracking()
             .Where(b => stockIds.Contains(b.StockId) && b.FiscalYear == year && periods.Contains(b.Period))
-            .Select(b => new { b.StockId, b.FiscalYear, b.Period })
+            .Select(b => new { b.Id, b.StockId, b.FiscalYear, b.Period, b.CreatedAt, b.Hash })
             .ToListAsync(ct);
-        return keys.Select(k => (k.StockId, k.FiscalYear, k.Period)).ToHashSet();
+
+        return rows.ToDictionary(
+            r => (r.StockId, r.FiscalYear, r.Period),
+            r => (r.Id, r.CreatedAt, r.Hash));
     }
 
     public async Task<List<BalanceSheet>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)

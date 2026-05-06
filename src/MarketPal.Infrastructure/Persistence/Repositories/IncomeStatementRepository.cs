@@ -7,28 +7,32 @@ namespace MarketPal.Infrastructure.Persistence.Repositories;
 public class IncomeStatementRepository : RepositoryBase<IncomeStatement>, IIncomeStatementRepository
 {
     private readonly AppDbContext _context;
-    
+
     public IncomeStatementRepository(AppDbContext context) : base(context)
     {
         _context = context;
     }
 
-    public async Task<List<IncomeStatement>> GetByStockIdsAndPeriodsAsync(List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
+    public async Task<List<IncomeStatement>> GetByStockIdsAndPeriodsAsync(
+        List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
     {
         return await _context.IncomeStatements
             .Where(i => stockIds.Contains(i.StockId) && i.FiscalYear == year && periods.Contains(i.Period))
             .ToListAsync(ct);
     }
 
-    public async Task<HashSet<(Guid StockId, int FiscalYear, string Period)>> GetExistingKeysAsync(
-        List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
+    public async Task<Dictionary<(Guid StockId, int FiscalYear, string Period), (Guid Id, DateTime CreatedAt, string? Hash)>>
+        GetExistingKeysWithHashAsync(List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
     {
-        var keys = await _context.IncomeStatements
+        var rows = await _context.IncomeStatements
             .AsNoTracking()
             .Where(i => stockIds.Contains(i.StockId) && i.FiscalYear == year && periods.Contains(i.Period))
-            .Select(i => new { i.StockId, i.FiscalYear, i.Period })
+            .Select(i => new { i.Id, i.StockId, i.FiscalYear, i.Period, i.CreatedAt, i.Hash })
             .ToListAsync(ct);
-        return keys.Select(k => (k.StockId, k.FiscalYear, k.Period)).ToHashSet();
+
+        return rows.ToDictionary(
+            r => (r.StockId, r.FiscalYear, r.Period),
+            r => (r.Id, r.CreatedAt, r.Hash));
     }
 
     public async Task<List<IncomeStatement>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)

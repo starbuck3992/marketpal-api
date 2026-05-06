@@ -21,15 +21,18 @@ public class CashFlowStatementRepository : RepositoryBase<CashFlowStatement>, IC
             .ToListAsync(ct);
     }
 
-    public async Task<HashSet<(Guid StockId, int FiscalYear, string Period)>> GetExistingKeysAsync(
-        List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
+    public async Task<Dictionary<(Guid StockId, int FiscalYear, string Period), (Guid Id, DateTime CreatedAt, string? Hash)>>
+        GetExistingKeysWithHashAsync(List<Guid> stockIds, int year, List<string> periods, CancellationToken ct = default)
     {
-        var keys = await _context.CashFlowStatements
+        var rows = await _context.CashFlowStatements
             .AsNoTracking()
             .Where(c => stockIds.Contains(c.StockId) && c.FiscalYear == year && periods.Contains(c.Period))
-            .Select(c => new { c.StockId, c.FiscalYear, c.Period })
+            .Select(c => new { c.Id, c.StockId, c.FiscalYear, c.Period, c.CreatedAt, c.Hash })
             .ToListAsync(ct);
-        return keys.Select(k => (k.StockId, k.FiscalYear, k.Period)).ToHashSet();
+
+        return rows.ToDictionary(
+            r => (r.StockId, r.FiscalYear, r.Period),
+            r => (r.Id, r.CreatedAt, r.Hash));
     }
 
     public async Task<List<CashFlowStatement>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
