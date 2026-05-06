@@ -60,6 +60,9 @@ public class IncomeStatement : BaseEntity
     public decimal WeightedAverageShsOut { get; set; }
     public decimal WeightedAverageShsOutDil { get; set; }
 
+    // SHA-256 hex of the FMP-sourced field values; null until backfilled.
+    public string? Hash { get; set; }
+
     // ── Navigation ───────────────────────────────────────────────────────
     public Stock Stock { get; set; } = null!;
 }

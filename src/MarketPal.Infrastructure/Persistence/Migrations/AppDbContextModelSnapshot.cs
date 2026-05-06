@@ -269,6 +269,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
 
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<decimal>("IntangibleAssets")
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
@@ -522,6 +526,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
 
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<decimal>("IncomeTaxesPaid")
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
@@ -761,6 +769,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("GrossProfit")
                         .HasPrecision(24, 2)
                         .HasColumnType("numeric(24,2)");
+
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<decimal>("IncomeBeforeTax")
                         .HasPrecision(24, 2)
