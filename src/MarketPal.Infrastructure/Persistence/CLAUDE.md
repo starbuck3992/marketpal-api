@@ -102,6 +102,20 @@ The pattern that survives Cloud Run's memory limits:
 ### Bulk deletes
 Use `ExecuteDeleteAsync(...)` (EF 7+) — it's a single SQL `DELETE ... WHERE ...` and bypasses change tracking entirely. Example: `RemoveWatchlistStocksAsync`.
 
+### Bulk updates that restate existing rows (FMP financial statements)
+When a row may need to be **replaced in place** (FMP restates historical filings), the handler builds a stub entity and calls `UpdateRange(...)`. EF generates a full-row `UPDATE`, so the stub MUST carry the original `Id` AND `CreatedAt` — otherwise `CreatedAt` gets clobbered to `default(DateTime)`.
+
+The repository projection that supports this returns `Dictionary<(StockId, FiscalYear, Period), (Guid Id, DateTime CreatedAt, string? Hash)>`:
+```csharp
+var rows = await _context.BalanceSheets
+    .AsNoTracking()
+    .Where(b => stockIds.Contains(b.StockId) && b.FiscalYear == year && periods.Contains(b.Period))
+    .Select(b => new { b.Id, b.StockId, b.FiscalYear, b.Period, b.CreatedAt, b.Hash })
+    .ToListAsync(ct);
+```
+See `IBalanceSheetRepository.GetExistingKeysWithHashAsync` and the `Application/CLAUDE.md` "FMP historical restatements" section for the handler-side flow.
+
+
 ## Migrations
 
 Run from solution root:
