@@ -2293,6 +2293,50 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("stock_news", "news");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Reports.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WatchlistId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WatchlistId", "PeriodStart")
+                        .HasDatabaseName("IX_reports_WatchlistId_PeriodStart_desc");
+
+                    b.HasIndex("UserId", "WatchlistId", "Type", "PeriodStart")
+                        .IsUnique();
+
+                    b.ToTable("reports", "reports");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Watchlist.FavoriteStock", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2551,6 +2595,24 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Reports.Report", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Auth.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketPal.Domain.Watchlist.Watchlist", "Watchlist")
+                        .WithMany()
+                        .HasForeignKey("WatchlistId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("User");
+
+                    b.Navigation("Watchlist");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Watchlist.FavoriteStock", b =>
