@@ -2,6 +2,7 @@ using MarketPal.Domain.Auth;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
+using MarketPal.Domain.Reports;
 using MarketPal.Domain.Watchlist;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,6 +42,9 @@ public class AppDbContext : DbContext
 
     // Watchlist schema
     public DbSet<FavoriteStock> FavoriteStocks => Set<FavoriteStock>();
+
+    // Reports schema
+    public DbSet<Report> Reports => Set<Report>();
     public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
     public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
