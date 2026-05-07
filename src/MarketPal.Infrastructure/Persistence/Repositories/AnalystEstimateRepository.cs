@@ -22,12 +22,11 @@ public class AnalystEstimateRepository : RepositoryBase<AnalystEstimate>, IAnaly
     }
 
     public async Task<List<AnalystEstimate>> GetByStockIdAsync(
-        Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
+        Guid stockId, int fiscalYearFrom, List<string> periods, CancellationToken ct = default)
     {
         return await _context.AnalystEstimates
-            .Where(e => e.StockId == stockId && periods.Contains(e.Period))
+            .Where(e => e.StockId == stockId && periods.Contains(e.Period) && e.FiscalYear >= fiscalYearFrom)
             .OrderByDescending(e => e.Date)
-            .Take(limit)
             .ToListAsync(ct);
     }
 }

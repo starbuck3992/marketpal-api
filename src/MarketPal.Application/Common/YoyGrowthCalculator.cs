@@ -14,18 +14,22 @@ public static class YoyGrowthCalculator
     /// <summary>
     /// Maps entities to DTOs with YoY growth calculated.
     /// Entities must have int FiscalYear and string Period properties.
+    /// Records older than `fiscalYearFrom` are kept in the lookup for prior-year pairing
+    /// but excluded from the result.
     /// </summary>
-    /// <param name="records">Records ordered by Date descending (newest first)</param>
+    /// <param name="records">Records ordered by Date descending (newest first). Should include
+    /// one extra fiscal year (i.e. fetched with FiscalYear &gt;= fiscalYearFrom - 1) so the oldest
+    /// visible row can still resolve its prior-year peer.</param>
     /// <param name="mapToDto">Function mapping entity to DTO (without growth — growth fields default to null)</param>
     /// <param name="getFiscalYear">Extract FiscalYear from entity</param>
     /// <param name="getPeriod">Extract Period from entity</param>
-    /// <param name="limit">Number of DTOs to return (records may contain extras for calculation)</param>
+    /// <param name="fiscalYearFrom">Smallest FiscalYear to include in the OUTPUT. Older records still feed YoY pairing.</param>
     public static List<TDto> WithGrowth<TEntity, TDto>(
         List<TEntity> records,
         Func<TEntity, TDto> mapToDto,
         Func<TEntity, int> getFiscalYear,
         Func<TEntity, string> getPeriod,
-        int limit) where TEntity : class where TDto : class
+        int fiscalYearFrom) where TEntity : class where TDto : class
     {
         if (records.Count == 0)
             return [];
@@ -46,7 +50,8 @@ public static class YoyGrowthCalculator
 
         foreach (var record in records)
         {
-            if (result.Count >= limit) break;
+            if (getFiscalYear(record) < fiscalYearFrom)
+                continue; // pre-window record kept only for YoY pairing
 
             var dto = mapToDto(record);
             var prevKey = (getPeriod(record), getFiscalYear(record) - 1);

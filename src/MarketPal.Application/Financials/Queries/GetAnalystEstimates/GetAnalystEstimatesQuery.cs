@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Financials.Queries.GetAnalystEstimates;
 
-public record GetAnalystEstimatesQuery(string Ticker, int Limit, string Period)
+public record GetAnalystEstimatesQuery(string Ticker, int FiscalYearFrom, string Period)
     : IRequest<GetAnalystEstimatesResult>;
 
 public record GetAnalystEstimatesResult(

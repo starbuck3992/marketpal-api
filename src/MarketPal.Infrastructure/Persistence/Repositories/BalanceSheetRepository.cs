@@ -35,12 +35,11 @@ public class BalanceSheetRepository : RepositoryBase<BalanceSheet>, IBalanceShee
             r => (r.Id, r.CreatedAt, r.Hash));
     }
 
-    public async Task<List<BalanceSheet>> GetByStockIdAsync(Guid stockId, int limit, List<string> periods, CancellationToken ct = default)
+    public async Task<List<BalanceSheet>> GetByStockIdAsync(Guid stockId, int fiscalYearFrom, List<string> periods, CancellationToken ct = default)
     {
         return await _context.BalanceSheets
-            .Where(b => b.StockId == stockId && periods.Contains(b.Period))
+            .Where(b => b.StockId == stockId && periods.Contains(b.Period) && b.FiscalYear >= fiscalYearFrom)
             .OrderByDescending(b => b.Date)
-            .Take(limit)
             .ToListAsync(ct);
     }
 }

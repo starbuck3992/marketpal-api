@@ -27,10 +27,9 @@ public class GetIncomeStatementsHandler(
             ? ["Q1", "Q2", "Q3", "Q4"]
             : new List<string> { periodUpper };
 
-        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
-        var extraRecords = periods.Contains("FY") ? 1 : 4;
+        // Fetch one extra year (older) so YoY can pair the oldest visible row.
         var statements = await incomeStatementRepository.GetByStockIdAsync(
-            stock.Id, request.Limit + extraRecords, periods, ct);
+            stock.Id, request.FiscalYearFrom - 1, periods, ct);
 
         var dtos = YoyGrowthCalculator.WithGrowth(
             statements,
@@ -73,7 +72,7 @@ public class GetIncomeStatementsHandler(
         ),
             s => s.FiscalYear,
             s => s.Period,
-            request.Limit);
+            request.FiscalYearFrom);
 
         PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
 
