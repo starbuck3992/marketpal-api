@@ -1,5 +1,6 @@
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Infrastructure.Auth;
+using MarketPal.Infrastructure.ExternalApis.Anthropic;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
 using MarketPal.Infrastructure.ExternalApis.OpenAi;
@@ -50,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped<IFavoriteStockRepository, FavoriteStockRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 
+        services.AddScoped<IReportRepository, ReportRepository>();
+
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
@@ -58,12 +61,13 @@ public static class DependencyInjection
 
         services.AddHttpClient<IDiscordAuthService, DiscordAuthService>(client =>
         {
-            client.BaseAddress = new Uri(configuration["discord:BaseUrl"] 
+            client.BaseAddress = new Uri(configuration["discord:BaseUrl"]
                                          ?? "https://discord.com");
         });
 
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<ITranslationService, OpenAiTranslationService>();
+        services.AddSingleton<IAnthropicClient, AnthropicClientWrapper>();
 
         return services;
     }

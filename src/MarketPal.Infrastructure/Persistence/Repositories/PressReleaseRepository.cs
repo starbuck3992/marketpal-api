@@ -41,4 +41,12 @@ public class PressReleaseRepository : RepositoryBase<PressRelease>, IPressReleas
             .Take(limit)
             .ToListAsync(ct);
     }
+
+    public async Task<List<PressRelease>> GetByStockIdAsync(Guid stockId, DateTime dateFrom, DateTime dateTo, CancellationToken ct = default)
+    {
+        return await _context.PressReleases
+            .Where(n => n.StockId == stockId && n.PublishedDate >= dateFrom && n.PublishedDate <= dateTo)
+            .OrderByDescending(n => n.PublishedDate)
+            .ToListAsync(ct);
+    }
 }

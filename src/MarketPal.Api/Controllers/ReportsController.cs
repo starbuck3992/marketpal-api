@@ -1,0 +1,61 @@
+using System.Security.Claims;
+using MarketPal.Application.Reports.Commands.GenerateWatchlistReport;
+using MarketPal.Application.Reports.Queries.GetReport;
+using MarketPal.Application.Reports.Queries.GetWatchlistReports;
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace MarketPal.Api.Controllers;
+
+[ApiController]
+[Authorize]
+[Route("reports")]
+public class ReportsController(ISender sender) : ControllerBase
+{
+    [HttpPost("watchlist/{watchlistId:guid}/weekly")]
+    public async Task<IActionResult> GenerateWatchlistWeekly(Guid watchlistId, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(
+            new GenerateWatchlistReportCommand(userId, watchlistId), ct);
+
+        return result.Outcome switch
+        {
+            GenerateWatchlistReportOutcome.Generated =>
+                Created(string.Empty, new { id = result.ReportId, report = result.Report }),
+            GenerateWatchlistReportOutcome.AlreadyExists =>
+                Ok(new { id = result.ReportId, report = result.Report }),
+            GenerateWatchlistReportOutcome.WatchlistNotFound => NotFound(),
+            GenerateWatchlistReportOutcome.EmptyWatchlist =>
+                BadRequest("Watchlist has no stocks. Add stocks before generating a report."),
+            _ => StatusCode(500)
+        };
+    }
+
+    [HttpGet("watchlist/{watchlistId:guid}")]
+    public async Task<IActionResult> ListByWatchlist(Guid watchlistId, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var summaries = await sender.Send(new GetWatchlistReportsQuery(userId, watchlistId), ct);
+        return Ok(summaries);
+    }
+
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(new GetReportQuery(userId, id), ct);
+        if (!result.Found) return NotFound();
+        return Ok(new { type = result.Type, content = result.Content });
+    }
+
+    private bool TryGetUserId(out Guid userId)
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(claim, out userId);
+    }
+}
