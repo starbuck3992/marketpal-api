@@ -41,4 +41,12 @@ public class StockNewsRepository : RepositoryBase<StockNews>, IStockNewsReposito
             .Take(limit)
             .ToListAsync(ct);
     }
+
+    public async Task<List<StockNews>> GetByStockIdAsync(Guid stockId, DateTime dateFrom, DateTime dateTo, CancellationToken ct = default)
+    {
+        return await _context.StockNews
+            .Where(n => n.StockId == stockId && n.PublishedDate >= dateFrom && n.PublishedDate <= dateTo)
+            .OrderByDescending(n => n.PublishedDate)
+            .ToListAsync(ct);
+    }
 }
