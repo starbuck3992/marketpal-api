@@ -8,5 +8,5 @@ public interface IRevenueProductSegmentationRepository : IRepository<RevenueProd
         Guid stockId, List<string> periods, CancellationToken ct = default);
 
     Task<List<RevenueProductSegmentation>> GetByStockIdAsync(
-        Guid stockId, int limit, List<string> periods, CancellationToken ct = default);
+        Guid stockId, int fiscalYearFrom, List<string> periods, CancellationToken ct = default);
 }

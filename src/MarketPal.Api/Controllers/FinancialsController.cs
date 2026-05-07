@@ -18,22 +18,22 @@ using Microsoft.AspNetCore.Mvc;
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
-[Authorize]
+// [Authorize]
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
-    private const int DefaultLimit = 5;
+    private const int DefaultFiscalYearFrom = 2022;
     
     [HttpGet("income-statements")]
     public async Task<IActionResult> GetIncomeStatements(
         string ticker,
-        [FromQuery] int? limit,
+        [FromQuery] int? fiscalYearFrom,
         [FromQuery] string period,
         [FromQuery] string[]? properties,
         CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetIncomeStatementsQuery(ticker, limit ?? DefaultLimit, period, properties), ct);
+            new GetIncomeStatementsQuery(ticker, fiscalYearFrom ?? DefaultFiscalYearFrom, period, properties), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -42,13 +42,13 @@ public class FinancialsController(ISender sender) : ControllerBase
     [HttpGet("balance-sheets")]
     public async Task<IActionResult> GetBalanceSheets(
         string ticker,
-        [FromQuery] int? limit,
+        [FromQuery] int? fiscalYearFrom,
         [FromQuery] string period,
         [FromQuery] string[]? properties,
         CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetBalanceSheetsQuery(ticker, limit ?? DefaultLimit, period, properties), ct);
+            new GetBalanceSheetsQuery(ticker, fiscalYearFrom ?? DefaultFiscalYearFrom, period, properties), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -57,13 +57,13 @@ public class FinancialsController(ISender sender) : ControllerBase
     [HttpGet("cash-flow-statements")]
     public async Task<IActionResult> GetCashFlowStatements(
         string ticker,
-        [FromQuery] int? limit,
+        [FromQuery] int? fiscalYearFrom,
         [FromQuery] string period,
         [FromQuery] string[]? properties,
         CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetCashFlowStatementsQuery(ticker, limit ?? DefaultLimit, period, properties), ct);
+            new GetCashFlowStatementsQuery(ticker, fiscalYearFrom ?? DefaultFiscalYearFrom, period, properties), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, FY, or quarter.");
         return Ok(result.Data);
@@ -91,13 +91,13 @@ public class FinancialsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetKeyMetrics(
         string ticker,
         [FromQuery] string period,
-        [FromQuery] int limit,
+        [FromQuery] int? fiscalYearFrom,
         [FromQuery] string[]? properties,
         CancellationToken ct)
     {
         if (period is not ("FY" or "quarter"))
             return BadRequest("Invalid period. Valid values: FY, quarter");
-        var result = await sender.Send(new GetKeyMetricsQuery(ticker, period, limit, properties), ct);
+        var result = await sender.Send(new GetKeyMetricsQuery(ticker, period, fiscalYearFrom ?? DefaultFiscalYearFrom, properties), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
@@ -106,23 +106,23 @@ public class FinancialsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetRatios(
         string ticker,
         [FromQuery] string period,
-        [FromQuery] int limit,
+        [FromQuery] int? fiscalYearFrom,
         [FromQuery] string[]? properties,
         CancellationToken ct)
     {
         if (period is not ("FY" or "quarter"))
             return BadRequest("Invalid period. Valid values: FY, quarter");
-        var result = await sender.Send(new GetRatiosQuery(ticker, period, limit, properties), ct);
+        var result = await sender.Send(new GetRatiosQuery(ticker, period, fiscalYearFrom ?? DefaultFiscalYearFrom, properties), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
 
     [HttpGet("revenue-product-segmentation")]
     public async Task<IActionResult> GetRevenueProductSegmentation(
-        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+        string ticker, [FromQuery] int? fiscalYearFrom, [FromQuery] string period, CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetRevenueProductSegmentationQuery(ticker, limit ?? DefaultLimit, period), ct);
+            new GetRevenueProductSegmentationQuery(ticker, fiscalYearFrom ?? DefaultFiscalYearFrom, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use annual or quarter.");
         return Ok(result.Data);
@@ -130,10 +130,10 @@ public class FinancialsController(ISender sender) : ControllerBase
 
     [HttpGet("revenue-geographic-segmentation")]
     public async Task<IActionResult> GetRevenueGeographicSegmentation(
-        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+        string ticker, [FromQuery] int? fiscalYearFrom, [FromQuery] string period, CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetRevenueGeographicSegmentationQuery(ticker, limit ?? DefaultLimit, period), ct);
+            new GetRevenueGeographicSegmentationQuery(ticker, fiscalYearFrom ?? DefaultFiscalYearFrom, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use annual or quarter.");
         return Ok(result.Data);
@@ -151,10 +151,10 @@ public class FinancialsController(ISender sender) : ControllerBase
 
     [HttpGet("analyst-estimates")]
     public async Task<IActionResult> GetAnalystEstimates(
-        string ticker, [FromQuery] int? limit, [FromQuery] string period, CancellationToken ct)
+        string ticker, [FromQuery] int? fiscalYearFrom, [FromQuery] string period, CancellationToken ct)
     {
         var result = await sender.Send(
-            new GetAnalystEstimatesQuery(ticker, limit ?? DefaultLimit, period), ct);
+            new GetAnalystEstimatesQuery(ticker, fiscalYearFrom ?? DefaultFiscalYearFrom, period), ct);
         if (!result.StockFound) return NotFound();
         if (!result.ValidPeriod) return BadRequest("Invalid period. Use FY, Q1, Q2, Q3, Q4, or quarter.");
         return Ok(result.Data);
@@ -180,7 +180,7 @@ public class FinancialsController(ISender sender) : ControllerBase
         if (from > to)
             return BadRequest("'from' must be before or equal to 'to'.");
 
-        var effectiveLimit = limit ?? DefaultLimit;
+        var effectiveLimit = limit ?? 5;
         if (effectiveLimit < 1)
             return BadRequest("'limit' must be greater than 0.");
 

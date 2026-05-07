@@ -13,13 +13,12 @@ public class RatiosRepository : RepositoryBase<Ratios>, IRatiosRepository
         _context = context;
     }
 
-    public async Task<List<Ratios>> GetByStockIdAsync(Guid stockId, List<string> periods, int limit, CancellationToken ct = default)
+    public async Task<List<Ratios>> GetByStockIdAsync(Guid stockId, List<string> periods, int fiscalYearFrom, CancellationToken ct = default)
     {
         return await _context.Ratios
             .AsNoTracking()
-            .Where(r => r.StockId == stockId && periods.Contains(r.Period))
+            .Where(r => r.StockId == stockId && periods.Contains(r.Period) && r.FiscalYear >= fiscalYearFrom)
             .OrderByDescending(r => r.Date)
-            .Take(limit)
             .ToListAsync(ct);
     }
 

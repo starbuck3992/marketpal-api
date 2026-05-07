@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Financials.Queries.GetKeyMetrics;
 
-public record GetKeyMetricsQuery(string Ticker, string Period, int Limit, string[]? Properties = null)
+public record GetKeyMetricsQuery(string Ticker, string Period, int FiscalYearFrom, string[]? Properties = null)
     : IRequest<GetKeyMetricsResult>;
 
 public record GetKeyMetricsResult(bool StockFound, List<KeyMetricsDto> Data);

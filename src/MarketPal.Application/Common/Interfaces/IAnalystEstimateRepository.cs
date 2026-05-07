@@ -8,5 +8,5 @@ public interface IAnalystEstimateRepository : IRepository<AnalystEstimate>
         Guid stockId, List<string> periods, CancellationToken ct = default);
 
     Task<List<AnalystEstimate>> GetByStockIdAsync(
-        Guid stockId, int limit, List<string> periods, CancellationToken ct = default);
+        Guid stockId, int fiscalYearFrom, List<string> periods, CancellationToken ct = default);
 }
