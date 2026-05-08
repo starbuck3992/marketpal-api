@@ -41,12 +41,11 @@ public class AppDbContext : DbContext
     public DbSet<PressRelease> PressReleases => Set<PressRelease>();
 
     // Watchlist schema
-    public DbSet<FavoriteStock> FavoriteStocks => Set<FavoriteStock>();
+    public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
+    public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
     // Reports schema
     public DbSet<Report> Reports => Set<Report>();
-    public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
-    public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
