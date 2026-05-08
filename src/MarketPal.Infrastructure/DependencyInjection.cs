@@ -52,6 +52,8 @@ public static class DependencyInjection
 
         services.AddScoped<IReportRepository, ReportRepository>();
 
+        services.AddScoped<IUsageEventRepository, UsageEventRepository>();
+
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]

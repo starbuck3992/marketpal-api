@@ -25,15 +25,6 @@ public class GetStocksByTickersHandler(IStockRepository stockRepository)
         if (stocks.Count == 0)
             return [];
 
-        // Update LastRetrieval for every found stock — same hot-stock signal as the single-ticker path
-        var now = DateTime.UtcNow;
-        foreach (var stock in stocks)
-        {
-            stock.LastRetrieval = now;
-            stockRepository.Update(stock);
-        }
-        await stockRepository.SaveChangesAsync(ct);
-
         return stocks.Select(s => new StockSummaryDto(
             Id: s.Id,
             Ticker: s.Ticker,
