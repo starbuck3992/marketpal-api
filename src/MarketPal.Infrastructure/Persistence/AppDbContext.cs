@@ -3,6 +3,7 @@ using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
 using MarketPal.Domain.Reports;
+using MarketPal.Domain.Usage;
 using MarketPal.Domain.Watchlist;
 using Microsoft.EntityFrameworkCore;
 
@@ -46,6 +47,9 @@ public class AppDbContext : DbContext
 
     // Reports schema
     public DbSet<Report> Reports => Set<Report>();
+
+    // Usage schema
+    public DbSet<UsageEvent> UsageEvents => Set<UsageEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
