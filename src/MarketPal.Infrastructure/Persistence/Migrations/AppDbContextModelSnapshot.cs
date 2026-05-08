@@ -2293,6 +2293,38 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("stock_news", "news");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Usage.UsageEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UsageType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UsageType", "TargetId", "CreatedAt");
+
+                    b.ToTable("usage_events", "usage");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Watchlist.FavoriteStock", b =>
                 {
                     b.Property<Guid>("Id")
