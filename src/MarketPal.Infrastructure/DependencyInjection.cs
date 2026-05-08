@@ -48,7 +48,6 @@ public static class DependencyInjection
         services.AddScoped<IPressReleaseRepository, PressReleaseRepository>();
 
         services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<IFavoriteStockRepository, FavoriteStockRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 
         services.AddScoped<IReportRepository, ReportRepository>();
