@@ -40,6 +40,11 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("EntitlementSource")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("GlobalName")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -47,10 +52,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("LastLoginAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Tier")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                    b.Property<DateTime?>("LastTokenGrantAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NextTokenGrantAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("PatreonMember")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("TokenBalance")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -65,7 +77,111 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.HasIndex("DiscordId")
                         .IsUnique();
 
+                    b.HasIndex("EntitlementSource", "NextTokenGrantAt");
+
                     b.ToTable("users", "auth");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Billing.StripeWebhookEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProcessingError")
+                        .HasColumnType("text");
+
+                    b.Property<string>("StripeEventId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StripeEventId")
+                        .IsUnique();
+
+                    b.HasIndex("ProcessedAt", "CreatedAt");
+
+                    b.ToTable("stripe_webhook_events", "billing");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Billing.Subscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("CancelAtPeriodEnd")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CurrentPeriodEnd")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Plan")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StripeCustomerId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("StripePriceId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("StripeSubscriptionId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StripeCustomerId")
+                        .IsUnique();
+
+                    b.HasIndex("StripeSubscriptionId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("subscriptions", "billing");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Financials.AnalystEstimate", b =>
@@ -2294,80 +2410,80 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Reports.Report", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
 
-                b.Property<string>("Content")
-                    .IsRequired()
-                    .HasColumnType("jsonb");
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
 
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                b.Property<DateOnly>("PeriodEnd")
-                    .HasColumnType("date");
+                    b.Property<DateOnly>("PeriodEnd")
+                        .HasColumnType("date");
 
-                b.Property<DateOnly>("PeriodStart")
-                    .HasColumnType("date");
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date");
 
-                b.Property<string>("Type")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                b.Property<Guid>("UserId")
-                    .HasColumnType("uuid");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
-                b.Property<Guid?>("WatchlistId")
-                    .HasColumnType("uuid");
+                    b.Property<Guid?>("WatchlistId")
+                        .HasColumnType("uuid");
 
-                b.HasKey("Id");
+                    b.HasKey("Id");
 
-                b.HasIndex("WatchlistId", "PeriodStart")
-                    .HasDatabaseName("IX_reports_WatchlistId_PeriodStart_desc");
+                    b.HasIndex("WatchlistId", "PeriodStart")
+                        .HasDatabaseName("IX_reports_WatchlistId_PeriodStart_desc");
 
-                b.HasIndex("UserId", "WatchlistId", "Type", "PeriodStart")
-                    .IsUnique();
+                    b.HasIndex("UserId", "WatchlistId", "Type", "PeriodStart")
+                        .IsUnique();
 
-                b.ToTable("reports", "reports");
-            });
-            
+                    b.ToTable("reports", "reports");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Usage.UsageEvent", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid");
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
 
-                b.Property<DateTime>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                b.Property<Guid?>("TargetId")
-                    .HasColumnType("uuid");
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid");
 
-                b.Property<DateTime>("UpdatedAt")
-                    .HasColumnType("timestamp with time zone");
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
 
-                b.Property<string>("UsageType")
-                    .IsRequired()
-                    .HasMaxLength(50)
-                    .HasColumnType("character varying(50)");
+                    b.Property<string>("UsageType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
-                b.Property<Guid?>("UserId")
-                    .HasColumnType("uuid");
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
 
-                b.HasKey("Id");
+                    b.HasKey("Id");
 
-                b.HasIndex("UserId", "CreatedAt");
+                    b.HasIndex("UserId", "CreatedAt");
 
-                b.HasIndex("UsageType", "TargetId", "CreatedAt");
+                    b.HasIndex("UsageType", "TargetId", "CreatedAt");
 
-                b.ToTable("usage_events", "usage");
-            });
+                    b.ToTable("usage_events", "usage");
+                });
 
             modelBuilder.Entity("MarketPal.Domain.Watchlist.Watchlist", b =>
                 {
@@ -2423,6 +2539,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("watchlist_stocks", "watchlist");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Billing.Subscription", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Auth.User", "User")
+                        .WithOne()
+                        .HasForeignKey("MarketPal.Domain.Billing.Subscription", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Financials.AnalystEstimate", b =>
@@ -2600,24 +2727,24 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Stock");
                 });
-            
+
             modelBuilder.Entity("MarketPal.Domain.Reports.Report", b =>
-            {
-                b.HasOne("MarketPal.Domain.Auth.User", "User")
-                    .WithMany()
-                    .HasForeignKey("UserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired();
+                {
+                    b.HasOne("MarketPal.Domain.Auth.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                b.HasOne("MarketPal.Domain.Watchlist.Watchlist", "Watchlist")
-                    .WithMany()
-                    .HasForeignKey("WatchlistId")
-                    .OnDelete(DeleteBehavior.Cascade);
+                    b.HasOne("MarketPal.Domain.Watchlist.Watchlist", "Watchlist")
+                        .WithMany()
+                        .HasForeignKey("WatchlistId")
+                        .OnDelete(DeleteBehavior.Cascade);
 
-                b.Navigation("User");
+                    b.Navigation("User");
 
-                b.Navigation("Watchlist");
-            });
+                    b.Navigation("Watchlist");
+                });
 
             modelBuilder.Entity("MarketPal.Domain.Watchlist.Watchlist", b =>
                 {

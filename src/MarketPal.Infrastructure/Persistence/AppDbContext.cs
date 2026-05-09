@@ -1,4 +1,5 @@
 using MarketPal.Domain.Auth;
+using MarketPal.Domain.Billing;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
@@ -50,6 +51,10 @@ public class AppDbContext : DbContext
 
     // Usage schema
     public DbSet<UsageEvent> UsageEvents => Set<UsageEvent>();
+
+    // Billing schema
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<StripeWebhookEvent> StripeWebhookEvents => Set<StripeWebhookEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

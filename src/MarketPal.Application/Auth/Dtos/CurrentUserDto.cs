@@ -6,4 +6,4 @@ public record CurrentUserDto(
     string Username,
     string? GlobalName,
     string? AvatarUrl,
-    string Tier);
+    bool PatreonMember);

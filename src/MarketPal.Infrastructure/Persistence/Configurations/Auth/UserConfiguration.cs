@@ -15,8 +15,14 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.Username).IsRequired().HasMaxLength(100);
         builder.Property(u => u.GlobalName).HasMaxLength(100);
         builder.Property(u => u.Avatar).HasMaxLength(100);
-        builder.Property(u => u.Tier).IsRequired().HasMaxLength(50);
+        builder.Property(u => u.EntitlementSource)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(20);
 
         builder.HasIndex(u => u.DiscordId).IsUnique();
+
+        // Scheduled token-grant job filters on (EntitlementSource != None) and NextTokenGrantAt <= now.
+        builder.HasIndex(u => new { u.EntitlementSource, u.NextTokenGrantAt });
     }
 }

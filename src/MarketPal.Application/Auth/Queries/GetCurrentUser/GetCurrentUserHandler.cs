@@ -16,6 +16,6 @@ public class GetCurrentUserHandler(IUserRepository userRepository)
             ? $"https://cdn.discordapp.com/avatars/{user.DiscordId}/{user.Avatar}.png"
             : null;
 
-        return new CurrentUserDto(user.Id, user.DiscordId, user.Username, user.GlobalName, avatarUrl, user.Tier);
+        return new CurrentUserDto(user.Id, user.DiscordId, user.Username, user.GlobalName, avatarUrl, user.PatreonMember);
     }
 }
