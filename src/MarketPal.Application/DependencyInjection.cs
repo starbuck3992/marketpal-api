@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MarketPal.Application;
@@ -8,6 +9,8 @@ public static class DependencyInjection
     {
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
+
+        services.AddScoped<PatreonEntitlementSyncer>();
 
         return services;
     }

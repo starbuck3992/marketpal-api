@@ -1,4 +1,5 @@
 using MarketPal.Application.Auth.Dtos;
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Auth;
 using MediatR;
@@ -10,6 +11,7 @@ public class DiscordLoginHandler(
     IDiscordAuthService discordAuth,
     IUserRepository userRepository,
     IJwtService jwtService,
+    PatreonEntitlementSyncer patreonSyncer,
     IConfiguration configuration) : IRequestHandler<DiscordLoginCommand, DiscordLoginResult>
 {
     public async Task<DiscordLoginResult> Handle(DiscordLoginCommand request, CancellationToken ct)
@@ -18,7 +20,7 @@ public class DiscordLoginHandler(
         var discordUser = await discordAuth.GetCurrentUserAsync(tokenResponse.AccessToken, ct);
 
         // Login is open to anyone with a valid Discord account. The Patreon role only
-        // determines the PatreonMember flag.
+        // determines the PatreonMember flag (gives the discount on Stripe tiers).
         var guildId = configuration["Discord:GuildId"]!;
         var requiredRoleId = configuration["Discord:RequiredRoleId"]!;
         var member = await discordAuth.GetGuildMemberAsync(tokenResponse.AccessToken, guildId, ct);
@@ -46,9 +48,13 @@ public class DiscordLoginHandler(
             user.Username = discordUser.Username;
             user.GlobalName = discordUser.GlobalName;
             user.Avatar = discordUser.Avatar;
-            user.PatreonMember = hasPatreonRole;
             user.LastLoginAt = DateTime.UtcNow;
             user.UpdatedAt = DateTime.UtcNow;
+
+            // Reconciles PatreonMember flag and syncs the Stripe coupon if the user has
+            // an active subscription. Idempotent — no-op when the flag hasn't changed.
+            await patreonSyncer.SyncAsync(user, hasPatreonRole, ct);
+
             userRepository.UpdateRange([user]);
         }
 
