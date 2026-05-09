@@ -1,0 +1,226 @@
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Models.Stripe;
+using MarketPal.Application.Common.Settings;
+using MarketPal.Domain.Auth;
+using MarketPal.Domain.Billing;
+using MediatR;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace MarketPal.Application.Subscriptions.Commands.HandleStripeWebhook;
+
+public class HandleStripeWebhookHandler(
+    IStripeService stripeService,
+    IStripeWebhookEventRepository eventRepository,
+    ISubscriptionRepository subscriptionRepository,
+    IUserRepository userRepository,
+    IOptions<StripeOptions> stripeOptions,
+    ILogger<HandleStripeWebhookHandler> logger)
+    : IRequestHandler<HandleStripeWebhookCommand, HandleStripeWebhookResult>
+{
+    private readonly StripeOptions _stripeOptions = stripeOptions.Value;
+
+    public async Task<HandleStripeWebhookResult> Handle(HandleStripeWebhookCommand cmd, CancellationToken ct)
+    {
+        var evt = stripeService.ParseWebhookEvent(cmd.Payload, cmd.Signature);
+        if (evt is null)
+            return new HandleStripeWebhookResult(HandleStripeWebhookOutcome.InvalidSignature);
+
+        if (await eventRepository.ExistsByStripeEventIdAsync(evt.EventId, ct))
+            return new HandleStripeWebhookResult(HandleStripeWebhookOutcome.Duplicate);
+
+        var eventRow = new StripeWebhookEvent
+        {
+            Id = Guid.NewGuid(),
+            StripeEventId = evt.EventId,
+            EventType = evt.EventType,
+            Payload = evt.RawJson,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        eventRepository.Add(eventRow);
+
+        try
+        {
+            var outcome = evt.EventType switch
+            {
+                "checkout.session.completed" => await HandleCheckoutCompleted(evt.CheckoutSession!, ct),
+                "customer.subscription.created" => await HandleSubscriptionUpsert(evt.Subscription!, ct),
+                "customer.subscription.updated" => await HandleSubscriptionUpsert(evt.Subscription!, ct),
+                "customer.subscription.deleted" => await HandleSubscriptionDeleted(evt.Subscription!, ct),
+                "invoice.paid" => HandleStripeWebhookOutcome.Ignored,
+                _ => HandleStripeWebhookOutcome.Ignored
+            };
+
+            eventRow.ProcessedAt = DateTime.UtcNow;
+            eventRow.UpdatedAt = DateTime.UtcNow;
+            await eventRepository.SaveChangesAsync(ct);
+
+            return new HandleStripeWebhookResult(outcome);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to process Stripe webhook event {EventId} ({EventType})",
+                evt.EventId, evt.EventType);
+
+            eventRow.ProcessingError = ex.ToString();
+            eventRow.UpdatedAt = DateTime.UtcNow;
+            await eventRepository.SaveChangesAsync(ct);
+            throw;
+        }
+    }
+
+    private async Task<HandleStripeWebhookOutcome> HandleCheckoutCompleted(
+        StripeCheckoutSessionData session,
+        CancellationToken ct)
+    {
+        if (session.UserId is null || session.SubscriptionId is null || session.CustomerId is null)
+        {
+            logger.LogWarning("checkout.session.completed missing required fields: {@Session}", session);
+            return HandleStripeWebhookOutcome.Ignored;
+        }
+
+        var user = await userRepository.GetByIdAsync(session.UserId.Value, ct);
+        if (user is null)
+        {
+            logger.LogWarning("checkout.session.completed for unknown user {UserId}", session.UserId);
+            return HandleStripeWebhookOutcome.Ignored;
+        }
+
+        // Stripe Checkout doesn't include the line items / price in the event itself —
+        // fetch the full subscription to get price, status, period.
+        var subData = await stripeService.GetSubscriptionAsync(session.SubscriptionId, ct);
+
+        if (!TryGetPlanFromPriceId(subData.PriceId, out var plan))
+        {
+            logger.LogWarning("checkout.session.completed for unknown price id {PriceId}", subData.PriceId);
+            return HandleStripeWebhookOutcome.Ignored;
+        }
+
+        var existing = await subscriptionRepository.GetByStripeSubscriptionIdAsync(subData.SubscriptionId, ct);
+        if (existing is null)
+        {
+            subscriptionRepository.Add(new Subscription
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                Plan = plan,
+                StripeCustomerId = subData.CustomerId,
+                StripeSubscriptionId = subData.SubscriptionId,
+                StripePriceId = subData.PriceId,
+                Status = MapStatus(subData),
+                CurrentPeriodEnd = subData.CurrentPeriodEnd,
+                CancelAtPeriodEnd = subData.CancelAtPeriodEnd,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            UpdateSubscription(existing, plan, subData);
+            subscriptionRepository.Update(existing);
+        }
+
+        // Sync initial token grant — this is the only place we mutate token state in the
+        // webhook. Renewals are handled by a scheduled job watching NextTokenGrantAt.
+        var tierConfig = _stripeOptions.Tiers[plan];
+        user.TokenBalance = tierConfig.Tokens;
+        user.LastTokenGrantAt = DateTime.UtcNow;
+        user.NextTokenGrantAt = subData.CurrentPeriodEnd;
+        user.EntitlementSource = EntitlementSource.Stripe;
+        user.UpdatedAt = DateTime.UtcNow;
+        userRepository.Update(user);
+
+        return HandleStripeWebhookOutcome.Processed;
+    }
+
+    private async Task<HandleStripeWebhookOutcome> HandleSubscriptionUpsert(
+        StripeSubscriptionData subData,
+        CancellationToken ct)
+    {
+        var existing = await subscriptionRepository.GetByStripeSubscriptionIdAsync(subData.SubscriptionId, ct);
+        if (existing is null)
+        {
+            // Race: subscription event arrived before checkout.session.completed processed.
+            // Skip — checkout handler will create the row, and a follow-up updated event will sync state.
+            logger.LogInformation(
+                "Subscription {SubId} update arrived before checkout completion — skipping",
+                subData.SubscriptionId);
+            return HandleStripeWebhookOutcome.Ignored;
+        }
+
+        if (!TryGetPlanFromPriceId(subData.PriceId, out var plan))
+        {
+            logger.LogWarning("Subscription update for unknown price id {PriceId}", subData.PriceId);
+            return HandleStripeWebhookOutcome.Ignored;
+        }
+
+        UpdateSubscription(existing, plan, subData);
+        subscriptionRepository.Update(existing);
+        return HandleStripeWebhookOutcome.Processed;
+    }
+
+    private async Task<HandleStripeWebhookOutcome> HandleSubscriptionDeleted(
+        StripeSubscriptionData subData,
+        CancellationToken ct)
+    {
+        var existing = await subscriptionRepository.GetByStripeSubscriptionIdAsync(subData.SubscriptionId, ct);
+        if (existing is null) return HandleStripeWebhookOutcome.Ignored;
+
+        existing.Status = SubscriptionStatus.Canceled;
+        existing.CancelAtPeriodEnd = false;
+        existing.UpdatedAt = DateTime.UtcNow;
+        subscriptionRepository.Update(existing);
+
+        // Revoke Stripe entitlement. PatreonMember keeps the user on Patreon-driven tokens
+        // if applicable; the scheduled job will reset NextTokenGrantAt accordingly.
+        var user = await userRepository.GetByIdAsync(existing.UserId, ct);
+        if (user is not null && user.EntitlementSource == EntitlementSource.Stripe)
+        {
+            user.EntitlementSource = user.PatreonMember ? EntitlementSource.Patreon : EntitlementSource.None;
+            user.NextTokenGrantAt = null;
+            user.UpdatedAt = DateTime.UtcNow;
+            userRepository.Update(user);
+        }
+
+        return HandleStripeWebhookOutcome.Processed;
+    }
+
+    private static void UpdateSubscription(Subscription existing, SubscriptionPlan plan, StripeSubscriptionData subData)
+    {
+        existing.Plan = plan;
+        existing.StripePriceId = subData.PriceId;
+        existing.StripeCustomerId = subData.CustomerId;
+        existing.Status = MapStatus(subData);
+        existing.CurrentPeriodEnd = subData.CurrentPeriodEnd;
+        existing.CancelAtPeriodEnd = subData.CancelAtPeriodEnd;
+        existing.UpdatedAt = DateTime.UtcNow;
+    }
+
+    private static SubscriptionStatus MapStatus(StripeSubscriptionData sub) => sub.Status switch
+    {
+        "active" when sub.CancelAtPeriodEnd => SubscriptionStatus.Canceling,
+        "active" => SubscriptionStatus.Active,
+        "trialing" => SubscriptionStatus.Active,
+        "past_due" => SubscriptionStatus.PastDue,
+        "canceled" => SubscriptionStatus.Canceled,
+        "unpaid" => SubscriptionStatus.Unpaid,
+        "incomplete" => SubscriptionStatus.Incomplete,
+        "incomplete_expired" => SubscriptionStatus.Canceled,
+        _ => SubscriptionStatus.Incomplete
+    };
+
+    private bool TryGetPlanFromPriceId(string priceId, out SubscriptionPlan plan)
+    {
+        foreach (var (p, config) in _stripeOptions.Tiers)
+        {
+            if (config.PriceId == priceId)
+            {
+                plan = p;
+                return true;
+            }
+        }
+        plan = default;
+        return false;
+    }
+}

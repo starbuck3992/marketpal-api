@@ -1,9 +1,11 @@
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Settings;
 using MarketPal.Infrastructure.Auth;
 using MarketPal.Infrastructure.ExternalApis.Anthropic;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
 using MarketPal.Infrastructure.ExternalApis.OpenAi;
+using MarketPal.Infrastructure.ExternalApis.Stripe;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -54,6 +56,9 @@ public static class DependencyInjection
 
         services.AddScoped<IUsageEventRepository, UsageEventRepository>();
 
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<IStripeWebhookEventRepository, StripeWebhookEventRepository>();
+
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
@@ -69,6 +74,10 @@ public static class DependencyInjection
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<ITranslationService, OpenAiTranslationService>();
         services.AddSingleton<IAnthropicClient, AnthropicClientWrapper>();
+
+        services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
+        services.Configure<PatreonOptions>(configuration.GetSection(PatreonOptions.SectionName));
+        services.AddSingleton<IStripeService, StripeService>();
 
         return services;
     }
