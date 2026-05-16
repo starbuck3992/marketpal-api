@@ -1,6 +1,7 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using MarketPal.Application.Auth.Dtos;
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Auth;
 using MediatR;
@@ -24,7 +25,7 @@ public partial class RegisterEmailHandler(
         if (!UsernameRegex().IsMatch(username))
             return new RegisterEmailResult(RegisterEmailOutcome.InvalidUsername, null, null);
 
-        if (!IsStrongEnough(password))
+        if (!PasswordPolicy.IsStrong(password))
             return new RegisterEmailResult(RegisterEmailOutcome.WeakPassword, null, null);
 
         var existing = await userRepository.GetByEmailAsync(email, ct);
@@ -56,14 +57,6 @@ public partial class RegisterEmailHandler(
     {
         if (string.IsNullOrWhiteSpace(email)) return false;
         return MailAddress.TryCreate(email, out _);
-    }
-
-    private static bool IsStrongEnough(string password)
-    {
-        if (password.Length < 8) return false;
-        var hasLetter = password.Any(char.IsLetter);
-        var hasDigit = password.Any(char.IsDigit);
-        return hasLetter && hasDigit;
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9_]{3,32}$")]

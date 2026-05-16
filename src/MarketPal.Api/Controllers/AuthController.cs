@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MarketPal.Application.Auth.Commands.ChangePassword;
 using MarketPal.Application.Auth.Commands.DiscordLogin;
 using MarketPal.Application.Auth.Commands.EmailLogin;
 using MarketPal.Application.Auth.Commands.RegisterEmail;
@@ -61,6 +62,28 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
     }
 
     [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+        var result = await sender.Send(
+            new ChangePasswordCommand(userId, request.CurrentPassword, request.NewPassword), ct);
+
+        return result.Outcome switch
+        {
+            ChangePasswordOutcome.Success => NoContent(),
+            ChangePasswordOutcome.UserNotFound => Unauthorized(),
+            ChangePasswordOutcome.NoPasswordSet => BadRequest("This account has no password to change."),
+            ChangePasswordOutcome.WrongCurrentPassword => BadRequest("Current password is incorrect."),
+            ChangePasswordOutcome.WeakNewPassword => BadRequest("New password must be at least 8 characters and contain a letter and a digit."),
+            _ => StatusCode(500)
+        };
+    }
+
+    [Authorize]
     [HttpPost("logout")]
     public IActionResult Logout()
     {
@@ -114,3 +137,4 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
 public record DiscordLoginRequest(string Code, string RedirectUri);
 public record RegisterEmailRequest(string Email, string Password, string Username);
 public record EmailLoginRequest(string Email, string Password);
+public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
