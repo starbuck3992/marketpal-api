@@ -32,7 +32,19 @@ steps:
       - '--platform'
       - 'managed'
       - '--set-secrets'
-      - 'ConnectionStrings__DefaultConnection=db-connection:latest,Fmp__ApiKey=fmp-api-key:latest,AdminApiKey=admin-api-key:latest,Jwt__Secret=jwt-secret:latest,Discord__ClientSecret=discord-client-secret:latest,OpenAi__ApiKey=openai-api-key:latest'
+      - >-
+        ConnectionStrings__DefaultConnection=db-connection-dev:latest,
+        Fmp__ApiKey=fmp-api-key:latest,
+        AdminApiKey=admin-api-key:latest,
+        Jwt__Secret=jwt-secret:latest,
+        Discord__ClientSecret=discord-client-secret:latest,
+        OpenAi__ApiKey=openai-api-key:latest,
+        Stripe__SecretKey=stripe-secret-key-test:latest,
+        Stripe__WebhookSecret=stripe-webhook-secret-test:latest,
+        Stripe__PatreonCouponId=stripe-patreon-coupon-id-test:latest,
+        Stripe__Tiers__Tier1__PriceId=stripe-tier-1-price-id-test:latest,
+        Stripe__Tiers__Tier2__PriceId=stripe-tier-2-price-id-test:latest,
+        Stripe__Tiers__Tier3__PriceId=stripe-tier-3-price-id-test:latest
       - '--set-env-vars'
       - 'Cors__AllowedOrigins__0=https://dev.marketpal.io'
       - '--add-cloudsql-instances'
