@@ -36,9 +36,12 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DiscordId")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<string>("EntitlementSource")
                         .IsRequired()
@@ -58,6 +61,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("NextTokenGrantAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<bool>("PatreonMember")
                         .HasColumnType("boolean");
 
@@ -75,7 +82,12 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DiscordId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"DiscordId\" IS NOT NULL");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("\"Email\" IS NOT NULL");
 
                     b.HasIndex("EntitlementSource", "NextTokenGrantAt");
 

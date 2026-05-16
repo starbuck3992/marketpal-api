@@ -4,7 +4,9 @@ namespace MarketPal.Domain.Auth;
 
 public class User : BaseEntity
 {
-    public required string DiscordId { get; set; }
+    public string? DiscordId { get; set; }
+    public string? Email { get; set; }
+    public string? PasswordHash { get; set; }
     public required string Username { get; set; }
     public string? GlobalName { get; set; }
     public string? Avatar { get; set; }

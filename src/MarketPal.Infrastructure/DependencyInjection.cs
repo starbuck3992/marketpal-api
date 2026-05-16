@@ -72,6 +72,7 @@ public static class DependencyInjection
         });
 
         services.AddSingleton<IJwtService, JwtService>();
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITranslationService, OpenAiTranslationService>();
         services.AddSingleton<IAnthropicClient, AnthropicClientWrapper>();
 

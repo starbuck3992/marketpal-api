@@ -11,7 +11,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.ToTable("users", "auth");
         builder.HasKey(u => u.Id);
 
-        builder.Property(u => u.DiscordId).IsRequired().HasMaxLength(50);
+        builder.Property(u => u.DiscordId).HasMaxLength(50);
+        builder.Property(u => u.Email).HasMaxLength(254);
+        builder.Property(u => u.PasswordHash).HasMaxLength(500);
         builder.Property(u => u.Username).IsRequired().HasMaxLength(100);
         builder.Property(u => u.GlobalName).HasMaxLength(100);
         builder.Property(u => u.Avatar).HasMaxLength(100);
@@ -20,7 +22,15 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasConversion<string>()
             .HasMaxLength(20);
 
-        builder.HasIndex(u => u.DiscordId).IsUnique();
+        // Filtered unique — only enforced when the column is set, so Discord-only
+        // and email-only users coexist without clashing on NULLs.
+        builder.HasIndex(u => u.DiscordId)
+            .IsUnique()
+            .HasFilter("\"DiscordId\" IS NOT NULL");
+
+        builder.HasIndex(u => u.Email)
+            .IsUnique()
+            .HasFilter("\"Email\" IS NOT NULL");
 
         // Scheduled token-grant job filters on (EntitlementSource != None) and NextTokenGrantAt <= now.
         builder.HasIndex(u => new { u.EntitlementSource, u.NextTokenGrantAt });
