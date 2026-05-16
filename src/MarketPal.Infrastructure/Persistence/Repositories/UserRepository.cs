@@ -7,7 +7,7 @@ namespace MarketPal.Infrastructure.Persistence.Repositories;
 public class UserRepository : RepositoryBase<User>, IUserRepository
 {
     private readonly AppDbContext _context;
-    
+
     public UserRepository(AppDbContext context) : base(context)
     {
         _context = context;
@@ -16,5 +16,12 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
     public async Task<User?> GetByDiscordIdAsync(string discordId, CancellationToken ct = default)
     {
         return await _context.Users.SingleOrDefaultAsync(u => u.DiscordId == discordId, ct);
+    }
+
+    public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+    {
+        // Emails are stored lowercased on write; match here too so callers don't have to.
+        var normalized = email.Trim().ToLowerInvariant();
+        return await _context.Users.SingleOrDefaultAsync(u => u.Email == normalized, ct);
     }
 }

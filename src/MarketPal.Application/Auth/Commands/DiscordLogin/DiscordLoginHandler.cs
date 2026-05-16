@@ -66,7 +66,7 @@ public class DiscordLoginHandler(
             ? $"https://cdn.discordapp.com/avatars/{discordUser.Id}/{discordUser.Avatar}.png"
             : null;
 
-        var dto = new AuthResultDto(user.Id, user.DiscordId, user.Username, user.GlobalName, avatarUrl, user.PatreonMember);
+        var dto = new AuthResultDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, avatarUrl, user.PatreonMember);
         return new DiscordLoginResult(true, null, dto, token);
     }
 }
