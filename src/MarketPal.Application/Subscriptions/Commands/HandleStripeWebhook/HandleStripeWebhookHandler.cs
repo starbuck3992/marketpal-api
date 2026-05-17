@@ -157,6 +157,22 @@ public class HandleStripeWebhookHandler(
 
         UpdateSubscription(existing, plan, subData);
         subscriptionRepository.Update(existing);
+
+        // Reset the token balance to the (possibly new) tier's amount. Simple "always
+        // overwrite" rule for now — runs on every subscription.updated, including
+        // plan-switch events and cancel/resume toggles.
+        var user = await userRepository.GetByIdAsync(existing.UserId, ct);
+        if (user is not null)
+        {
+            var tierConfig = _stripeOptions.Tiers[plan];
+            user.TokenBalance = tierConfig.Tokens;
+            user.LastTokenGrantAt = DateTime.UtcNow;
+            user.NextTokenGrantAt = subData.CurrentPeriodEnd;
+            user.EntitlementSource = EntitlementSource.Stripe;
+            user.UpdatedAt = DateTime.UtcNow;
+            userRepository.Update(user);
+        }
+
         return HandleStripeWebhookOutcome.Processed;
     }
 
