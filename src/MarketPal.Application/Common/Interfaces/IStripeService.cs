@@ -21,11 +21,13 @@ public interface IStripeService
 
     /// <summary>
     /// Creates a Customer Portal session — Stripe-hosted UI for the user to upgrade,
-    /// downgrade, cancel, or update payment method.
+    /// downgrade, cancel, or update payment method. Pass <paramref name="usePatreonConfig"/>
+    /// for Patreon members so the portal hides Tier1 (which they already get free).
     /// </summary>
     Task<string> CreatePortalSessionAsync(
         string stripeCustomerId,
         string returnUrl,
+        bool usePatreonConfig,
         CancellationToken ct = default);
 
     /// <summary>

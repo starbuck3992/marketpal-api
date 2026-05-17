@@ -44,7 +44,9 @@ steps:
         Stripe__PatreonCouponId=stripe-patreon-coupon-id-test:latest,
         Stripe__Tiers__Tier1__PriceId=stripe-tier-1-price-id-test:latest,
         Stripe__Tiers__Tier2__PriceId=stripe-tier-2-price-id-test:latest,
-        Stripe__Tiers__Tier3__PriceId=stripe-tier-3-price-id-test:latest
+        Stripe__Tiers__Tier3__PriceId=stripe-tier-3-price-id-test:latest,
+        Stripe__Portal__DefaultConfigId=stripe-portal-default-config-id-test:latest,
+        Stripe__Portal__PatreonConfigId=stripe-portal-patreon-config-id-test:latest
       - '--set-env-vars'
       - 'Cors__AllowedOrigins__0=https://dev.marketpal.io'
       - '--add-cloudsql-instances'

@@ -19,7 +19,8 @@ public class CreatePortalSessionHandler(
         if (sub is null)
             return new CreatePortalSessionResult(CreatePortalSessionOutcome.NoSubscription, null);
 
-        var url = await stripeService.CreatePortalSessionAsync(sub.StripeCustomerId, cmd.ReturnUrl, ct);
+        var url = await stripeService.CreatePortalSessionAsync(
+            sub.StripeCustomerId, cmd.ReturnUrl, usePatreonConfig: user.PatreonMember, ct);
         return new CreatePortalSessionResult(CreatePortalSessionOutcome.Created, url);
     }
 }
