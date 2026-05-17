@@ -110,7 +110,7 @@ public class HandleStripeWebhookHandler(
                 StripePriceId = subData.PriceId,
                 Status = MapStatus(subData),
                 CurrentPeriodEnd = subData.CurrentPeriodEnd,
-                CancelAtPeriodEnd = subData.CancelAtPeriodEnd,
+                CancelAt = subData.CancelAt,
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             });
@@ -168,7 +168,7 @@ public class HandleStripeWebhookHandler(
         if (existing is null) return HandleStripeWebhookOutcome.Ignored;
 
         existing.Status = SubscriptionStatus.Canceled;
-        existing.CancelAtPeriodEnd = false;
+        existing.CancelAt = null;
         existing.UpdatedAt = DateTime.UtcNow;
         subscriptionRepository.Update(existing);
 
@@ -193,13 +193,13 @@ public class HandleStripeWebhookHandler(
         existing.StripeCustomerId = subData.CustomerId;
         existing.Status = MapStatus(subData);
         existing.CurrentPeriodEnd = subData.CurrentPeriodEnd;
-        existing.CancelAtPeriodEnd = subData.CancelAtPeriodEnd;
+        existing.CancelAt = subData.CancelAt;
         existing.UpdatedAt = DateTime.UtcNow;
     }
 
     private static SubscriptionStatus MapStatus(StripeSubscriptionData sub) => sub.Status switch
     {
-        "active" when sub.CancelAtPeriodEnd => SubscriptionStatus.Canceling,
+        "active" when sub.CancelAt is not null => SubscriptionStatus.Canceling,
         "active" => SubscriptionStatus.Active,
         "trialing" => SubscriptionStatus.Active,
         "past_due" => SubscriptionStatus.PastDue,

@@ -12,7 +12,13 @@ public class Subscription : BaseEntity
     public required string StripePriceId { get; set; }
     public required SubscriptionStatus Status { get; set; }
     public DateTime? CurrentPeriodEnd { get; set; }
-    public bool CancelAtPeriodEnd { get; set; }
+
+    /// <summary>
+    /// Set when the user has scheduled the subscription to cancel at a future timestamp.
+    /// Stripe uses this in place of the legacy cancel_at_period_end boolean (which we
+    /// no longer track) — null means the subscription is not pending cancellation.
+    /// </summary>
+    public DateTime? CancelAt { get; set; }
 
     public User User { get; set; } = null!;
 }

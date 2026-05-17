@@ -4,6 +4,7 @@ namespace MarketPal.Application.Common.Models.Stripe;
 /// Domain-neutral subscription snapshot extracted from a Stripe webhook event.
 /// Status is the raw Stripe string ("active", "past_due", "canceled", ...);
 /// the handler maps it to <see cref="MarketPal.Domain.Billing.SubscriptionStatus"/>.
+/// CancelAt is set when the user has scheduled the subscription to cancel.
 /// </summary>
 public record StripeSubscriptionData(
     string SubscriptionId,
@@ -11,4 +12,4 @@ public record StripeSubscriptionData(
     string PriceId,
     string Status,
     DateTime? CurrentPeriodEnd,
-    bool CancelAtPeriodEnd);
+    DateTime? CancelAt);

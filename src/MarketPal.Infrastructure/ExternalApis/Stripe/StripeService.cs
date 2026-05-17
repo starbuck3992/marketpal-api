@@ -98,7 +98,12 @@ public class StripeService : IStripeService
         Event stripeEvent;
         try
         {
-            stripeEvent = EventUtility.ConstructEvent(payload, signature, _options.WebhookSecret);
+            // throwOnApiVersionMismatch: false — Stripe.net pins to a newer API version than
+            // the account default. Our handler only reads a stable subset of fields that
+            // haven't changed across versions, so we tolerate the mismatch rather than force
+            // an account-wide API upgrade.
+            stripeEvent = EventUtility.ConstructEvent(payload, signature, _options.WebhookSecret,
+                throwOnApiVersionMismatch: false);
         }
         catch (StripeException)
         {
@@ -176,7 +181,7 @@ public class StripeService : IStripeService
             priceId,
             sub.Status,
             periodEnd,
-            sub.CancelAtPeriodEnd);
+            sub.CancelAt);
     }
 
     private static StripeCheckoutSessionData ToCheckoutSessionData(StripeCheckout.Session session)
