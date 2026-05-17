@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using MarketPal.Domain.Billing;
+
 namespace MarketPal.Application.Auth.Dtos;
 
 public record AuthResultDto(
@@ -7,4 +10,6 @@ public record AuthResultDto(
     string Username,
     string? GlobalName,
     string? AvatarUrl,
-    bool PatreonMember);
+    bool PatreonMember,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))]
+    SubscriptionPlan? Plan);

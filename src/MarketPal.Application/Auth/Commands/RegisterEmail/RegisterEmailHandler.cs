@@ -49,7 +49,7 @@ public partial class RegisterEmailHandler(
         await userRepository.SaveChangesAsync(ct);
 
         var token = jwtService.GenerateToken(user.Id, user.DiscordId);
-        var dto = new AuthResultDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, null, user.PatreonMember);
+        var dto = new AuthResultDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, null, user.PatreonMember, Plan: null);
         return new RegisterEmailResult(RegisterEmailOutcome.Created, dto, token);
     }
 
