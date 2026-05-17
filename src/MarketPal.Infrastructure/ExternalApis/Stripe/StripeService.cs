@@ -76,17 +76,24 @@ public class StripeService : IStripeService
     public async Task<string> CreatePortalSessionAsync(
         string stripeCustomerId,
         string returnUrl,
+        bool usePatreonConfig,
         CancellationToken ct = default)
     {
-        var service = new StripePortal.SessionService(_client);
-        var session = await service.CreateAsync(
-            new StripePortal.SessionCreateOptions
-            {
-                Customer = stripeCustomerId,
-                ReturnUrl = returnUrl
-            },
-            cancellationToken: ct);
+        var configId = usePatreonConfig ? _options.Portal.PatreonConfigId : _options.Portal.DefaultConfigId;
 
+        var sessionOptions = new StripePortal.SessionCreateOptions
+        {
+            Customer = stripeCustomerId,
+            ReturnUrl = returnUrl
+        };
+
+        // Optional — when empty, Stripe falls back to the account's default portal config.
+        // We only set it explicitly when the appsettings entry is populated.
+        if (!string.IsNullOrEmpty(configId))
+            sessionOptions.Configuration = configId;
+
+        var service = new StripePortal.SessionService(_client);
+        var session = await service.CreateAsync(sessionOptions, cancellationToken: ct);
         return session.Url;
     }
 
