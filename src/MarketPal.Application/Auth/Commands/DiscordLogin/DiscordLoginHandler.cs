@@ -10,6 +10,7 @@ namespace MarketPal.Application.Auth.Commands.DiscordLogin;
 public class DiscordLoginHandler(
     IDiscordAuthService discordAuth,
     IUserRepository userRepository,
+    ISubscriptionRepository subscriptionRepository,
     IJwtService jwtService,
     PatreonEntitlementSyncer patreonSyncer,
     IConfiguration configuration) : IRequestHandler<DiscordLoginCommand, DiscordLoginResult>
@@ -66,7 +67,10 @@ public class DiscordLoginHandler(
             ? $"https://cdn.discordapp.com/avatars/{discordUser.Id}/{discordUser.Avatar}.png"
             : null;
 
-        var dto = new AuthResultDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, avatarUrl, user.PatreonMember);
+        var subscription = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
+        var plan = EffectivePlanResolver.Resolve(user, subscription);
+
+        var dto = new AuthResultDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, avatarUrl, user.PatreonMember, plan);
         return new DiscordLoginResult(true, null, dto, token);
     }
 }
