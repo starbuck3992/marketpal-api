@@ -33,6 +33,7 @@ public class SubscriptionsController(ISender sender) : ControllerBase
             CreateCheckoutSessionOutcome.Created => Ok(new { url = result.Url }),
             CreateCheckoutSessionOutcome.UserNotFound => Unauthorized(),
             CreateCheckoutSessionOutcome.AlreadySubscribed => Conflict("You already have an active subscription."),
+            CreateCheckoutSessionOutcome.PlanAlreadyEntitled => Conflict("You're already on Tier1 via Patreon. Choose Tier2 or Tier3."),
             _ => StatusCode(500)
         };
     }
