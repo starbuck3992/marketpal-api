@@ -16,6 +16,11 @@ public class CreateCheckoutSessionHandler(
         if (user is null)
             return new CreateCheckoutSessionResult(CreateCheckoutSessionOutcome.UserNotFound, null);
 
+        // Patreon members already get Tier1 for free via the Discord role — selling them
+        // a paid Tier1 would be a 0 CZK invoice after the discount and adds no value.
+        if (user.PatreonMember && cmd.Plan == SubscriptionPlan.Tier1)
+            return new CreateCheckoutSessionResult(CreateCheckoutSessionOutcome.PlanAlreadyEntitled, null);
+
         var existing = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
         if (existing is { Status: SubscriptionStatus.Active or SubscriptionStatus.Canceling or SubscriptionStatus.PastDue })
             return new CreateCheckoutSessionResult(CreateCheckoutSessionOutcome.AlreadySubscribed, null);

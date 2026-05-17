@@ -13,7 +13,8 @@ public enum CreateCheckoutSessionOutcome
 {
     Created,
     UserNotFound,
-    AlreadySubscribed
+    AlreadySubscribed,
+    PlanAlreadyEntitled
 }
 
 public record CreateCheckoutSessionResult(
