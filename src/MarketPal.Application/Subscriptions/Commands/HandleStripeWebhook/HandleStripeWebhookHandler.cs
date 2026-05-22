@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models.Stripe;
 using MarketPal.Application.Common.Settings;
@@ -121,14 +122,10 @@ public class HandleStripeWebhookHandler(
             subscriptionRepository.Update(existing);
         }
 
-        // Sync initial token grant — this is the only place we mutate token state in the
-        // webhook. Renewals are handled by a scheduled job watching NextTokenGrantAt.
-        var tierConfig = _stripeOptions.Tiers[plan];
-        user.TokenBalance = tierConfig.Tokens;
-        user.LastTokenGrantAt = DateTime.UtcNow;
-        user.NextTokenGrantAt = subData.CurrentPeriodEnd;
-        user.EntitlementSource = EntitlementSource.Stripe;
-        user.UpdatedAt = DateTime.UtcNow;
+        // Initial token grant on first checkout. Renewals on subsequent billing cycles
+        // come through customer.subscription.updated; if that ever fails, the daily
+        // renewal job picks the user up.
+        EntitlementGrants.GrantStripe(user, plan, _stripeOptions, subData.CurrentPeriodEnd);
         userRepository.Update(user);
 
         return HandleStripeWebhookOutcome.Processed;
@@ -164,12 +161,7 @@ public class HandleStripeWebhookHandler(
         var user = await userRepository.GetByIdAsync(existing.UserId, ct);
         if (user is not null)
         {
-            var tierConfig = _stripeOptions.Tiers[plan];
-            user.TokenBalance = tierConfig.Tokens;
-            user.LastTokenGrantAt = DateTime.UtcNow;
-            user.NextTokenGrantAt = subData.CurrentPeriodEnd;
-            user.EntitlementSource = EntitlementSource.Stripe;
-            user.UpdatedAt = DateTime.UtcNow;
+            EntitlementGrants.GrantStripe(user, plan, _stripeOptions, subData.CurrentPeriodEnd);
             userRepository.Update(user);
         }
 
@@ -188,14 +180,17 @@ public class HandleStripeWebhookHandler(
         existing.UpdatedAt = DateTime.UtcNow;
         subscriptionRepository.Update(existing);
 
-        // Revoke Stripe entitlement. PatreonMember keeps the user on Patreon-driven tokens
-        // if applicable; the scheduled job will reset NextTokenGrantAt accordingly.
+        // Revoke Stripe entitlement. If the user is still a Patreon member, fall back
+        // to Patreon's Tier1 grant immediately so they don't have a gap. Otherwise, zero
+        // out tokens — we don't let users keep their balance after a period ends.
         var user = await userRepository.GetByIdAsync(existing.UserId, ct);
         if (user is not null && user.EntitlementSource == EntitlementSource.Stripe)
         {
-            user.EntitlementSource = user.PatreonMember ? EntitlementSource.Patreon : EntitlementSource.None;
-            user.NextTokenGrantAt = null;
-            user.UpdatedAt = DateTime.UtcNow;
+            if (user.PatreonMember)
+                EntitlementGrants.GrantPatreon(user, _stripeOptions);
+            else
+                EntitlementGrants.RevokeAll(user);
+
             userRepository.Update(user);
         }
 

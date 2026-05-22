@@ -1,9 +1,11 @@
 using MarketPal.Application.Auth.Dtos;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Settings;
 using MarketPal.Domain.Auth;
 using MediatR;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace MarketPal.Application.Auth.Commands.DiscordLogin;
 
@@ -13,8 +15,11 @@ public class DiscordLoginHandler(
     ISubscriptionRepository subscriptionRepository,
     IJwtService jwtService,
     PatreonEntitlementSyncer patreonSyncer,
+    IOptions<StripeOptions> stripeOptions,
     IConfiguration configuration) : IRequestHandler<DiscordLoginCommand, DiscordLoginResult>
 {
+    private readonly StripeOptions _stripeOptions = stripeOptions.Value;
+
     public async Task<DiscordLoginResult> Handle(DiscordLoginCommand request, CancellationToken ct)
     {
         var tokenResponse = await discordAuth.ExchangeCodeAsync(request.Code, request.RedirectUri, ct);
@@ -42,6 +47,13 @@ public class DiscordLoginHandler(
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
+
+            // First-time Patreon members get an immediate token grant. Non-Patreon
+            // registrants stay at defaults (EntitlementSource = None, TokenBalance = 0)
+            // until they buy a Stripe subscription.
+            if (hasPatreonRole)
+                EntitlementGrants.GrantPatreon(user, _stripeOptions);
+
             userRepository.AddRange([user]);
         }
         else
@@ -52,8 +64,9 @@ public class DiscordLoginHandler(
             user.LastLoginAt = DateTime.UtcNow;
             user.UpdatedAt = DateTime.UtcNow;
 
-            // Reconciles PatreonMember flag and syncs the Stripe coupon if the user has
-            // an active subscription. Idempotent — no-op when the flag hasn't changed.
+            // Reconciles PatreonMember flag, the Stripe coupon, and (when Stripe isn't
+            // active) the user's entitlement + token state. Idempotent — no-op when the
+            // flag hasn't changed.
             await patreonSyncer.SyncAsync(user, hasPatreonRole, ct);
 
             userRepository.UpdateRange([user]);

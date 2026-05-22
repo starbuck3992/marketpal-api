@@ -77,7 +77,6 @@ public static class DependencyInjection
         services.AddSingleton<IAnthropicClient, AnthropicClientWrapper>();
 
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
-        services.Configure<PatreonOptions>(configuration.GetSection(PatreonOptions.SectionName));
         services.AddSingleton<IStripeService, StripeService>();
 
         return services;
