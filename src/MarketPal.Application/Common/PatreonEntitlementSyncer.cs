@@ -1,19 +1,24 @@
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Settings;
 using MarketPal.Domain.Auth;
 using MarketPal.Domain.Billing;
+using Microsoft.Extensions.Options;
 
 namespace MarketPal.Application.Common;
 
 /// <summary>
-/// Reconciles a user's Patreon flag with their Stripe subscription discount.
-/// Called from the Discord login handler today, and (planned) from a scheduled
-/// bot-driven role check job. Only mutates the in-memory <see cref="User"/>; the
-/// caller is responsible for SaveChangesAsync.
+/// Reconciles a user's Patreon flag with their Stripe subscription discount AND their
+/// entitlement / token state. Called from the Discord login handler today, and (planned)
+/// from a scheduled bot-driven role check job. Only mutates the in-memory <see cref="User"/>;
+/// the caller is responsible for SaveChangesAsync.
 /// </summary>
 public class PatreonEntitlementSyncer(
     IStripeService stripeService,
-    ISubscriptionRepository subscriptionRepository)
+    ISubscriptionRepository subscriptionRepository,
+    IOptions<StripeOptions> stripeOptions)
 {
+    private readonly StripeOptions _stripeOptions = stripeOptions.Value;
+
     public async Task SyncAsync(User user, bool nowPatreonMember, CancellationToken ct = default)
     {
         var changed = user.PatreonMember != nowPatreonMember;
@@ -22,15 +27,27 @@ public class PatreonEntitlementSyncer(
         if (!changed) return;
 
         var sub = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
-        if (sub is null) return;
+        var hasActiveStripe = sub is
+        {
+            Status: SubscriptionStatus.Active or SubscriptionStatus.Canceling or SubscriptionStatus.PastDue
+        };
 
-        // Only paid/paying subs can carry discounts. Skip Canceled/Incomplete/Unpaid/PastDue.
-        if (sub.Status is not SubscriptionStatus.Active and not SubscriptionStatus.Canceling)
-            return;
+        // Coupon sync — only applies to active/paying subscriptions.
+        if (sub is { Status: SubscriptionStatus.Active or SubscriptionStatus.Canceling })
+        {
+            if (nowPatreonMember)
+                await stripeService.AttachPatreonCouponAsync(sub.StripeSubscriptionId, ct);
+            else
+                await stripeService.RemovePatreonCouponAsync(sub.StripeSubscriptionId, ct);
+        }
+
+        // Entitlement transitions — when Stripe is active, it dominates and we leave
+        // EntitlementSource = Stripe untouched. Only adjust when there's no active sub.
+        if (hasActiveStripe) return;
 
         if (nowPatreonMember)
-            await stripeService.AttachPatreonCouponAsync(sub.StripeSubscriptionId, ct);
+            EntitlementGrants.GrantPatreon(user, _stripeOptions);
         else
-            await stripeService.RemovePatreonCouponAsync(sub.StripeSubscriptionId, ct);
+            EntitlementGrants.RevokeAll(user);
     }
 }
