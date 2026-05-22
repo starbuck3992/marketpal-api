@@ -66,6 +66,7 @@ publish/
 # Secrets & Config
 # ========================
 appsettings.Development.json
+appsettings.Production.json
 appsettings.Local.json
 appsettings.*.local.json
 secrets.json
