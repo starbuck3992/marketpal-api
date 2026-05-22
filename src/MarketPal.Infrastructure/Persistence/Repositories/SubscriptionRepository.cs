@@ -23,4 +23,13 @@ public class SubscriptionRepository : RepositoryBase<Subscription>, ISubscriptio
         return _context.Subscriptions
             .SingleOrDefaultAsync(s => s.StripeSubscriptionId == stripeSubscriptionId, ct);
     }
+
+    public async Task<Dictionary<Guid, Subscription>> GetByUserIdsAsync(List<Guid> userIds, CancellationToken ct = default)
+    {
+        // UserId is unique-indexed on Subscriptions (1:1 with User), so ToDictionary is safe.
+        return await _context.Subscriptions
+            .AsNoTracking()
+            .Where(s => userIds.Contains(s.UserId))
+            .ToDictionaryAsync(s => s.UserId, ct);
+    }
 }
