@@ -4,6 +4,7 @@ using MarketPal.Application.Watchlist.Commands.CreateWatchlist;
 using MarketPal.Application.Watchlist.Commands.DeleteWatchlist;
 using MarketPal.Application.Watchlist.Commands.RemoveStocksFromWatchlist;
 using MarketPal.Application.Watchlist.Commands.RenameWatchlist;
+using MarketPal.Application.Watchlist.Commands.SetWatchlistAutoGenerateReport;
 using MarketPal.Application.Watchlist.Queries.GetWatchlists;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistsContainingTicker;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistStocks;
@@ -73,6 +74,22 @@ public class WatchlistController(ISender sender) : ControllerBase
         return result.Deleted ? NoContent() : NotFound();
     }
 
+    [HttpPut("{id:guid}/auto-generate")]
+    public async Task<IActionResult> SetAutoGenerate(Guid id, [FromBody] AutoGenerateRequest body, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(
+            new SetWatchlistAutoGenerateReportCommand(userId, id, body.Enabled), ct);
+
+        return result.Outcome switch
+        {
+            SetWatchlistAutoGenerateReportOutcome.Updated => NoContent(),
+            SetWatchlistAutoGenerateReportOutcome.NotFound => NotFound(),
+            _ => StatusCode(500)
+        };
+    }
+
     // ────────────────────────────────────────────────────────────
     // Watchlist stocks
     // ────────────────────────────────────────────────────────────
@@ -135,3 +152,4 @@ public class WatchlistController(ISender sender) : ControllerBase
 
 public record WatchlistNameRequest(string? Name);
 public record TickersRequest(List<string>? Tickers);
+public record AutoGenerateRequest(bool Enabled);
