@@ -24,4 +24,13 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
         var normalized = email.Trim().ToLowerInvariant();
         return await _context.Users.SingleOrDefaultAsync(u => u.Email == normalized, ct);
     }
+
+    public async Task<List<User>> GetUsersDueForTokenGrantAsync(DateTime now, CancellationToken ct = default)
+    {
+        return await _context.Users
+            .Where(u => u.EntitlementSource != EntitlementSource.None
+                        && u.NextTokenGrantAt != null
+                        && u.NextTokenGrantAt <= now)
+            .ToListAsync(ct);
+    }
 }
