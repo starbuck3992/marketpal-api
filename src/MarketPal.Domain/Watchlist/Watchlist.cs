@@ -7,6 +7,7 @@ public class Watchlist : BaseEntity
 {
     public Guid UserId { get; set; }
     public required string Name { get; set; }
+    public bool AutoGenerateReport { get; set; }
 
     // Navigation
     public User User { get; set; } = null!;

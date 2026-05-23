@@ -13,13 +13,12 @@ public class KeyMetricsRepository : RepositoryBase<KeyMetrics>, IKeyMetricsRepos
         _context = context;
     }
 
-    public async Task<List<KeyMetrics>> GetByStockIdAsync(Guid stockId, List<string> periods, int limit, CancellationToken ct = default)
+    public async Task<List<KeyMetrics>> GetByStockIdAsync(Guid stockId, List<string> periods, int fiscalYearFrom, CancellationToken ct = default)
     {
         return await _context.KeyMetrics
             .AsNoTracking()
-            .Where(k => k.StockId == stockId && periods.Contains(k.Period))
+            .Where(k => k.StockId == stockId && periods.Contains(k.Period) && k.FiscalYear >= fiscalYearFrom)
             .OrderByDescending(k => k.Date)
-            .Take(limit)
             .ToListAsync(ct);
     }
 

@@ -8,5 +8,5 @@ public interface IRevenueGeographicSegmentationRepository : IRepository<RevenueG
         Guid stockId, List<string> periods, CancellationToken ct = default);
 
     Task<List<RevenueGeographicSegmentation>> GetByStockIdAsync(
-        Guid stockId, int limit, List<string> periods, CancellationToken ct = default);
+        Guid stockId, int fiscalYearFrom, List<string> periods, CancellationToken ct = default);
 }

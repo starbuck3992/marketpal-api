@@ -20,13 +20,15 @@ public class GetKeyMetricsHandler(
 
         var dbPeriods = request.Period == "FY" ? ["FY"] : new List<string> { "Q1", "Q2", "Q3", "Q4" };
 
-        var count = await keyMetricsRepository.CountByStockIdAsync(stock.Id, ct);
-        if (count == 0)
-            await ImportFromFmp(request.Ticker, stock.Id, ct);
+        // FMP is called on every request (no Hash-based diffing for these tables yet).
+        // years covers fiscalYearFrom..currentYear; +1 for YoY pairing of the oldest visible row.
+        var years = DateTime.UtcNow.Year - request.FiscalYearFrom + 1;
+        var fmpLimit = (years + 1) * (request.Period == "FY" ? 1 : 4);
+        var fmpPeriod = request.Period == "FY" ? "annual" : "quarter";
+        await ImportFromFmp(request.Ticker, stock.Id, fmpPeriod, fmpLimit, ct);
 
-        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
-        var extraRecords = dbPeriods.Contains("FY") ? 1 : 4;
-        var metrics = await keyMetricsRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.Limit + extraRecords, ct);
+        // Fetch one extra year (older) so YoY can pair the oldest visible row.
+        var metrics = await keyMetricsRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.FiscalYearFrom - 1, ct);
 
         var dtos = YoyGrowthCalculator.WithGrowth(
             metrics,
@@ -80,27 +82,22 @@ public class GetKeyMetricsHandler(
         ),
             m => m.FiscalYear,
             m => m.Period,
-            request.Limit);
+            request.FiscalYearFrom);
 
         PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
 
         return new GetKeyMetricsResult(true, dtos);
     }
 
-    private async Task ImportFromFmp(string ticker, Guid stockId, CancellationToken ct)
+    private async Task ImportFromFmp(string ticker, Guid stockId, string fmpPeriod, int limit, CancellationToken ct)
     {
-        var quarterlyTask = fmpClient.GetKeyMetricsAsync(ticker, limit: 24, period: "quarter", ct: ct);
-        var annualTask = fmpClient.GetKeyMetricsAsync(ticker, limit: 6, period: "annual", ct: ct);
-
-        await Task.WhenAll(quarterlyTask, annualTask);
-
-        var allItems = quarterlyTask.Result.Concat(annualTask.Result).ToList();
-        if (allItems.Count == 0) return;
+        var items = await fmpClient.GetKeyMetricsAsync(ticker, limit: limit, period: fmpPeriod, ct: ct);
+        if (items.Count == 0) return;
 
         var existingKeys = await keyMetricsRepository.GetExistingKeysAsync(stockId, ct);
         var now = DateTime.UtcNow;
 
-        var toInsert = allItems
+        var toInsert = items
             .DistinctBy(i => (i.Symbol, i.FiscalYear, i.Period))
             .Where(i => !existingKeys.Contains((stockId, i.FiscalYear, i.Period)))
             .Select(i => new KeyMetrics

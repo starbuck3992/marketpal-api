@@ -12,7 +12,7 @@ public class GetWatchlistsHandler(IWatchlistRepository watchlistRepository)
         var watchlists = await watchlistRepository.GetByUserIdAsync(request.UserId, ct);
 
         return watchlists
-            .Select(w => new WatchlistDto(w.Id, w.Name, w.CreatedAt))
+            .Select(w => new WatchlistDto(w.Id, w.Name, w.AutoGenerateReport, w.CreatedAt))
             .ToList();
     }
 }

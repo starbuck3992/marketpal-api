@@ -1,10 +1,13 @@
 using MarketPal.Application.Auth.Dtos;
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MediatR;
 
 namespace MarketPal.Application.Auth.Queries.GetCurrentUser;
 
-public class GetCurrentUserHandler(IUserRepository userRepository)
+public class GetCurrentUserHandler(
+    IUserRepository userRepository,
+    ISubscriptionRepository subscriptionRepository)
     : IRequestHandler<GetCurrentUserQuery, CurrentUserDto?>
 {
     public async Task<CurrentUserDto?> Handle(GetCurrentUserQuery request, CancellationToken ct)
@@ -12,10 +15,13 @@ public class GetCurrentUserHandler(IUserRepository userRepository)
         var user = await userRepository.GetByIdAsync(request.UserId, ct);
         if (user is null) return null;
 
-        var avatarUrl = user.Avatar is not null
+        var avatarUrl = user.DiscordId is not null && user.Avatar is not null
             ? $"https://cdn.discordapp.com/avatars/{user.DiscordId}/{user.Avatar}.png"
             : null;
 
-        return new CurrentUserDto(user.Id, user.DiscordId, user.Username, user.GlobalName, avatarUrl, user.Tier);
+        var subscription = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
+        var plan = EffectivePlanResolver.Resolve(user, subscription);
+
+        return new CurrentUserDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, avatarUrl, user.PatreonMember, plan);
     }
 }

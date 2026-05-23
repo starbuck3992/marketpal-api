@@ -9,18 +9,19 @@ namespace MarketPal.Infrastructure.Auth;
 
 public class JwtService(IConfiguration configuration) : IJwtService
 {
-    public string GenerateToken(Guid userId, string discordId, string tier)
+    public string GenerateToken(Guid userId, string? discordId)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Secret"]!));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
-            new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
-            new Claim("discord_id", discordId),
-            new Claim("tier", tier),
-            new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+            new(JwtRegisteredClaimNames.Sub, userId.ToString()),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        if (!string.IsNullOrEmpty(discordId))
+            claims.Add(new Claim("discord_id", discordId));
 
         var expirationMinutes = int.Parse(configuration["Jwt:ExpirationMinutes"] ?? "10080");
 
