@@ -39,6 +39,7 @@ steps:
         Jwt__Secret=jwt-secret:latest,
         Discord__ClientSecret=discord-client-secret:latest,
         OpenAi__ApiKey=openai-api-key:latest,
+        Anthropic__ApiKey=anthropic-api-key:latest,
         Stripe__SecretKey=stripe-secret-key-test:latest,
         Stripe__WebhookSecret=stripe-webhook-secret-test:latest,
         Stripe__PatreonCouponId=stripe-patreon-coupon-id-test:latest,
