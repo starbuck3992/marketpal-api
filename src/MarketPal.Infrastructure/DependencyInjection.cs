@@ -1,8 +1,11 @@
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Settings;
 using MarketPal.Infrastructure.Auth;
+using MarketPal.Infrastructure.ExternalApis.Anthropic;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
 using MarketPal.Infrastructure.ExternalApis.OpenAi;
+using MarketPal.Infrastructure.ExternalApis.Stripe;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -47,10 +50,14 @@ public static class DependencyInjection
         services.AddScoped<IPressReleaseRepository, PressReleaseRepository>();
 
         services.AddScoped<IUserRepository, UserRepository>();
-        services.AddScoped<IFavoriteStockRepository, FavoriteStockRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 
+        services.AddScoped<IReportRepository, ReportRepository>();
+
         services.AddScoped<IUsageEventRepository, UsageEventRepository>();
+
+        services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
+        services.AddScoped<IStripeWebhookEventRepository, StripeWebhookEventRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
@@ -60,12 +67,17 @@ public static class DependencyInjection
 
         services.AddHttpClient<IDiscordAuthService, DiscordAuthService>(client =>
         {
-            client.BaseAddress = new Uri(configuration["discord:BaseUrl"] 
+            client.BaseAddress = new Uri(configuration["discord:BaseUrl"]
                                          ?? "https://discord.com");
         });
 
         services.AddSingleton<IJwtService, JwtService>();
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<ITranslationService, OpenAiTranslationService>();
+        services.AddSingleton<IAnthropicClient, AnthropicClientWrapper>();
+
+        services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
+        services.AddSingleton<IStripeService, StripeService>();
 
         return services;
     }

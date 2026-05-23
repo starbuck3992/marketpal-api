@@ -9,6 +9,7 @@ using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
+using MarketPal.Application.Tokens.Commands.RenewTokenBalances;
 using MediatR;
 
 namespace MarketPal.Worker;
@@ -96,6 +97,10 @@ public class JobRunner(
                     scopeFactory,
                     new(today.AddMonths(-1), today.AddMonths(6)),
                     ct);
+                break;
+
+            case "renew-token-balances":
+                await SendInNewScope<RenewTokenBalancesCommand>(scopeFactory, new(), ct);
                 break;
 
             default:

@@ -44,7 +44,7 @@ public class GetRevenueGeographicSegmentationHandler : IRequestHandler<GetRevenu
             ? ["Q1", "Q2", "Q3", "Q4"]
             : new List<string> { "FY" };
 
-        var rows = await _segmentationRepository.GetByStockIdAsync(stock.Id, request.Limit, periods, ct);
+        var rows = await _segmentationRepository.GetByStockIdAsync(stock.Id, request.FiscalYearFrom, periods, ct);
 
         var dtos = rows
             .GroupBy(r => (r.Date, r.Period, r.FiscalYear, r.ReportedCurrency))

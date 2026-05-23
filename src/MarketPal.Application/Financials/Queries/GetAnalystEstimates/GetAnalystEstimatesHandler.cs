@@ -37,15 +37,19 @@ public class GetAnalystEstimatesHandler : IRequestHandler<GetAnalystEstimatesQue
         var fmpPeriod = request.Period == "quarter" || request.Period is "Q1" or "Q2" or "Q3" or "Q4"
             ? "quarter"
             : "annual";
-        
-        await TryImportFromFmpAsync(stock.Id, request.Ticker, fmpPeriod, request.Limit, ct);
+
+        // FMP limit covers fiscalYearFrom..currentYear (analyst estimates extend into the future too,
+        // but FMP returns the most recent N rows ordered by date — fiscalYearFrom anchors how far back we want).
+        var years = DateTime.UtcNow.Year - request.FiscalYearFrom + 1;
+        var fmpLimit = years * (fmpPeriod == "annual" ? 1 : 4);
+        await TryImportFromFmpAsync(stock.Id, request.Ticker, fmpPeriod, fmpLimit, ct);
 
         // Resolve which DB periods to query
         var dbPeriods = request.Period == "quarter"
             ? new List<string> { "Q1", "Q2", "Q3", "Q4" }
             : new List<string> { request.Period };
 
-        var rows = await _analystEstimateRepository.GetByStockIdAsync(stock.Id, request.Limit, dbPeriods, ct);
+        var rows = await _analystEstimateRepository.GetByStockIdAsync(stock.Id, request.FiscalYearFrom, dbPeriods, ct);
 
         var dtos = rows
             .Select(r => new AnalystEstimateDto(

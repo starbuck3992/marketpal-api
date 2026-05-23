@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
 
-public record GetRevenueProductSegmentationQuery(string Ticker, int Limit, string Period)
+public record GetRevenueProductSegmentationQuery(string Ticker, int FiscalYearFrom, string Period)
     : IRequest<GetRevenueProductSegmentationResult>;
 
 public record GetRevenueProductSegmentationResult(

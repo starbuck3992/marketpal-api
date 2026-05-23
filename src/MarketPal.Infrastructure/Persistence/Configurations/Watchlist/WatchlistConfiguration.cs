@@ -17,6 +17,10 @@ public class WatchlistConfiguration : IEntityTypeConfiguration<Domain.Watchlist.
 
         builder.Property(e => e.Name).IsRequired().HasMaxLength(50);
 
+        builder.Property(e => e.AutoGenerateReport)
+            .IsRequired()
+            .HasDefaultValue(false);
+
         builder.HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)

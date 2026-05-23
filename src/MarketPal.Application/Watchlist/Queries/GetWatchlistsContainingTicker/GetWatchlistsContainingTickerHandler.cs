@@ -16,7 +16,7 @@ public class GetWatchlistsContainingTickerHandler(IWatchlistRepository watchlist
             request.Ticker, request.UserId, ct);
 
         return watchlists
-            .Select(w => new WatchlistDto(w.Id, w.Name, w.CreatedAt))
+            .Select(w => new WatchlistDto(w.Id, w.Name, w.AutoGenerateReport, w.CreatedAt))
             .ToList();
     }
 }

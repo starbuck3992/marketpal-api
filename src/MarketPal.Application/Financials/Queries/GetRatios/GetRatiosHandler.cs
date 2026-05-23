@@ -20,13 +20,15 @@ public class GetRatiosHandler(
 
         var dbPeriods = request.Period == "FY" ? ["FY"] : new List<string> { "Q1", "Q2", "Q3", "Q4" };
 
-        var count = await ratiosRepository.CountByStockIdAsync(stock.Id, ct);
-        if (count == 0)
-            await ImportFromFmp(request.Ticker, stock.Id, ct);
+        // FMP is called on every request (no Hash-based diffing for these tables yet).
+        // years covers fiscalYearFrom..currentYear; +1 for YoY pairing of the oldest visible row.
+        var years = DateTime.UtcNow.Year - request.FiscalYearFrom + 1;
+        var fmpLimit = (years + 1) * (request.Period == "FY" ? 1 : 4);
+        var fmpPeriod = request.Period == "FY" ? "annual" : "quarter";
+        await ImportFromFmp(request.Ticker, stock.Id, fmpPeriod, fmpLimit, ct);
 
-        // Fetch extra records for YoY growth calculation (1 extra FY or 4 extra quarters)
-        var extraRecords = dbPeriods.Contains("FY") ? 1 : 4;
-        var ratios = await ratiosRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.Limit + extraRecords, ct);
+        // Fetch one extra year (older) so YoY can pair the oldest visible row.
+        var ratios = await ratiosRepository.GetByStockIdAsync(stock.Id, dbPeriods, request.FiscalYearFrom - 1, ct);
 
         var dtos = YoyGrowthCalculator.WithGrowth(
             ratios,
@@ -96,27 +98,22 @@ public class GetRatiosHandler(
         ),
             r => r.FiscalYear,
             r => r.Period,
-            request.Limit);
+            request.FiscalYearFrom);
 
         PropertyFilter.Apply(dtos, PropertyFilter.Normalize(request.Properties));
 
         return new GetRatiosResult(true, dtos);
     }
 
-    private async Task ImportFromFmp(string ticker, Guid stockId, CancellationToken ct)
+    private async Task ImportFromFmp(string ticker, Guid stockId, string fmpPeriod, int limit, CancellationToken ct)
     {
-        var quarterlyTask = fmpClient.GetRatiosAsync(ticker, limit: 24, period: "quarter", ct: ct);
-        var annualTask = fmpClient.GetRatiosAsync(ticker, limit: 6, period: "annual", ct: ct);
-
-        await Task.WhenAll(quarterlyTask, annualTask);
-
-        var allItems = quarterlyTask.Result.Concat(annualTask.Result).ToList();
-        if (allItems.Count == 0) return;
+        var items = await fmpClient.GetRatiosAsync(ticker, limit: limit, period: fmpPeriod, ct: ct);
+        if (items.Count == 0) return;
 
         var existingKeys = await ratiosRepository.GetExistingKeysAsync(stockId, ct);
         var now = DateTime.UtcNow;
 
-        var toInsert = allItems
+        var toInsert = items
             .DistinctBy(i => (i.Symbol, i.FiscalYear, i.Period))
             .Where(i => !existingKeys.Contains((stockId, i.FiscalYear, i.Period)))
             .Select(i => new Ratios

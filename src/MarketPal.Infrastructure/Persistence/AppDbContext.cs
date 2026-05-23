@@ -1,7 +1,9 @@
 using MarketPal.Domain.Auth;
+using MarketPal.Domain.Billing;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
+using MarketPal.Domain.Reports;
 using MarketPal.Domain.Usage;
 using MarketPal.Domain.Watchlist;
 using Microsoft.EntityFrameworkCore;
@@ -41,12 +43,18 @@ public class AppDbContext : DbContext
     public DbSet<PressRelease> PressReleases => Set<PressRelease>();
 
     // Watchlist schema
-    public DbSet<FavoriteStock> FavoriteStocks => Set<FavoriteStock>();
     public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
     public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
+    // Reports schema
+    public DbSet<Report> Reports => Set<Report>();
+
     // Usage schema
     public DbSet<UsageEvent> UsageEvents => Set<UsageEvent>();
+
+    // Billing schema
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<StripeWebhookEvent> StripeWebhookEvents => Set<StripeWebhookEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

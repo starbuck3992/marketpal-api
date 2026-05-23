@@ -4,12 +4,10 @@ using MarketPal.Application.Watchlist.Commands.CreateWatchlist;
 using MarketPal.Application.Watchlist.Commands.DeleteWatchlist;
 using MarketPal.Application.Watchlist.Commands.RemoveStocksFromWatchlist;
 using MarketPal.Application.Watchlist.Commands.RenameWatchlist;
-using MarketPal.Application.Watchlist.Commands.ToggleFavoriteStock;
-using MarketPal.Application.Watchlist.Queries.GetFavoriteStocks;
+using MarketPal.Application.Watchlist.Commands.SetWatchlistAutoGenerateReport;
 using MarketPal.Application.Watchlist.Queries.GetWatchlists;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistsContainingTicker;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistStocks;
-using MarketPal.Application.Watchlist.Queries.IsFavoriteStock;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -76,6 +74,22 @@ public class WatchlistController(ISender sender) : ControllerBase
         return result.Deleted ? NoContent() : NotFound();
     }
 
+    [HttpPut("{id:guid}/auto-generate")]
+    public async Task<IActionResult> SetAutoGenerate(Guid id, [FromBody] AutoGenerateRequest body, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(
+            new SetWatchlistAutoGenerateReportCommand(userId, id, body.Enabled), ct);
+
+        return result.Outcome switch
+        {
+            SetWatchlistAutoGenerateReportOutcome.Updated => NoContent(),
+            SetWatchlistAutoGenerateReportOutcome.NotFound => NotFound(),
+            _ => StatusCode(500)
+        };
+    }
+
     // ────────────────────────────────────────────────────────────
     // Watchlist stocks
     // ────────────────────────────────────────────────────────────
@@ -128,41 +142,6 @@ public class WatchlistController(ISender sender) : ControllerBase
     }
 
     // ────────────────────────────────────────────────────────────
-    // Favorite stocks (legacy — to be removed once FE migrates to watchlists)
-    // ────────────────────────────────────────────────────────────
-
-    [HttpPost("favorite/{ticker}")]
-    public async Task<IActionResult> ToggleFavorite(string ticker, CancellationToken ct)
-    {
-        if (!TryGetUserId(out var userId)) return Unauthorized();
-
-        var result = await sender.Send(new ToggleFavoriteStockCommand(userId, ticker), ct);
-        if (!result.StockFound) return NotFound();
-
-        return Ok(new { isFavorite = result.IsFavorite });
-    }
-
-    [HttpGet("favorite/{ticker}")]
-    public async Task<IActionResult> IsFavorite(string ticker, CancellationToken ct)
-    {
-        if (!TryGetUserId(out var userId)) return Unauthorized();
-
-        var result = await sender.Send(new IsFavoriteStockQuery(userId, ticker), ct);
-        if (!result.StockFound) return NotFound();
-
-        return Ok(new { isFavorite = result.IsFavorite });
-    }
-
-    [HttpGet("favorites")]
-    public async Task<IActionResult> GetFavorites(CancellationToken ct)
-    {
-        if (!TryGetUserId(out var userId)) return Unauthorized();
-
-        var tickers = await sender.Send(new GetFavoriteStocksQuery(userId), ct);
-        return Ok(tickers);
-    }
-
-    // ────────────────────────────────────────────────────────────
 
     private bool TryGetUserId(out Guid userId)
     {
@@ -173,3 +152,4 @@ public class WatchlistController(ISender sender) : ControllerBase
 
 public record WatchlistNameRequest(string? Name);
 public record TickersRequest(List<string>? Tickers);
+public record AutoGenerateRequest(bool Enabled);
