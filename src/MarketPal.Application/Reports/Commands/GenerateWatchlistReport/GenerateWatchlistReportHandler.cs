@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Helpers;
 using MarketPal.Application.Reports.Dtos;
@@ -8,6 +9,7 @@ using MediatR;
 namespace MarketPal.Application.Reports.Commands.GenerateWatchlistReport;
 
 public class GenerateWatchlistReportHandler(
+    IUserRepository userRepository,
     IWatchlistRepository watchlistRepository,
     IStockRepository stockRepository,
     IStockNewsRepository stockNewsRepository,
@@ -27,6 +29,8 @@ public class GenerateWatchlistReportHandler(
     public async Task<GenerateWatchlistReportResult> Handle(
         GenerateWatchlistReportCommand request, CancellationToken ct)
     {
+        // ── Cheap checks first — these bail without charging tokens ───────────
+
         // 1. Watchlist ownership check
         var watchlist = await watchlistRepository.GetByIdForUserAsync(request.WatchlistId, request.UserId, ct);
         if (watchlist is null)
@@ -35,7 +39,8 @@ public class GenerateWatchlistReportHandler(
         // 2. Compute previous completed week (Mon-Sun)
         var (weekStart, weekEnd) = PreviousCompletedWeek(DateOnly.FromDateTime(DateTime.UtcNow));
 
-        // 3. Idempotency — if report already exists for this user/watchlist/week, return it
+        // 3. Idempotency — if report already exists for this user/watchlist/week, return it.
+        //    Free: the user already paid for this exact result on the original generation.
         var existing = await reportRepository.FindAsync(
             request.UserId, request.WatchlistId, ReportTypes.WatchlistWeekly, weekStart, ct);
         if (existing is not null)
@@ -48,51 +53,81 @@ public class GenerateWatchlistReportHandler(
         var tickers = await watchlistRepository.GetStockTickersAsync(request.WatchlistId, ct);
         if (tickers.Count == 0)
             return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.EmptyWatchlist, null, null);
-        
-        // 5. Gather data for all stocks
-        var stockData = await GatherStockData(tickers, weekStart, weekEnd, ct);
 
-        // 6. Pre-filter to "significant" stocks; fallback to top movers if none qualify
-        var candidates = stockData.Where(IsSignificant).ToList();
-        if (candidates.Count == 0)
+        // ── Token gate — atomic conditional UPDATE prevents double-spend ──────
+
+        const int cost = TokenCosts.GenerateWatchlistWeekly;
+
+        var debited = await userRepository.TryDebitTokensAsync(request.UserId, cost, ct);
+        if (!debited)
         {
-            candidates = stockData
-                .OrderByDescending(d => Math.Abs(d.PriceChangePct))
-                .Take(FallbackTopMoversCount)
+            var user = await userRepository.GetByIdAsync(request.UserId, ct);
+            return new GenerateWatchlistReportResult(
+                GenerateWatchlistReportOutcome.InsufficientTokens,
+                ReportId: null,
+                Report: null,
+                CurrentBalance: user?.TokenBalance ?? 0,
+                RequiredAmount: cost);
+        }
+
+        // ── Expensive work — refund tokens if anything fails ──────────────────
+
+        try
+        {
+            // 5. Gather data for all stocks
+            var stockData = await GatherStockData(tickers, weekStart, weekEnd, ct);
+
+            // 6. Pre-filter to "significant" stocks; fallback to top movers if none qualify
+            var candidates = stockData.Where(IsSignificant).ToList();
+            if (candidates.Count == 0)
+            {
+                candidates = stockData
+                    .OrderByDescending(d => Math.Abs(d.PriceChangePct))
+                    .Take(FallbackTopMoversCount)
+                    .ToList();
+            }
+
+            // 7. If we still have nothing (e.g., FMP didn't return any prices), persist a stub.
+            //    Charged: Q1=A — Generated outcome always costs tokens, even on the stub path.
+            if (candidates.Count == 0)
+            {
+                var stub = new WatchlistWeeklyReportDto(
+                    weekStart, weekEnd,
+                    "No price or event data was available for this watchlist's stocks this week.",
+                    [], tickers);
+                var saved = await PersistReport(request, weekStart, weekEnd, stub, ct);
+                return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, saved.Id, stub);
+            }
+
+            // 8. Call Claude for analysis
+            var quietTickers = stockData
+                .Where(d => !candidates.Contains(d))
+                .Select(d => d.Ticker)
                 .ToList();
-        }
 
-        // 7. If we still have nothing (e.g., FMP didn't return any prices), persist a stub
-        if (candidates.Count == 0)
+            var claudeOutput = await CallClaude(weekStart, weekEnd, candidates, quietTickers, ct);
+
+            // 9. Compose final DTO (server-set fields + Claude's output)
+            var finalReport = new WatchlistWeeklyReportDto(
+                WeekStart: weekStart,
+                WeekEnd: weekEnd,
+                Summary: claudeOutput.Summary,
+                Stocks: claudeOutput.Stocks,
+                QuietStocks: quietTickers);
+
+            // 10. Persist
+            var report = await PersistReport(request, weekStart, weekEnd, finalReport, ct);
+
+            return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, report.Id, finalReport);
+        }
+        catch
         {
-            var stub = new WatchlistWeeklyReportDto(
-                weekStart, weekEnd,
-                "No price or event data was available for this watchlist's stocks this week.",
-                [], tickers);
-            var saved = await PersistReport(request, weekStart, weekEnd, stub, ct);
-            return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, saved.Id, stub);
+            // Refund on any failure after the debit. Use CancellationToken.None so the refund
+            // still goes through even if the caller's token was cancelled (e.g., user closed
+            // the browser mid-Claude-call).
+            await userRepository.AddTokensAsync(request.UserId, cost, CancellationToken.None);
+            throw;
         }
-
-        // 8. Call Claude for analysis
-        var quietTickers = stockData
-            .Where(d => !candidates.Contains(d))
-            .Select(d => d.Ticker)
-            .ToList();
-
-        var claudeOutput = await CallClaude(weekStart, weekEnd, candidates, quietTickers, ct);
-
-        // 9. Compose final DTO (server-set fields + Claude's output)
-        var finalReport = new WatchlistWeeklyReportDto(
-            WeekStart: weekStart,
-            WeekEnd: weekEnd,
-            Summary: claudeOutput.Summary,
-            Stocks: claudeOutput.Stocks,
-            QuietStocks: quietTickers);
-
-        // 10. Persist
-        var report = await PersistReport(request, weekStart, weekEnd, finalReport, ct);
-
-        return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, report.Id, finalReport);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────

@@ -30,6 +30,9 @@ public class ReportsController(ISender sender) : ControllerBase
             GenerateWatchlistReportOutcome.WatchlistNotFound => NotFound(),
             GenerateWatchlistReportOutcome.EmptyWatchlist =>
                 BadRequest("Watchlist has no stocks. Add stocks before generating a report."),
+            GenerateWatchlistReportOutcome.InsufficientTokens =>
+                StatusCode(StatusCodes.Status402PaymentRequired,
+                    new { balance = result.CurrentBalance, required = result.RequiredAmount }),
             _ => StatusCode(500)
         };
     }
