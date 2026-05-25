@@ -33,4 +33,26 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
                         && u.NextTokenGrantAt <= now)
             .ToListAsync(ct);
     }
+
+    public async Task<bool> TryDebitTokensAsync(Guid userId, int amount, CancellationToken ct = default)
+    {
+        // Single conditional UPDATE — the WHERE clause guards the balance, so concurrent
+        // callers cannot double-spend. 0 rows affected => insufficient balance.
+        var rowsAffected = await _context.Users
+            .Where(u => u.Id == userId && u.TokenBalance >= amount)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.TokenBalance, u => u.TokenBalance - amount)
+                .SetProperty(u => u.UpdatedAt, _ => DateTime.UtcNow), ct);
+
+        return rowsAffected > 0;
+    }
+
+    public async Task AddTokensAsync(Guid userId, int amount, CancellationToken ct = default)
+    {
+        await _context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.TokenBalance, u => u.TokenBalance + amount)
+                .SetProperty(u => u.UpdatedAt, _ => DateTime.UtcNow), ct);
+    }
 }
