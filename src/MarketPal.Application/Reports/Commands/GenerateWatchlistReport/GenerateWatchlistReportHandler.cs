@@ -21,8 +21,21 @@ public class GenerateWatchlistReportHandler(
     IAnthropicClient anthropicClient)
     : IRequestHandler<GenerateWatchlistReportCommand, GenerateWatchlistReportResult>
 {
-    private const decimal SignificantPriceChangePct = 2m;
-    private const int FallbackTopMoversCount = 3;
+    // Top-N selection — keeps Claude's input payload bounded regardless of watchlist size.
+    private const int MaxCandidates = 10;
+
+    // Per-signal weights for scoring. Earnings ≫ insider ≫ news/PR. Price change adds linearly.
+    private const decimal EarningsWeight = 10m;
+    private const decimal InsiderTradeWeight = 3m;
+    private const decimal NewsWeight = 1m;
+    private const decimal PressReleaseWeight = 1m;
+
+    // Per-signal caps — prevent one noisy stock (e.g., 30 news articles) from monopolising
+    // the top-N at the expense of stocks with more substantive but less voluminous events.
+    private const int NewsCap = 5;
+    private const int PressReleaseCap = 5;
+    private const int InsiderTradeCap = 5;
+    private const int EarningsCap = 2;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -77,17 +90,21 @@ public class GenerateWatchlistReportHandler(
             // 5. Gather data for all stocks
             var stockData = await GatherStockData(tickers, weekStart, weekEnd, ct);
 
-            // 6. Pre-filter to "significant" stocks; fallback to top movers if none qualify
-            var candidates = stockData.Where(IsSignificant).ToList();
-            if (candidates.Count == 0)
-            {
-                candidates = stockData
-                    .OrderByDescending(d => Math.Abs(d.PriceChangePct))
-                    .Take(FallbackTopMoversCount)
-                    .ToList();
-            }
+            // 6. Score every stock and take the top N with non-zero score. A score of 0 means
+            //    no events AND no price movement — passing it to Claude would just waste tokens
+            //    on "nothing happened" filler. Sorting tie-breaks on |priceChangePct| desc then
+            //    ticker asc for deterministic output across runs.
+            var candidates = stockData
+                .Select(d => (Data: d, Score: ComputeScore(d)))
+                .Where(x => x.Score > 0)
+                .OrderByDescending(x => x.Score)
+                .ThenByDescending(x => Math.Abs(x.Data.PriceChangePct))
+                .ThenBy(x => x.Data.Ticker)
+                .Take(MaxCandidates)
+                .Select(x => x.Data)
+                .ToList();
 
-            // 7. If we still have nothing (e.g., FMP didn't return any prices), persist a stub.
+            // 7. If no stock had any signal at all this week, persist a stub.
             //    Charged: Q1=A — Generated outcome always costs tokens, even on the stub path.
             if (candidates.Count == 0)
             {
@@ -236,14 +253,19 @@ public class GenerateWatchlistReportHandler(
         return stockData;
     }
 
-    private static bool IsSignificant(StockData d)
+    /// <summary>
+    /// Composite relevance score for a single stock-week. Higher = more report-worthy.
+    /// Tuned so 1 earnings ≈ 10% price move ≈ 10 news articles; insider trades sit in between.
+    /// Per-signal counts are capped so a noisy week (30 news items) can't crowd out signal
+    /// from quieter stocks that had a meaningful event.
+    /// </summary>
+    private static decimal ComputeScore(StockData d)
     {
-        if (Math.Abs(d.PriceChangePct) >= SignificantPriceChangePct) return true;
-        if (d.News.Count > 0) return true;
-        if (d.PressReleases.Count > 0) return true;
-        if (d.InsiderTrades.Count > 0) return true;
-        if (d.Earnings.Count > 0) return true;
-        return false;
+        return Math.Min(d.Earnings.Count, EarningsCap) * EarningsWeight
+             + Math.Min(d.InsiderTrades.Count, InsiderTradeCap) * InsiderTradeWeight
+             + Math.Min(d.News.Count, NewsCap) * NewsWeight
+             + Math.Min(d.PressReleases.Count, PressReleaseCap) * PressReleaseWeight
+             + Math.Abs(d.PriceChangePct);
     }
 
     private async Task<ClaudeOutput> CallClaude(
@@ -314,13 +336,15 @@ public class GenerateWatchlistReportHandler(
             required = new[] { "summary", "stocks" }
         };
 
-        return await anthropicClient.GenerateStructuredAsync<ClaudeOutput>(
+        var structuredOutput = await anthropicClient.GenerateStructuredAsync<ClaudeOutput>(
             systemPrompt: systemPrompt,
             userMessage: userMessage,
             toolName: "submit_report",
             toolDescription: "Submit the structured weekly watchlist report.",
             inputSchema: inputSchema,
             ct: ct);
+        
+        return structuredOutput;
     }
 
     private async Task<Report> PersistReport(

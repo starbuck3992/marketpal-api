@@ -13,7 +13,7 @@ namespace MarketPal.Infrastructure.ExternalApis.Anthropic;
 /// </summary>
 public class AnthropicClientWrapper : IAppAnthropicClient
 {
-    private const int MaxTokens = 4096;
+    private const int MaxTokens = 4096 * 2;
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -26,7 +26,16 @@ public class AnthropicClientWrapper : IAppAnthropicClient
                      ?? throw new InvalidOperationException("Anthropic:ApiKey is not configured.");
         _model = configuration["Anthropic:Model"] ?? "claude-sonnet-4-6";
 
-        _sdkClient = new SdkClient { ApiKey = apiKey };
+        // The SDK's own Timeout does NOT override the underlying HttpClient's default 100s —
+        // we have to provide an HttpClient with the longer timeout explicitly. A tool_use call
+        // generating up to 16k tokens over a large input payload can take 60-120s.
+        var httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        _sdkClient = new SdkClient
+        {
+            ApiKey = apiKey,
+            HttpClient = httpClient,
+            Timeout = TimeSpan.FromMinutes(5)
+        };
     }
 
     public async Task<TResponse> GenerateStructuredAsync<TResponse>(
@@ -61,6 +70,15 @@ public class AnthropicClientWrapper : IAppAnthropicClient
         };
 
         var response = await _sdkClient.Messages.Create(parameters, cancellationToken: ct);
+
+        // Fail loud on truncation — silent partial JSON is the worst failure mode.
+        // The tool_use input gets cut off mid-output and the deserialiser leaves
+        // required fields null without raising any error.
+        if (response.StopReason == "max_tokens")
+            throw new InvalidOperationException(
+                $"Anthropic response was truncated (stop_reason=max_tokens, " +
+                $"output_tokens={response.Usage?.OutputTokens}/{MaxTokens}). " +
+                $"Reduce input size or split the request.");
 
         var toolUseBlock = response.Content
             .Select(b => b.Value as ToolUseBlock)
