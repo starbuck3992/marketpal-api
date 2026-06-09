@@ -5,6 +5,7 @@ using MarketPal.Application.Watchlist.Commands.DeleteWatchlist;
 using MarketPal.Application.Watchlist.Commands.RemoveStocksFromWatchlist;
 using MarketPal.Application.Watchlist.Commands.RenameWatchlist;
 using MarketPal.Application.Watchlist.Commands.SetWatchlistAutoGenerateReport;
+using MarketPal.Application.Watchlist.Commands.UpdateWatchlistStock;
 using MarketPal.Application.Watchlist.Queries.GetWatchlists;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistsContainingTicker;
 using MarketPal.Application.Watchlist.Queries.GetWatchlistStocks;
@@ -101,7 +102,7 @@ public class WatchlistController(ISender sender) : ControllerBase
 
         var result = await sender.Send(new GetWatchlistStocksQuery(userId, id), ct);
         if (!result.WatchlistFound) return NotFound();
-        return Ok(result.Tickers);
+        return Ok(result.Stocks);
     }
 
     [HttpPost("{id:guid}/stocks")]
@@ -129,6 +130,30 @@ public class WatchlistController(ISender sender) : ControllerBase
     }
 
     /// <summary>
+    /// Replaces the editable metadata (sell/buy targets, note, reason) on a single
+    /// watchlist stock. Send the complete desired state — a null field clears it.
+    /// </summary>
+    [HttpPut("{id:guid}/stocks/{stockId:guid}")]
+    public async Task<IActionResult> UpdateStock(
+        Guid id, Guid stockId, [FromBody] UpdateWatchlistStockRequest body, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(
+            new UpdateWatchlistStockCommand(
+                userId, id, stockId, body.SellTarget, body.BuyTarget, body.Note, body.Reason), ct);
+
+        return result.Outcome switch
+        {
+            UpdateWatchlistStockOutcome.Updated => Ok(result.Stock),
+            UpdateWatchlistStockOutcome.WatchlistNotFound => NotFound(),
+            UpdateWatchlistStockOutcome.StockNotInWatchlist => NotFound(),
+            UpdateWatchlistStockOutcome.InvalidInput => BadRequest(result.Error),
+            _ => StatusCode(500)
+        };
+    }
+
+    /// <summary>
     /// Returns the user's watchlists that contain <paramref name="ticker"/>.
     /// Empty array if the ticker is not in any watchlist.
     /// </summary>
@@ -153,3 +178,4 @@ public class WatchlistController(ISender sender) : ControllerBase
 public record WatchlistNameRequest(string? Name);
 public record TickersRequest(List<string>? Tickers);
 public record AutoGenerateRequest(bool Enabled);
+public record UpdateWatchlistStockRequest(decimal? SellTarget, decimal? BuyTarget, string? Note, string? Reason);
