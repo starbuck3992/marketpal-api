@@ -15,6 +15,14 @@ public class WatchlistStockConfiguration : IEntityTypeConfiguration<WatchlistSto
         // A stock appears at most once per watchlist
         builder.HasIndex(e => new { e.WatchlistId, e.StockId }).IsUnique();
 
+        // User-entered metadata
+        builder.Property(e => e.SellTarget).HasPrecision(18, 4);
+        builder.Property(e => e.BuyTarget).HasPrecision(18, 4);
+        builder.Property(e => e.Note).HasMaxLength(1000);
+        builder.Property(e => e.Reason)
+            .HasConversion<string>()
+            .HasMaxLength(10);
+
         builder.HasOne(e => e.Watchlist)
             .WithMany(w => w.WatchlistStocks)
             .HasForeignKey(e => e.WatchlistId)
