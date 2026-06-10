@@ -4,11 +4,13 @@ using MarketPal.Application.Notable.Queries.GetNotableInvestorPortfolio;
 using MarketPal.Application.Notable.Queries.GetNotableInvestorQuarters;
 using MarketPal.Application.Notable.Queries.GetNotableInvestors;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("notable-investors")]
 public class NotableInvestorsController(ISender sender) : ControllerBase
 {
