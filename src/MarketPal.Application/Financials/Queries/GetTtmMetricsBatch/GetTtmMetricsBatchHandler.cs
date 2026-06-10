@@ -3,14 +3,15 @@ using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
 using MediatR;
 
-namespace MarketPal.Application.Financials.Queries.GetRatiosTtmBatch;
+namespace MarketPal.Application.Financials.Queries.GetTtmMetricsBatch;
 
-public class GetRatiosTtmBatchHandler(
+public class GetTtmMetricsBatchHandler(
     IStockRepository stockRepository,
+    IKeyMetricsTtmRepository keyMetricsTtmRepository,
     IRatiosTtmRepository ratiosTtmRepository)
-    : IRequestHandler<GetRatiosTtmBatchQuery, List<RatiosTtmBatchItemDto>>
+    : IRequestHandler<GetTtmMetricsBatchQuery, List<TtmMetricsBatchItemDto>>
 {
-    public async Task<List<RatiosTtmBatchItemDto>> Handle(GetRatiosTtmBatchQuery request, CancellationToken ct)
+    public async Task<List<TtmMetricsBatchItemDto>> Handle(GetTtmMetricsBatchQuery request, CancellationToken ct)
     {
         var tickers = request.Tickers
             .Where(t => !string.IsNullOrWhiteSpace(t))
@@ -26,14 +27,19 @@ public class GetRatiosTtmBatchHandler(
         if (tickerToId.Count == 0)
             return [];
 
-        var ratios = await ratiosTtmRepository.GetByStockIdsAsync(tickerToId.Values.ToList(), ct);
-        var byStockId = ratios.ToDictionary(r => r.StockId);
+        var stockIds = tickerToId.Values.ToList();
+        var keyMetrics = (await keyMetricsTtmRepository.GetByStockIdsAsync(stockIds, ct)).ToDictionary(m => m.StockId);
+        var ratios = (await ratiosTtmRepository.GetByStockIdsAsync(stockIds, ct)).ToDictionary(r => r.StockId);
 
         var items = tickerToId
             .OrderBy(kv => kv.Key, StringComparer.Ordinal)
-            .Select(kv => new RatiosTtmBatchItemDto(
-                kv.Key,
-                byStockId.TryGetValue(kv.Value, out var r) ? RatiosTtmDto.FromEntity(r) : null))
+            .Select(kv =>
+            {
+                var km = keyMetrics.GetValueOrDefault(kv.Value);
+                var r = ratios.GetValueOrDefault(kv.Value);
+                var data = km is null && r is null ? null : TtmMetricsDto.FromEntities(km, r);
+                return new TtmMetricsBatchItemDto(kv.Key, data);
+            })
             .ToList();
 
         // Filter the (non-null) Data DTOs in place.

@@ -6,11 +6,9 @@ using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
 using MarketPal.Application.Financials.Queries.GetHistoricalPrice;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
 using MarketPal.Application.Financials.Queries.GetKeyMetrics;
-using MarketPal.Application.Financials.Queries.GetKeyMetricsTtm;
-using MarketPal.Application.Financials.Queries.GetKeyMetricsTtmBatch;
 using MarketPal.Application.Financials.Queries.GetRatios;
-using MarketPal.Application.Financials.Queries.GetRatiosTtm;
-using MarketPal.Application.Financials.Queries.GetRatiosTtmBatch;
+using MarketPal.Application.Financials.Queries.GetTtmMetrics;
+using MarketPal.Application.Financials.Queries.GetTtmMetricsBatch;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
 using MarketPal.Application.Financials.Queries.GetRevenueProductSegmentation;
 using MediatR;
@@ -71,39 +69,24 @@ public class FinancialsController(ISender sender) : ControllerBase
         return Ok(result.Data);
     }
     
-    [HttpGet("key-metrics-ttm")]
-    public async Task<IActionResult> GetKeyMetricsTtm(
+    // Unified TTM — merges key metrics + ratios + derived (EBITDA, Equity, net/gross debt)
+    // into one response. ?properties=... narrows the returned fields.
+    [HttpGet("ttm")]
+    public async Task<IActionResult> GetTtm(
         string ticker, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(new GetKeyMetricsTtmQuery(ticker, properties), ct);
+        var result = await sender.Send(new GetTtmMetricsQuery(ticker, properties), ct);
         if (!result.StockFound) return NotFound();
         return Ok(result.Data);
     }
 
-    [HttpGet("ratios-ttm")]
-    public async Task<IActionResult> GetRatiosTtm(
-        string ticker, [FromQuery] string[]? properties, CancellationToken ct)
-    {
-        var result = await sender.Send(new GetRatiosTtmQuery(ticker, properties), ct);
-        if (!result.StockFound) return NotFound();
-        return Ok(result.Data);
-    }
-
-    // Batch TTM — absolute routes (outside the {ticker} group) so multiple tickers can be
+    // Batch TTM — absolute route (outside the {ticker} group) so multiple tickers can be
     // requested at once for comparison/list views. Returns an array of { ticker, data }.
-    [HttpGet("/financials/key-metrics-ttm")]
-    public async Task<IActionResult> GetKeyMetricsTtmBatch(
+    [HttpGet("/financials/ttm")]
+    public async Task<IActionResult> GetTtmBatch(
         [FromQuery] string[]? tickers, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(new GetKeyMetricsTtmBatchQuery(tickers ?? [], properties), ct);
-        return Ok(result);
-    }
-
-    [HttpGet("/financials/ratios-ttm")]
-    public async Task<IActionResult> GetRatiosTtmBatch(
-        [FromQuery] string[]? tickers, [FromQuery] string[]? properties, CancellationToken ct)
-    {
-        var result = await sender.Send(new GetRatiosTtmBatchQuery(tickers ?? [], properties), ct);
+        var result = await sender.Send(new GetTtmMetricsBatchQuery(tickers ?? [], properties), ct);
         return Ok(result);
     }
 
