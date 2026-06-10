@@ -22,4 +22,12 @@ public class NotableInvestorRepository : RepositoryBase<NotableInvestor>, INotab
 
         return matches.ToDictionary(n => n.Cik);
     }
+
+    public async Task<List<NotableInvestor>> GetActiveAsync(CancellationToken ct = default)
+    {
+        return await _context.NotableInvestors
+            .AsNoTracking()
+            .Where(n => n.IsActive)
+            .ToListAsync(ct);
+    }
 }

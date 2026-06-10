@@ -8,4 +8,7 @@ public interface INotableInvestorRepository : IRepository<NotableInvestor>
     // Safe to load all at once — the curated list is tiny (~30 rows).
     Task<Dictionary<string, NotableInvestor>> GetByCiksAsync(
         IReadOnlyCollection<string> ciks, CancellationToken ct = default);
+
+    // Returns NO-TRACKING entities. Callers that need to mutate a row should reload via GetByIdAsync.
+    Task<List<NotableInvestor>> GetActiveAsync(CancellationToken ct = default);
 }
