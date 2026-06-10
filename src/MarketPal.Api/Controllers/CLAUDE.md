@@ -7,10 +7,12 @@ Thin HTTP-to-MediatR translation layer. **No business logic** — controllers re
 One controller per top-level domain:
 | Controller | Route | Domain |
 |---|---|---|
-| `StocksController` | `/stocks` | Stock detail + search |
+| `StocksController` | `/stocks` | Stock detail + search; `/stocks/{ticker}/notable-investors` is public via `[AllowAnonymous]` |
 | `FinancialsController` | `/stocks/{ticker}` | Income/balance/cashflow/ratios/etc. |
 | `WatchlistController` | `/watchlist` | Watchlists + favorites |
-| `AdminImportController` | `/admin/import` | Manual FMP import triggers |
+| `NotableInvestorsController` | `/notable-investors` | Public read endpoints for curated 13F filers — no class-level `[Authorize]` |
+| `AdminImportController` | `/admin/import` | Manual FMP import triggers (incl. `notable-investors` sync) |
+| `AdminNotableController` | `/admin/notable-investors` | Notable-domain admin ops not tied to FMP imports (currently just `seed`) |
 | `AuthController` | `/auth` | Login, refresh, OAuth callbacks |
 
 Inline request DTOs (`record`) at the bottom of the controller file when they're only used by that controller — no need for a separate file.
