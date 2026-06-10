@@ -11,4 +11,10 @@ public interface INotableInvestorRepository : IRepository<NotableInvestor>
 
     // Returns NO-TRACKING entities. Callers that need to mutate a row should reload via GetByIdAsync.
     Task<List<NotableInvestor>> GetActiveAsync(CancellationToken ct = default);
+
+    // NO-TRACKING. Active+public investors with Performance loaded for the list view.
+    Task<List<NotableInvestor>> GetActiveListWithPerformanceAsync(CancellationToken ct = default);
+
+    // NO-TRACKING. Includes Performance.
+    Task<NotableInvestor?> GetBySlugWithPerformanceAsync(string slug, CancellationToken ct = default);
 }
