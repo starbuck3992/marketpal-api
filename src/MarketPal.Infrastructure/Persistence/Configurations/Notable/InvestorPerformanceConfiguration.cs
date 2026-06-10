@@ -27,7 +27,6 @@ public class InvestorPerformanceConfiguration : IEntityTypeConfiguration<Investo
         builder.Property(e => e.PerfVsSpy5Year).HasPrecision(18, 6);
         builder.Property(e => e.PerfVsSpySinceInception).HasPrecision(18, 6);
 
-        // 1:1 with NotableInvestor
         builder.HasIndex(e => e.NotableInvestorId).IsUnique();
     }
 }

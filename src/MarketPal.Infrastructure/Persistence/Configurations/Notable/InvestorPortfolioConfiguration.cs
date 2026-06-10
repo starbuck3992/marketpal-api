@@ -21,13 +21,9 @@ public class InvestorPortfolioConfiguration : IEntityTypeConfiguration<InvestorP
         builder.Property(e => e.WeightPct).HasPrecision(18, 6);
         builder.Property(e => e.ChangeQoQPct).HasPrecision(18, 6);
 
-        // Primary: list a notable investor's positions in a given quarter
         builder.HasIndex(e => new { e.NotableInvestorId, e.Year, e.Quarter });
-        // Secondary: find positions in a security across investors
         builder.HasIndex(e => new { e.Cusip, e.Year, e.Quarter });
-        // Per-stock panel query: "who holds AAPL right now"
         builder.HasIndex(e => new { e.StockId, e.Year, e.Quarter });
-        // Uniqueness: one snapshot per (investor, quarter, security)
         builder.HasIndex(e => new { e.NotableInvestorId, e.Year, e.Quarter, e.Cusip }).IsUnique();
 
         builder.HasOne(e => e.Stock)
