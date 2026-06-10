@@ -676,6 +676,154 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpInstitutional13FDateData>> GetInstitutional13FDatesAsync(
+        string cik, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/dates?cik={cik}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FDatesResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                // 13F filings began in 1978 (SEC Section 13(f) regulation). Bound the upper end too
+                // in case FMP ever returns a corrupted year.
+                .Where(r => r.Year is >= 1978 and < 2100 && r.Quarter is >= 1 and <= 4)
+                .Select(r => new FmpInstitutional13FDateData(
+                    Year: r.Year,
+                    Quarter: r.Quarter,
+                    Date: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
+                ))
+                .OrderByDescending(d => d.Year)
+                .ThenByDescending(d => d.Quarter)
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<FmpInstitutional13FPortfolioData?> GetInstitutional13FPortfolioAsync(
+        string cik, int year, int quarter, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/extract?cik={cik}&year={year}&quarter={quarter}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FExtractResponseDto>>(ct);
+            if (items is null || items.Count == 0) return null;
+
+            var positions = items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Cusip))
+                .Select(r => new FmpInstitutional13FPortfolioPositionData(
+                    Cusip: r.Cusip!,
+                    Symbol: NullIfEmpty(r.Symbol),
+                    NameOfIssuer: r.NameOfIssuer ?? string.Empty,
+                    Shares: r.Shares ?? 0,
+                    // FMP returns `value` in thousands of USD — convert to whole dollars
+                    ValueUsd: (r.Value ?? 0) * 1000L,
+                    PutCallShare: NullIfEmpty(r.PutCallShare),
+                    WeightPct: Clamp(r.Weight, 18, 6),
+                    ChangeQoQPct: ClampNullable(r.ChangeInWeight, 18, 6),
+                    IsNew: r.IsNew ?? false,
+                    IsSoldOut: r.IsSoldOut ?? false,
+                    FirstAddedQuarter: NullIfEmpty(r.FirstAdded)
+                ))
+                .ToList();
+
+            return new FmpInstitutional13FPortfolioData(
+                Cik: cik,
+                Year: year,
+                Quarter: quarter,
+                Positions: positions
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<FmpInstitutional13FPerformanceData?> GetInstitutional13FPerformanceAsync(
+        string cik, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/holder-performance-summary?cik={cik}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FPerformanceResponseDto>>(ct);
+            if (items is null || items.Count == 0) return null;
+
+            var r = items[0];
+            return new FmpInstitutional13FPerformanceData(
+                Cik: cik,
+                PortfolioSize: r.PortfolioSize ?? 0,
+                PositionsCount: r.PositionsCount ?? 0,
+                AverageHoldingPeriodQuarters: ClampNullable(r.AverageHoldingPeriod, 18, 6),
+                Turnover: ClampNullable(r.Turnover, 18, 6),
+                Performance1Year: ClampNullable(r.Performance1Year, 18, 6),
+                Performance3Year: ClampNullable(r.Performance3Year, 18, 6),
+                Performance5Year: ClampNullable(r.Performance5Year, 18, 6),
+                PerformanceSinceInception: ClampNullable(r.PerformanceSinceInception, 18, 6),
+                PerfVsSpy1Year: ClampNullable(r.PerformanceRelativeToSP500Percentage1Year, 18, 6),
+                PerfVsSpy3Year: ClampNullable(r.PerformanceRelativeToSP500Percentage3Year, 18, 6),
+                PerfVsSpy5Year: ClampNullable(r.PerformanceRelativeToSP500Percentage5Year, 18, 6),
+                PerfVsSpySinceInception: ClampNullable(r.PerformanceRelativeToSP500PercentageSinceInception, 18, 6),
+                LastFilingDate: DateTime.TryParse(r.LastFilingDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var lfd) ? lfd : null,
+                LastQuarter: NullIfEmpty(r.LastQuarter)
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<List<FmpInstitutional13FSectorData>> GetInstitutional13FSectorsAsync(
+        string cik, int year, int quarter, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/holder-industry-breakdown?cik={cik}&year={year}&quarter={quarter}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FSectorResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.IndustryTitle))
+                .Select(r => new FmpInstitutional13FSectorData(
+                    Cik: cik,
+                    Year: year,
+                    Quarter: quarter,
+                    IndustryTitle: r.IndustryTitle!,
+                    Weight: Clamp(r.Weight, 18, 6),
+                    LastWeight: Clamp(r.LastWeight, 18, 6),
+                    ChangeInWeight: Clamp(r.ChangeInWeight, 18, 6),
+                    Performance: ClampNullable(r.Performance, 18, 6)
+                ))
+                .OrderByDescending(s => s.Weight)
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     public async Task<List<FmpKeyMetricsData>> GetKeyMetricsAsync(string symbol, int limit = 10, string period = "annual", CancellationToken ct = default)
     {
         var url = $"/stable/key-metrics?symbol={symbol}&limit={limit}&period={period}&apikey={_apiKey}";
@@ -902,6 +1050,11 @@ public class FmpClient : IFmpClient
 
     private static decimal Clamp(decimal? value, int precision = 24, int scale = 2)
         => value.HasValue ? ClampToPrecision(value.Value, precision, scale) : 0m;
+
+    // Nullable variant: preserves null instead of substituting 0m. Use for output fields that
+    // are genuinely optional (e.g. FMP premium-gated fields, sparse metrics).
+    private static decimal? ClampNullable(decimal? value, int precision, int scale)
+        => value.HasValue ? ClampToPrecision(value.Value, precision, scale) : null;
 
     private static decimal ClampToPrecision(decimal value, int precision, int scale)
     {
@@ -1697,4 +1850,59 @@ internal class FmpEarningsCalendarResponseDto
     public decimal? RevenueEstimated { get; set; }
     public string? Time { get; set; }
     public string? LastUpdated { get; set; }
+}
+
+internal class FmpInstitutional13FDatesResponseDto
+{
+    public int Year { get; set; }
+    public int Quarter { get; set; }
+    public string? Date { get; set; }
+}
+
+internal class FmpInstitutional13FExtractResponseDto
+{
+    public string? Cusip { get; set; }
+    public string? Symbol { get; set; }
+    public string? NameOfIssuer { get; set; }
+    public long? Shares { get; set; }
+    // FMP returns value in thousands of USD — the mapper multiplies by 1000.
+    public long? Value { get; set; }
+    public string? PutCallShare { get; set; }
+    public decimal? Weight { get; set; }
+    public decimal? LastWeight { get; set; }
+    public decimal? ChangeInWeight { get; set; }
+    public bool? IsNew { get; set; }
+    public bool? IsSoldOut { get; set; }
+    // Premium-gated fields below — FMP returns null on non-premium tier.
+    public string? FirstAdded { get; set; }
+    public decimal? HoldingPeriod { get; set; }
+    public decimal? Ownership { get; set; }
+    public decimal? ChangeInOwnership { get; set; }
+}
+
+internal class FmpInstitutional13FPerformanceResponseDto
+{
+    public long? PortfolioSize { get; set; }
+    public int? PositionsCount { get; set; }
+    public decimal? AverageHoldingPeriod { get; set; }
+    public decimal? Turnover { get; set; }
+    public decimal? Performance1Year { get; set; }
+    public decimal? Performance3Year { get; set; }
+    public decimal? Performance5Year { get; set; }
+    public decimal? PerformanceSinceInception { get; set; }
+    public decimal? PerformanceRelativeToSP500Percentage1Year { get; set; }
+    public decimal? PerformanceRelativeToSP500Percentage3Year { get; set; }
+    public decimal? PerformanceRelativeToSP500Percentage5Year { get; set; }
+    public decimal? PerformanceRelativeToSP500PercentageSinceInception { get; set; }
+    public string? LastFilingDate { get; set; }
+    public string? LastQuarter { get; set; }
+}
+
+internal class FmpInstitutional13FSectorResponseDto
+{
+    public string? IndustryTitle { get; set; }
+    public decimal? Weight { get; set; }
+    public decimal? LastWeight { get; set; }
+    public decimal? ChangeInWeight { get; set; }
+    public decimal? Performance { get; set; }
 }
