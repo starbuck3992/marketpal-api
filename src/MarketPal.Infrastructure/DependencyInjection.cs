@@ -8,6 +8,7 @@ using MarketPal.Infrastructure.ExternalApis.OpenAi;
 using MarketPal.Infrastructure.ExternalApis.Stripe;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
+using MarketPal.Infrastructure.Persistence.Repositories.Notable;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +59,8 @@ public static class DependencyInjection
 
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
         services.AddScoped<IStripeWebhookEventRepository, StripeWebhookEventRepository>();
+
+        services.AddScoped<INotableInvestorRepository, NotableInvestorRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
