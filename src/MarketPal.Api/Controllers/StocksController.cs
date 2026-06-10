@@ -4,6 +4,8 @@ using MarketPal.Application.Common.Models;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.GetStocksByTickers;
 using MarketPal.Application.Market.Queries.SearchStocks;
+using MarketPal.Application.Notable.Dtos;
+using MarketPal.Application.Notable.Queries.GetStockNotableInvestors;
 using MarketPal.Application.Usage.Commands.RecordUsageEvent;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -46,6 +48,16 @@ public class StocksController(ISender sender) : ControllerBase
         if (result is null) return NotFound();
 
         await sender.Send(new RecordUsageEventCommand(userId, UsageTypes.GetStockById, result.Id), ct);
+        return Ok(result);
+    }
+
+    [AllowAnonymous]
+    [HttpGet("{ticker}/notable-investors")]
+    public async Task<ActionResult<StockNotableInvestorsDto>> GetNotableInvestors(
+        string ticker, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetStockNotableInvestorsQuery(ticker), ct);
+        if (result is null) return NotFound();
         return Ok(result);
     }
 

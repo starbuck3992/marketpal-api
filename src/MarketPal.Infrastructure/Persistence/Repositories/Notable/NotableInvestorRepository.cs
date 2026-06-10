@@ -30,4 +30,22 @@ public class NotableInvestorRepository : RepositoryBase<NotableInvestor>, INotab
             .Where(n => n.IsActive)
             .ToListAsync(ct);
     }
+
+    public async Task<List<NotableInvestor>> GetActiveListWithPerformanceAsync(CancellationToken ct = default)
+    {
+        return await _context.NotableInvestors
+            .AsNoTracking()
+            .Include(n => n.Performance)
+            .Where(n => n.IsActive && n.IsPublic)
+            .OrderBy(n => n.Name)
+            .ToListAsync(ct);
+    }
+
+    public async Task<NotableInvestor?> GetBySlugWithPerformanceAsync(string slug, CancellationToken ct = default)
+    {
+        return await _context.NotableInvestors
+            .AsNoTracking()
+            .Include(n => n.Performance)
+            .SingleOrDefaultAsync(n => n.Slug == slug && n.IsActive && n.IsPublic, ct);
+    }
 }

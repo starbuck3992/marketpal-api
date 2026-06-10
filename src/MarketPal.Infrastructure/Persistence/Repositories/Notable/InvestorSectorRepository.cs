@@ -22,4 +22,16 @@ public class InvestorSectorRepository : RepositoryBase<InvestorSector>, IInvesto
                         && s.Quarter == quarter)
             .ToListAsync(ct);
     }
+
+    public async Task<List<InvestorSector>> GetSnapshotAsync(
+        Guid notableInvestorId, int year, int quarter, CancellationToken ct = default)
+    {
+        return await _context.InvestorSectors
+            .AsNoTracking()
+            .Where(s => s.NotableInvestorId == notableInvestorId
+                        && s.Year == year
+                        && s.Quarter == quarter)
+            .OrderByDescending(s => s.Weight)
+            .ToListAsync(ct);
+    }
 }
