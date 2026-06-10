@@ -19,7 +19,6 @@ public class NotableInvestor : BaseEntity
     public bool IsPublic { get; set; } = true;
     public DateTime? LastSyncedAt { get; set; }
 
-    // Navigation
     public InvestorPerformance? Performance { get; set; }
     public List<InvestorPortfolio> Portfolios { get; set; } = [];
     public List<InvestorSector> Sectors { get; set; } = [];
