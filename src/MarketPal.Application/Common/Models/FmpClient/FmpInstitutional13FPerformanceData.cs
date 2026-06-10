@@ -14,6 +14,5 @@ public record FmpInstitutional13FPerformanceData(
     decimal? PerfVsSpy3Year,
     decimal? PerfVsSpy5Year,
     decimal? PerfVsSpySinceInception,
-    DateTime? LastFilingDate,
-    string? LastQuarter
+    DateTime? LastFilingDate
 );

@@ -1,6 +1,5 @@
 namespace MarketPal.Application.Common.Models.FmpClient;
 
-// ValueUsd is already converted from FMP's thousands-of-USD into whole USD.
 public record FmpInstitutional13FPortfolioPositionData(
     string Cusip,
     string? Symbol,

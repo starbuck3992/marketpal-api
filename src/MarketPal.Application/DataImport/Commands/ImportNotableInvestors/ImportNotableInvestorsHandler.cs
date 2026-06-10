@@ -304,8 +304,13 @@ public class ImportNotableInvestorsHandler(
         target.PerfVsSpy3Year = source.PerfVsSpy3Year;
         target.PerfVsSpy5Year = source.PerfVsSpy5Year;
         target.PerfVsSpySinceInception = source.PerfVsSpySinceInception;
-        target.LastFilingDate = source.LastFilingDate;
-        target.LastQuarter = source.LastQuarter;
+        DateTime? filingDate = source.LastFilingDate.HasValue
+            ? DateTime.SpecifyKind(source.LastFilingDate.Value, DateTimeKind.Utc)
+            : null;
+        target.LastFilingDate = filingDate;
+        target.LastQuarter = filingDate.HasValue
+            ? $"Q{(filingDate.Value.Month - 1) / 3 + 1} {filingDate.Value.Year}"
+            : null;
         target.UpdatedAt = now;
     }
 }

@@ -722,14 +722,13 @@ public class FmpClient : IFmpClient
             if (items is null || items.Count == 0) return null;
 
             var positions = items
-                .Where(r => !string.IsNullOrWhiteSpace(r.Cusip))
+                .Where(r => !string.IsNullOrWhiteSpace(r.SecurityCusip))
                 .Select(r => new FmpInstitutional13FPortfolioPositionData(
-                    Cusip: r.Cusip!,
+                    Cusip: r.SecurityCusip!,
                     Symbol: NullIfEmpty(r.Symbol),
                     NameOfIssuer: r.NameOfIssuer ?? string.Empty,
                     Shares: r.Shares ?? 0,
-                    // FMP returns `value` in thousands of USD — convert to whole dollars
-                    ValueUsd: (r.Value ?? 0) * 1000L,
+                    ValueUsd: r.Value ?? 0,
                     PutCallShare: NullIfEmpty(r.PutCallShare),
                     WeightPct: Clamp(r.Weight, 18, 6),
                     ChangeQoQPct: ClampNullable(r.ChangeInWeight, 18, 6),
@@ -768,20 +767,19 @@ public class FmpClient : IFmpClient
             var r = items[0];
             return new FmpInstitutional13FPerformanceData(
                 Cik: cik,
-                PortfolioSize: r.PortfolioSize ?? 0,
-                PositionsCount: r.PositionsCount ?? 0,
+                PortfolioSize: r.MarketValue ?? 0,
+                PositionsCount: r.PortfolioSize ?? 0,
                 AverageHoldingPeriodQuarters: ClampNullable(r.AverageHoldingPeriod, 18, 6),
                 Turnover: ClampNullable(r.Turnover, 18, 6),
-                Performance1Year: ClampNullable(r.Performance1Year, 18, 6),
-                Performance3Year: ClampNullable(r.Performance3Year, 18, 6),
-                Performance5Year: ClampNullable(r.Performance5Year, 18, 6),
-                PerformanceSinceInception: ClampNullable(r.PerformanceSinceInception, 18, 6),
-                PerfVsSpy1Year: ClampNullable(r.PerformanceRelativeToSP500Percentage1Year, 18, 6),
-                PerfVsSpy3Year: ClampNullable(r.PerformanceRelativeToSP500Percentage3Year, 18, 6),
-                PerfVsSpy5Year: ClampNullable(r.PerformanceRelativeToSP500Percentage5Year, 18, 6),
-                PerfVsSpySinceInception: ClampNullable(r.PerformanceRelativeToSP500PercentageSinceInception, 18, 6),
-                LastFilingDate: DateTime.TryParse(r.LastFilingDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var lfd) ? lfd : null,
-                LastQuarter: NullIfEmpty(r.LastQuarter)
+                Performance1Year: ClampNullable(r.PerformancePercentage1year, 18, 6),
+                Performance3Year: ClampNullable(r.PerformancePercentage3year, 18, 6),
+                Performance5Year: ClampNullable(r.PerformancePercentage5year, 18, 6),
+                PerformanceSinceInception: ClampNullable(r.PerformanceSinceInceptionPercentage, 18, 6),
+                PerfVsSpy1Year: ClampNullable(r.Performance1yearRelativeToSP500Percentage, 18, 6),
+                PerfVsSpy3Year: ClampNullable(r.Performance3yearRelativeToSP500Percentage, 18, 6),
+                PerfVsSpy5Year: ClampNullable(r.Performance5yearRelativeToSP500Percentage, 18, 6),
+                PerfVsSpySinceInception: ClampNullable(r.PerformanceSinceInceptionRelativeToSP500Percentage, 18, 6),
+                LastFilingDate: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
             );
         }
         catch
@@ -1861,19 +1859,21 @@ internal class FmpInstitutional13FDatesResponseDto
 
 internal class FmpInstitutional13FExtractResponseDto
 {
-    public string? Cusip { get; set; }
+    // FMP names the CUSIP field "securityCusip" on this endpoint.
+    public string? SecurityCusip { get; set; }
     public string? Symbol { get; set; }
     public string? NameOfIssuer { get; set; }
     public long? Shares { get; set; }
-    // FMP returns value in thousands of USD — the mapper multiplies by 1000.
+    // FMP returns value in whole USD on this endpoint (NOT thousands as the blueprint document claimed).
     public long? Value { get; set; }
     public string? PutCallShare { get; set; }
+    // The fields below are not returned by /extract — they live on /extract-analytics/holder.
+    // Kept here for forward-compat if FMP enriches /extract later.
     public decimal? Weight { get; set; }
     public decimal? LastWeight { get; set; }
     public decimal? ChangeInWeight { get; set; }
     public bool? IsNew { get; set; }
     public bool? IsSoldOut { get; set; }
-    // Premium-gated fields below — FMP returns null on non-premium tier.
     public string? FirstAdded { get; set; }
     public decimal? HoldingPeriod { get; set; }
     public decimal? Ownership { get; set; }
@@ -1882,20 +1882,23 @@ internal class FmpInstitutional13FExtractResponseDto
 
 internal class FmpInstitutional13FPerformanceResponseDto
 {
-    public long? PortfolioSize { get; set; }
-    public int? PositionsCount { get; set; }
+    public string? Date { get; set; }
+    // FMP uses confusing names: portfolioSize is actually the count of positions.
+    // The dollar value lives in marketValue.
+    public int? PortfolioSize { get; set; }
+    public long? MarketValue { get; set; }
     public decimal? AverageHoldingPeriod { get; set; }
     public decimal? Turnover { get; set; }
-    public decimal? Performance1Year { get; set; }
-    public decimal? Performance3Year { get; set; }
-    public decimal? Performance5Year { get; set; }
-    public decimal? PerformanceSinceInception { get; set; }
-    public decimal? PerformanceRelativeToSP500Percentage1Year { get; set; }
-    public decimal? PerformanceRelativeToSP500Percentage3Year { get; set; }
-    public decimal? PerformanceRelativeToSP500Percentage5Year { get; set; }
-    public decimal? PerformanceRelativeToSP500PercentageSinceInception { get; set; }
-    public string? LastFilingDate { get; set; }
-    public string? LastQuarter { get; set; }
+    // The percentage versions of performance (the absolute USD versions exist on FMP but we don't store them).
+    public decimal? PerformancePercentage1year { get; set; }
+    public decimal? PerformancePercentage3year { get; set; }
+    public decimal? PerformancePercentage5year { get; set; }
+    public decimal? PerformanceSinceInceptionPercentage { get; set; }
+    // FMP's actual field naming order is "performance{N}yearRelativeToSP500Percentage".
+    public decimal? Performance1yearRelativeToSP500Percentage { get; set; }
+    public decimal? Performance3yearRelativeToSP500Percentage { get; set; }
+    public decimal? Performance5yearRelativeToSP500Percentage { get; set; }
+    public decimal? PerformanceSinceInceptionRelativeToSP500Percentage { get; set; }
 }
 
 internal class FmpInstitutional13FSectorResponseDto
