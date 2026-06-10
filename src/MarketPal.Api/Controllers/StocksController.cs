@@ -51,7 +51,6 @@ public class StocksController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
-    [AllowAnonymous]
     [HttpGet("{ticker}/notable-investors")]
     public async Task<ActionResult<StockNotableInvestorsDto>> GetNotableInvestors(
         string ticker, CancellationToken ct)

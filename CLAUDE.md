@@ -156,11 +156,11 @@ dotnet ef migrations add MigrationName \
 | GET | `/health` | Health check |
 | GET | `/stocks/{ticker}` | Single stock — full detail (Stock + Quote + Profile) |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
-| GET | `/stocks/{ticker}/notable-investors` | Public. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
-| GET | `/notable-investors` | Public. Curated 13F filers list with portfolio size + 1Y performance |
-| GET | `/notable-investors/{slug}` | Public. Detail with performance + latest snapshot (positions + sectors) |
-| GET | `/notable-investors/{slug}/quarters` | Public. Available `(year, quarter)` snapshots for this investor |
-| GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | Public. Snapshot for a specific quarter |
+| GET | `/stocks/{ticker}/notable-investors` | JWT. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
+| GET | `/notable-investors` | JWT. Curated 13F filers list with portfolio size + 1Y performance |
+| GET | `/notable-investors/{slug}` | JWT. Detail with performance + latest snapshot (positions + sectors) |
+| GET | `/notable-investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
+| GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | JWT. Snapshot for a specific quarter |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
 | POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
