@@ -47,11 +47,18 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
 
     public async Task<Dictionary<string, Guid>> GetCusipIdMapAsync(IEnumerable<string> cusips, CancellationToken ct = default)
     {
-        return await _context.Stocks
+        // Dual-class shares (e.g. GOOG/GOOGL) share a CUSIP. Order by Ticker so DistinctBy picks
+        // a stable winner across runs and the FK on InvestorPortfolio doesn't oscillate on resync.
+        var rows = await _context.Stocks
             .AsNoTracking()
             .Where(s => s.Cusip != null && cusips.Contains(s.Cusip))
-            .Select(s => new { s.Cusip, s.Id })
-            .ToDictionaryAsync(s => s.Cusip!, s => s.Id, ct);
+            .OrderBy(s => s.Ticker)
+            .Select(s => new { Cusip = s.Cusip!, s.Id })
+            .ToListAsync(ct);
+
+        return rows
+            .DistinctBy(r => r.Cusip)
+            .ToDictionary(r => r.Cusip, r => r.Id);
     }
 
     public async Task<List<Stock>> SearchAsync(string query, CancellationToken ct = default)
