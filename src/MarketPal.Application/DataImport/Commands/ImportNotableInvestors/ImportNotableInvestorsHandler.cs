@@ -104,11 +104,19 @@ public class ImportNotableInvestorsHandler(
         var portfolio = await fmp.GetInstitutional13FPortfolioAsync(investor.Cik, year, quarter, ct);
         if (portfolio is null || portfolio.Positions.Count == 0) return (0, 0);
 
+        // FMP can report the same CUSIP twice per filing when the fund holds both common stock
+        // and options on the same security. The unique key doesn't include PutCallShare, so we
+        // collapse to one row per CUSIP and keep the largest by value (typically the common position).
+        var positions = portfolio.Positions
+            .GroupBy(p => p.Cusip)
+            .Select(g => g.OrderByDescending(p => p.ValueUsd).First())
+            .ToList();
+
         var existing = await portfolioRepo.GetByInvestorAndQuarterAsync(investor.Id, year, quarter, ct);
         var existingByCusip = existing.ToDictionary(p => p.Cusip);
 
-        var cusips = portfolio.Positions.Select(p => p.Cusip).Distinct().ToList();
-        var symbols = portfolio.Positions
+        var cusips = positions.Select(p => p.Cusip).ToList();
+        var symbols = positions
             .Where(p => !string.IsNullOrWhiteSpace(p.Symbol))
             .Select(p => p.Symbol!)
             .Distinct()
@@ -121,7 +129,7 @@ public class ImportNotableInvestorsHandler(
         var updated = 0;
         var now = DateTime.UtcNow;
 
-        foreach (var position in portfolio.Positions)
+        foreach (var position in positions)
         {
             var stockId = ResolveStockId(position, cusipMap, tickerMap);
 
