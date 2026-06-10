@@ -61,6 +61,9 @@ public static class DependencyInjection
         services.AddScoped<IStripeWebhookEventRepository, StripeWebhookEventRepository>();
 
         services.AddScoped<INotableInvestorRepository, NotableInvestorRepository>();
+        services.AddScoped<IInvestorPortfolioRepository, InvestorPortfolioRepository>();
+        services.AddScoped<IInvestorSectorRepository, InvestorSectorRepository>();
+        services.AddScoped<IInvestorPerformanceRepository, InvestorPerformanceRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
