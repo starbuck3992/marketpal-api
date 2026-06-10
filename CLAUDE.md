@@ -125,6 +125,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `portfolio` | user portfolios (planned) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
+| `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -155,7 +156,14 @@ dotnet ef migrations add MigrationName \
 | GET | `/health` | Health check |
 | GET | `/stocks/{ticker}` | Single stock — full detail (Stock + Quote + Profile) |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
+| GET | `/stocks/{ticker}/notable-investors` | JWT. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
+| GET | `/notable-investors` | JWT. Curated 13F filers list with portfolio size + 1Y performance |
+| GET | `/notable-investors/{slug}` | JWT. Detail with performance + latest snapshot (positions + sectors) |
+| GET | `/notable-investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
+| GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | JWT. Snapshot for a specific quarter |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
+| POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
+| POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
@@ -209,9 +217,13 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - ASP.NET Core Identity + JWT authentication
 - Financials, News, Portfolio, Watchlist domain entities and endpoints
 - Scheduled import via Cloud Run Jobs (currently manual trigger)
+- Scheduled notable-investors sync (manual admin trigger only for now; sync command exists)
 - GitHub Actions CI/CD with Workload Identity Federation
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
+- Automated tests (test projects exist but contain only placeholders; team conventions TBD)
+- Notable investors: derived 13F metrics (`weight`, `lastWeight`, `isNew`, `isSoldOut`, `changeInWeight`) — FMP's `/extract` doesn't supply these on the free tier; would come from `/extract-analytics/holder` or be computed handler-side
+- Notable investors: put/call line items — currently dedupe-collapsed by CUSIP in import (keep largest by value)
 
 ---
 
