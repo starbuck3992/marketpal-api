@@ -11,7 +11,7 @@ public record StockNotableInvestorPositionDto(
     long ValueUsd,
     decimal WeightPct,
     decimal? ChangeQoQPct,
-    bool IsNew,
-    bool IsSoldOut,
+    bool? IsNew,
+    bool? IsSoldOut,
     string? FirstAddedQuarter
 );

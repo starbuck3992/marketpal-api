@@ -2519,10 +2519,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
-                    b.Property<bool>("IsNew")
+                    b.Property<bool?>("IsNew")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("IsSoldOut")
+                    b.Property<bool?>("IsSoldOut")
                         .HasColumnType("boolean");
 
                     b.Property<string>("NameOfIssuer")
@@ -2534,8 +2534,9 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("PutCallShare")
-                        .HasMaxLength(8)
-                        .HasColumnType("character varying(8)");
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
 
                     b.Property<int>("Quarter")
                         .HasColumnType("integer");
@@ -2571,7 +2572,7 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StockId", "Year", "Quarter");
 
-                    b.HasIndex("NotableInvestorId", "Year", "Quarter", "Cusip")
+                    b.HasIndex("NotableInvestorId", "Year", "Quarter", "Cusip", "PutCallShare")
                         .IsUnique();
 
                     b.ToTable("investor_portfolios", "notable");

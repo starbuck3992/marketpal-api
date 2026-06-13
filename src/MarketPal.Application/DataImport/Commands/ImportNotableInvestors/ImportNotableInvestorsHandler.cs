@@ -104,25 +104,23 @@ public class ImportNotableInvestorsHandler(
         var portfolio = await fmp.GetInstitutional13FPortfolioAsync(investor.Cik, year, quarter, ct);
         if (portfolio is null || portfolio.Positions.Count == 0) return (0, 0);
 
-        // FMP can report the same CUSIP twice per filing when the fund holds both common stock
-        // and options on the same security. The unique key doesn't include PutCallShare, so we
-        // collapse to one row per CUSIP and keep the largest by value (typically the common position).
+        // Defense-in-depth dedup. The composite unique key (NotableInvestorId, Year, Quarter,
+        // Cusip, PutCallShare) lets common + put + call coexist, but FMP can still rarely
+        // duplicate within those tuples — keep the largest by value when that happens.
         var positions = portfolio.Positions
-            .GroupBy(p => p.Cusip)
+            .GroupBy(p => (p.Cusip, p.PutCallShare))
             .Select(g => g.OrderByDescending(p => p.ValueUsd).First())
             .ToList();
 
         var existing = await portfolioRepo.GetByInvestorAndQuarterAsync(investor.Id, year, quarter, ct);
-        var existingByCusip = existing.ToDictionary(p => p.Cusip);
+        var existingByKey = existing.ToDictionary(p => (p.Cusip, PutCallShare: p.PutCallShare));
 
-        var cusips = positions.Select(p => p.Cusip).ToList();
         var symbols = positions
             .Where(p => !string.IsNullOrWhiteSpace(p.Symbol))
             .Select(p => p.Symbol!)
             .Distinct()
             .ToList();
 
-        var cusipMap = await stockRepo.GetCusipIdMapAsync(cusips, ct);
         var tickerMap = await stockRepo.GetTickerIdMapAsync(symbols, ct);
 
         var inserted = 0;
@@ -131,9 +129,10 @@ public class ImportNotableInvestorsHandler(
 
         foreach (var position in positions)
         {
-            var stockId = ResolveStockId(position, cusipMap, tickerMap);
+            var key = (position.Cusip, position.PutCallShare);
+            var stockId = ResolveStockId(position, tickerMap);
 
-            if (existingByCusip.TryGetValue(position.Cusip, out var entity))
+            if (existingByKey.TryGetValue(key, out var entity))
             {
                 updated++;
             }
@@ -206,21 +205,10 @@ public class ImportNotableInvestorsHandler(
 
     private static Guid? ResolveStockId(
         FmpInstitutional13FPortfolioPositionData position,
-        Dictionary<string, Guid> cusipMap,
         Dictionary<string, Guid> tickerMap)
     {
-        if (cusipMap.TryGetValue(position.Cusip, out var byCusip))
-        {
-            return byCusip;
-        }
-
-        if (!string.IsNullOrWhiteSpace(position.Symbol)
-            && tickerMap.TryGetValue(position.Symbol.ToUpper(), out var byTicker))
-        {
-            return byTicker;
-        }
-
-        return null;
+        if (string.IsNullOrWhiteSpace(position.Symbol)) return null;
+        return tickerMap.TryGetValue(position.Symbol.ToUpper(), out var id) ? id : null;
     }
 
     private static InvestorPortfolio NewPosition(
@@ -234,6 +222,7 @@ public class ImportNotableInvestorsHandler(
             Year = year,
             Quarter = quarter,
             Cusip = source.Cusip,
+            PutCallShare = source.PutCallShare,
             NameOfIssuer = source.NameOfIssuer,
             CreatedAt = now
         };
@@ -252,10 +241,13 @@ public class ImportNotableInvestorsHandler(
         target.ValueUsd = source.ValueUsd;
         target.PutCallShare = source.PutCallShare;
         target.WeightPct = source.WeightPct;
-        target.ChangeQoQPct = source.ChangeQoQPct;
-        target.IsNew = source.IsNew;
-        target.IsSoldOut = source.IsSoldOut;
-        target.FirstAddedQuarter = source.FirstAddedQuarter;
+        // Derived metrics (ChangeQoQPct / IsNew / IsSoldOut / FirstAddedQuarter) aren't computed
+        // from /extract alone — they'd require a separate per-symbol enrichment pass against
+        // /extract-analytics/holder. Leave at "unknown".
+        target.ChangeQoQPct = null;
+        target.IsNew = null;
+        target.IsSoldOut = null;
+        target.FirstAddedQuarter = null;
         target.UpdatedAt = now;
     }
 

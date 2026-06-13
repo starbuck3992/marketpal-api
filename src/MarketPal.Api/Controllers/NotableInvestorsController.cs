@@ -14,6 +14,9 @@ namespace MarketPal.Api.Controllers;
 [Route("notable-investors")]
 public class NotableInvestorsController(ISender sender) : ControllerBase
 {
+    private const int DefaultPortfolioLimit = 50;
+    private const int MaxPortfolioLimit = 500;
+
     [HttpGet]
     public async Task<ActionResult<List<NotableInvestorListItemDto>>> GetAll(CancellationToken ct)
     {
@@ -42,9 +45,20 @@ public class NotableInvestorsController(ISender sender) : ControllerBase
         string slug,
         [FromQuery] int year,
         [FromQuery] int quarter,
+        [FromQuery] int? page,
+        [FromQuery] int? limit,
         CancellationToken ct)
     {
-        var result = await sender.Send(new GetNotableInvestorPortfolioQuery(slug, year, quarter), ct);
+        var effectivePage = page ?? 0;
+        var effectiveLimit = limit ?? DefaultPortfolioLimit;
+
+        if (effectivePage < 0)
+            return BadRequest("'page' must be 0 or greater.");
+        if (effectiveLimit < 1 || effectiveLimit > MaxPortfolioLimit)
+            return BadRequest($"'limit' must be between 1 and {MaxPortfolioLimit}.");
+
+        var result = await sender.Send(
+            new GetNotableInvestorPortfolioQuery(slug, year, quarter, effectivePage, effectiveLimit), ct);
 
         return result.Outcome switch
         {

@@ -15,7 +15,7 @@ public class InvestorPortfolioConfiguration : IEntityTypeConfiguration<InvestorP
         builder.Property(e => e.Cusip).IsRequired().HasMaxLength(16);
         builder.Property(e => e.Symbol).HasMaxLength(20);
         builder.Property(e => e.NameOfIssuer).IsRequired().HasMaxLength(256);
-        builder.Property(e => e.PutCallShare).HasMaxLength(8);
+        builder.Property(e => e.PutCallShare).IsRequired().HasMaxLength(12);
         builder.Property(e => e.FirstAddedQuarter).HasMaxLength(8);
 
         builder.Property(e => e.WeightPct).HasPrecision(18, 6);
@@ -24,7 +24,7 @@ public class InvestorPortfolioConfiguration : IEntityTypeConfiguration<InvestorP
         builder.HasIndex(e => new { e.NotableInvestorId, e.Year, e.Quarter });
         builder.HasIndex(e => new { e.Cusip, e.Year, e.Quarter });
         builder.HasIndex(e => new { e.StockId, e.Year, e.Quarter });
-        builder.HasIndex(e => new { e.NotableInvestorId, e.Year, e.Quarter, e.Cusip }).IsUnique();
+        builder.HasIndex(e => new { e.NotableInvestorId, e.Year, e.Quarter, e.Cusip, e.PutCallShare }).IsUnique();
 
         builder.HasOne(e => e.Stock)
             .WithMany()

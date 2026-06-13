@@ -23,7 +23,7 @@ public class GetStockNotableInvestorsHandler(
         var positions = await portfolioRepo.GetForStockAsync(stockId, ticker, year, quarter, ct);
 
         var investors = positions
-            .Where(p => !p.IsSoldOut && p.NotableInvestor is not null)
+            .Where(p => p.NotableInvestor is not null)
             .Select(p => new StockNotableInvestorPositionDto(
                 Slug: p.NotableInvestor!.Slug,
                 Name: p.NotableInvestor.Name,
