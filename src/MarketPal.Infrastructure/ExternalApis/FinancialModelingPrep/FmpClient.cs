@@ -721,7 +721,7 @@ public class FmpClient : IFmpClient
             var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FExtractResponseDto>>(ct);
             if (items is null || items.Count == 0) return null;
 
-            var positions = items
+            var rawPositions = items
                 .Where(r => !string.IsNullOrWhiteSpace(r.SecurityCusip))
                 .Select(r => new FmpInstitutional13FPortfolioPositionData(
                     Cusip: r.SecurityCusip!,
@@ -729,14 +729,23 @@ public class FmpClient : IFmpClient
                     NameOfIssuer: r.NameOfIssuer ?? string.Empty,
                     Shares: r.Shares ?? 0,
                     ValueUsd: r.Value ?? 0,
-                    PutCallShare: NullIfEmpty(r.PutCallShare),
-                    WeightPct: Clamp(r.Weight, 18, 6),
-                    ChangeQoQPct: ClampNullable(r.ChangeInWeight, 18, 6),
-                    IsNew: r.IsNew ?? false,
-                    IsSoldOut: r.IsSoldOut ?? false,
-                    FirstAddedQuarter: NullIfEmpty(r.FirstAdded)
+                    PutCallShare: NormalizePutCallShare(r.PutCallShare),
+                    WeightPct: 0m,                // computed below
+                    ChangeQoQPct: null,           // computed handler-side
+                    IsNew: false,                 // computed handler-side
+                    IsSoldOut: false,             // detection deferred
+                    FirstAddedQuarter: null       // computed handler-side
                 ))
                 .ToList();
+
+            // FMP's /extract endpoint doesn't return per-position weight. Compute it from the
+            // total filing value so the UI has something meaningful to render.
+            var totalValueUsd = rawPositions.Sum(p => p.ValueUsd);
+            var positions = totalValueUsd > 0
+                ? rawPositions
+                    .Select(p => p with { WeightPct = Math.Round((decimal)p.ValueUsd / totalValueUsd * 100m, 6) })
+                    .ToList()
+                : rawPositions;
 
             return new FmpInstitutional13FPortfolioData(
                 Cik: cik,
@@ -1070,6 +1079,15 @@ public class FmpClient : IFmpClient
 
     private static string? NullIfEmpty(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
+
+    // FMP returns "PUT", "CALL", "Share", or empty string on /extract. Normalize empty to
+    // "COMMON" so the field can participate in the composite unique key on InvestorPortfolio.
+    private static string NormalizePutCallShare(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "COMMON";
+        var trimmed = value.Trim().ToUpperInvariant();
+        return trimmed == "SHARE" ? "COMMON" : trimmed;
+    }
 
     private static CsvConfiguration CreateCsvConfig() => new(CultureInfo.InvariantCulture)
     {
