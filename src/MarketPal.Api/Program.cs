@@ -120,4 +120,6 @@ app.MapGet("/health", () =>
     .WithName("Health")
     .AllowAnonymous();
 
+app.MapGet("/exception-test", () => { throw new Exception("Sentry test exception"); });
+
 app.Run();
