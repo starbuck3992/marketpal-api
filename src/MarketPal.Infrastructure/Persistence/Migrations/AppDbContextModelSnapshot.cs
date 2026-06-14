@@ -2778,8 +2778,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("UsageType")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<Guid?>("UserId")
                         .HasColumnType("uuid");
