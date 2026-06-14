@@ -23,6 +23,7 @@ public class KeyMetricsTtmRepository : RepositoryBase<KeyMetricsTtm>, IKeyMetric
     public async Task<List<KeyMetricsTtm>> GetByStockIdsAsync(List<Guid> stockIds, CancellationToken ct = default)
     {
         return await _context.KeyMetricsTtm
+            .AsNoTracking()
             .Where(k => stockIds.Contains(k.StockId))
             .ToListAsync(ct);
     }
