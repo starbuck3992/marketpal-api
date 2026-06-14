@@ -26,10 +26,12 @@ public class GetNotableInvestorPortfolioHandler(
                 GetNotableInvestorPortfolioOutcome.NotFound, null);
         }
 
-        var positions = await portfolioRepo.GetSnapshotAsync(investor.Id, request.Year, request.Quarter, ct);
+        var skip = request.Page * request.Limit;
+        var (positions, totalPositions) = await portfolioRepo.GetSnapshotAsync(
+            investor.Id, request.Year, request.Quarter, skip, request.Limit, ct);
         var sectors = await sectorRepo.GetSnapshotAsync(investor.Id, request.Year, request.Quarter, ct);
 
-        if (positions.Count == 0 && sectors.Count == 0)
+        if (totalPositions == 0 && sectors.Count == 0)
         {
             return new GetNotableInvestorPortfolioResult(
                 GetNotableInvestorPortfolioOutcome.NotFound, null);
@@ -38,6 +40,7 @@ public class GetNotableInvestorPortfolioHandler(
         var snapshot = new PortfolioSnapshotDto(
             Year: request.Year,
             Quarter: request.Quarter,
+            TotalPositions: totalPositions,
             Positions: positions.Select(NotableMapper.ToPositionDto).ToList(),
             Sectors: sectors.Select(NotableMapper.ToSectorDto).ToList()
         );
