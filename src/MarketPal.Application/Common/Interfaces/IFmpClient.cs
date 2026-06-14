@@ -63,4 +63,16 @@ public interface IFmpClient
 
     Task<FmpPriceTargetConsensusData?> GetPriceTargetConsensusAsync(
         string symbol, CancellationToken ct = default);
+
+    Task<List<FmpInstitutional13FDateData>> GetInstitutional13FDatesAsync(
+        string cik, CancellationToken ct = default);
+
+    Task<FmpInstitutional13FPortfolioData?> GetInstitutional13FPortfolioAsync(
+        string cik, int year, int quarter, CancellationToken ct = default);
+
+    Task<FmpInstitutional13FPerformanceData?> GetInstitutional13FPerformanceAsync(
+        string cik, CancellationToken ct = default);
+
+    Task<List<FmpInstitutional13FSectorData>> GetInstitutional13FSectorsAsync(
+        string cik, int year, int quarter, CancellationToken ct = default);
 }

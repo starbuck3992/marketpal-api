@@ -23,6 +23,7 @@ public class RatiosTtmRepository : RepositoryBase<RatiosTtm>, IRatiosTtmReposito
     public async Task<List<RatiosTtm>> GetByStockIdsAsync(List<Guid> stockIds, CancellationToken ct = default)
     {
         return await _context.RatiosTtm
+            .AsNoTracking()
             .Where(r => stockIds.Contains(r.StockId))
             .ToListAsync(ct);
     }

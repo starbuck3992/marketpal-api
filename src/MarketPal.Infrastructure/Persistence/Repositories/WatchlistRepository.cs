@@ -70,6 +70,27 @@ public class WatchlistRepository : RepositoryBase<Domain.Watchlist.Watchlist>, I
             .ToListAsync(ct);
     }
 
+    public async Task<List<WatchlistStock>> GetStocksWithDetailsAsync(
+        Guid watchlistId, CancellationToken ct = default)
+    {
+        return await _context.WatchlistStocks
+            .AsNoTracking()
+            .Include(ws => ws.Stock)
+            .Where(ws => ws.WatchlistId == watchlistId)
+            .OrderBy(ws => ws.CreatedAt)
+            .ToListAsync(ct);
+    }
+
+    public async Task<WatchlistStock?> GetWatchlistStockAsync(
+        Guid watchlistId, Guid stockId, CancellationToken ct = default)
+    {
+        // Tracked (no AsNoTracking) — the update handler mutates this and calls SaveChanges.
+        // Stock is included so the handler can return the ticker in its response DTO.
+        return await _context.WatchlistStocks
+            .Include(ws => ws.Stock)
+            .SingleOrDefaultAsync(ws => ws.WatchlistId == watchlistId && ws.StockId == stockId, ct);
+    }
+
     public async Task<HashSet<Guid>> GetExistingStockIdsAsync(
         Guid watchlistId, List<Guid> stockIds, CancellationToken ct = default)
     {
