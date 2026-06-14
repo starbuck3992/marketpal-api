@@ -1,12 +1,9 @@
-using System.Security.Claims;
-using MarketPal.Application.Common;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.GetStocksByTickers;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MarketPal.Application.Notable.Dtos;
 using MarketPal.Application.Notable.Queries.GetStockNotableInvestors;
-using MarketPal.Application.Usage.Commands.RecordUsageEvent;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,12 +39,9 @@ public class StocksController(ISender sender) : ControllerBase
     [HttpGet("{ticker}")]
     public async Task<ActionResult<StockDetailDto>> GetByTicker(string ticker, CancellationToken ct)
     {
-        if (!TryGetUserId(out var userId)) return Unauthorized();
-
         var result = await sender.Send(new GetStockByTickerQuery(ticker), ct);
         if (result is null) return NotFound();
 
-        await sender.Send(new RecordUsageEventCommand(userId, UsageTypes.GetStockById, result.Id), ct);
         return Ok(result);
     }
 
@@ -58,11 +52,5 @@ public class StocksController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetStockNotableInvestorsQuery(ticker), ct);
         if (result is null) return NotFound();
         return Ok(result);
-    }
-
-    private bool TryGetUserId(out Guid userId)
-    {
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        return Guid.TryParse(claim, out userId);
     }
 }
