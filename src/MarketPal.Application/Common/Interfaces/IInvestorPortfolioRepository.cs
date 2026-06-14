@@ -8,9 +8,9 @@ public interface IInvestorPortfolioRepository : IRepository<InvestorPortfolio>
     Task<List<InvestorPortfolio>> GetByInvestorAndQuarterAsync(
         Guid notableInvestorId, int year, int quarter, CancellationToken ct = default);
 
-    // NO-TRACKING — positions for a specific (investor, year, quarter) snapshot.
-    Task<List<InvestorPortfolio>> GetSnapshotAsync(
-        Guid notableInvestorId, int year, int quarter, CancellationToken ct = default);
+    // NO-TRACKING — paginated positions slice ordered by ValueUsd desc, plus total count.
+    Task<(List<InvestorPortfolio> Positions, int Total)> GetSnapshotAsync(
+        Guid notableInvestorId, int year, int quarter, int skip, int take, CancellationToken ct = default);
 
     // NO-TRACKING — distinct (year, quarter) values for which we have any positions for this investor.
     Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(

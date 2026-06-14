@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Notable.Queries.GetNotableInvestorPortfolio;
 
-public record GetNotableInvestorPortfolioQuery(string Slug, int Year, int Quarter)
+public record GetNotableInvestorPortfolioQuery(string Slug, int Year, int Quarter, int Page, int Limit)
     : IRequest<GetNotableInvestorPortfolioResult>;
 
 public enum GetNotableInvestorPortfolioOutcome

@@ -23,16 +23,24 @@ public class InvestorPortfolioRepository : RepositoryBase<InvestorPortfolio>, II
             .ToListAsync(ct);
     }
 
-    public async Task<List<InvestorPortfolio>> GetSnapshotAsync(
-        Guid notableInvestorId, int year, int quarter, CancellationToken ct = default)
+    public async Task<(List<InvestorPortfolio> Positions, int Total)> GetSnapshotAsync(
+        Guid notableInvestorId, int year, int quarter, int skip, int take, CancellationToken ct = default)
     {
-        return await _context.InvestorPortfolios
+        var baseQuery = _context.InvestorPortfolios
             .AsNoTracking()
             .Where(p => p.NotableInvestorId == notableInvestorId
                         && p.Year == year
-                        && p.Quarter == quarter)
+                        && p.Quarter == quarter);
+
+        var total = await baseQuery.CountAsync(ct);
+
+        var positions = await baseQuery
             .OrderByDescending(p => p.ValueUsd)
+            .Skip(skip)
+            .Take(take)
             .ToListAsync(ct);
+
+        return (positions, total);
     }
 
     public async Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(

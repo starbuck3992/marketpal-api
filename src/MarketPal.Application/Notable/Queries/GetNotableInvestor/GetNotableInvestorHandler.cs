@@ -10,6 +10,8 @@ public class GetNotableInvestorHandler(
     IInvestorSectorRepository sectorRepo)
     : IRequestHandler<GetNotableInvestorQuery, GetNotableInvestorResult>
 {
+    private const int SnapshotPreviewSize = 20;
+
     public async Task<GetNotableInvestorResult> Handle(
         GetNotableInvestorQuery request, CancellationToken ct)
     {
@@ -22,12 +24,14 @@ public class GetNotableInvestorHandler(
         if (latestQuarter is not null)
         {
             var (year, quarter) = latestQuarter.Value;
-            var positions = await portfolioRepo.GetSnapshotAsync(investor.Id, year, quarter, ct);
+            var (positions, totalPositions) = await portfolioRepo.GetSnapshotAsync(
+                investor.Id, year, quarter, skip: 0, take: SnapshotPreviewSize, ct);
             var sectors = await sectorRepo.GetSnapshotAsync(investor.Id, year, quarter, ct);
 
             snapshot = new PortfolioSnapshotDto(
                 Year: year,
                 Quarter: quarter,
+                TotalPositions: totalPositions,
                 Positions: positions.Select(NotableMapper.ToPositionDto).ToList(),
                 Sectors: sectors.Select(NotableMapper.ToSectorDto).ToList()
             );

@@ -20,11 +20,14 @@ public class InvestorPortfolio : BaseEntity
 
     public long Shares { get; set; }
     public long ValueUsd { get; set; }
-    public string? PutCallShare { get; set; }
+    // "COMMON" for ordinary shares; "PUT" or "CALL" for option positions. Part of the composite
+    // unique key so a holder can report common + put + call on the same CUSIP in the same filing.
+    public required string PutCallShare { get; set; }
 
     public decimal WeightPct { get; set; }
     public decimal? ChangeQoQPct { get; set; }
-    public bool IsNew { get; set; }
-    public bool IsSoldOut { get; set; }
+    // IsNew / IsSoldOut are nullable: null means "not computed" rather than a definitive answer.
+    public bool? IsNew { get; set; }
+    public bool? IsSoldOut { get; set; }
     public string? FirstAddedQuarter { get; set; }
 }
