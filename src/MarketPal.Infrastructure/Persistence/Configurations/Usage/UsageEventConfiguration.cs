@@ -12,15 +12,17 @@ public class UsageEventConfiguration : IEntityTypeConfiguration<UsageEvent>
 
         builder.HasKey(e => e.Id);
 
+        // Holds the request route template written by UsageLoggingMiddleware,
+        // e.g. "GET /stocks/{ticker}/revenue-geographic-segmentation" — wider than a short
+        // semantic name so long route templates fit.
         builder.Property(e => e.UsageType)
             .IsRequired()
-            .HasMaxLength(50);
+            .HasMaxLength(200);
 
         // "What did user X do recently?"
         builder.HasIndex(e => new { e.UserId, e.CreatedAt });
 
-        // "When was target Y last touched / how often?" — UsageType leads because it's the most selective filter
-        // when querying e.g. all GetStockById hits for a stock.
+        // "How often is endpoint Z called, over time?" — UsageType leads as the most selective filter.
         builder.HasIndex(e => new { e.UsageType, e.TargetId, e.CreatedAt });
     }
 }

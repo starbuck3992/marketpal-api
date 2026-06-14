@@ -1,5 +1,6 @@
 using System.Text;
 using MarketPal.Api.Binders;
+using MarketPal.Api.Middleware;
 using MarketPal.Application;
 using MarketPal.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -7,6 +8,11 @@ using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Error + performance monitoring. Reads the "Sentry" config section (DSN comes from the
+// Sentry__Dsn secret per environment). With no DSN configured the SDK is a no-op, so local
+// dev and any environment without the secret run unaffected.
+builder.WebHost.UseSentry();
 
 builder.Services.AddControllers(options =>
 {
@@ -104,11 +110,16 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Records a usage_events row per served API request (after auth so the user is known).
+app.UseMiddleware<UsageLoggingMiddleware>();
+
 app.MapControllers();
 
 app.MapGet("/health", () =>
         Results.Ok(new { status = "healthy", service = "marketpal-api", timestamp = DateTime.UtcNow }))
     .WithName("Health")
     .AllowAnonymous();
+
+app.MapGet("/exception-test", () => { throw new Exception("Sentry test exception"); });
 
 app.Run();
