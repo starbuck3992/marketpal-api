@@ -47,7 +47,8 @@ steps:
         Stripe__Tiers__Tier2__PriceId=stripe-tier-2-price-id:latest,
         Stripe__Tiers__Tier3__PriceId=stripe-tier-3-price-id:latest,
         Stripe__Portal__DefaultConfigId=stripe-portal-default-config-id:latest,
-        Stripe__Portal__PatreonConfigId=stripe-portal-patreon-config-id:latest
+        Stripe__Portal__PatreonConfigId=stripe-portal-patreon-config-id:latest,
+        Sentry__Dsn=sentry-dsn:latest
       - '--add-cloudsql-instances'
       - '${_CLOUD_SQL_INSTANCE}'
 

@@ -9,6 +9,11 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Error + performance monitoring. Reads the "Sentry" config section (DSN comes from the
+// Sentry__Dsn secret per environment). With no DSN configured the SDK is a no-op, so local
+// dev and any environment without the secret run unaffected.
+builder.WebHost.UseSentry();
+
 builder.Services.AddControllers(options =>
 {
     options.ModelBinderProviders.Insert(0, new CommaSeparatedArrayModelBinderProvider());
