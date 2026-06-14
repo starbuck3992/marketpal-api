@@ -1,5 +1,6 @@
 using System.Text;
 using MarketPal.Api.Binders;
+using MarketPal.Api.Middleware;
 using MarketPal.Application;
 using MarketPal.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -103,6 +104,9 @@ app.MapScalarApiReference();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Records a usage_events row per served API request (after auth so the user is known).
+app.UseMiddleware<UsageLoggingMiddleware>();
 
 app.MapControllers();
 
