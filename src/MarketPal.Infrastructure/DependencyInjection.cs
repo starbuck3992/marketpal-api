@@ -53,6 +53,9 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 
+        services.AddScoped<IPortfolioRepository, PortfolioRepository>();
+        services.AddScoped<IAiSummaryRepository, AiSummaryRepository>();
+
         services.AddScoped<IReportRepository, ReportRepository>();
 
         services.AddScoped<IUsageEventRepository, UsageEventRepository>();
