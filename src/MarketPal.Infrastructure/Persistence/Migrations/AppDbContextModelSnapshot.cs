@@ -22,6 +22,68 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MarketPal.Domain.Ai.AiSummary", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SummaryType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TargetKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SummaryType", "TargetKey")
+                        .IsUnique();
+
+                    b.ToTable("ai_summaries", "ai");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Ai.AiSummaryUnlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AiSummaryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AiSummaryId");
+
+                    b.HasIndex("UserId", "AiSummaryId")
+                        .IsUnique();
+
+                    b.ToTable("ai_summary_unlocks", "ai");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Auth.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2717,6 +2779,34 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("notable_investors", "notable");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Portfolio.PortfolioHolding", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId");
+
+                    b.HasIndex("UserId", "StockId")
+                        .IsUnique();
+
+                    b.ToTable("portfolio_holdings", "portfolio");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Reports.Report", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2868,6 +2958,23 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("watchlist_stocks", "watchlist");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Ai.AiSummaryUnlock", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Ai.AiSummary", "AiSummary")
+                        .WithMany()
+                        .HasForeignKey("AiSummaryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketPal.Domain.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AiSummary");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Billing.Subscription", b =>
@@ -3095,6 +3202,23 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("NotableInvestor");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Portfolio.PortfolioHolding", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany()
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketPal.Domain.Auth.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Reports.Report", b =>
