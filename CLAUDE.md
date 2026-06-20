@@ -122,10 +122,11 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `market` | stocks, stock_quotes, company_profiles |
 | `financials` | income statements, balance sheets (planned) |
 | `news` | articles, sentiment (planned) |
-| `portfolio` | user portfolios (planned) |
+| `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
 | `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
+| `ai` | shared AI summaries (generated once per event, e.g. earnings) + per-user unlock records |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -161,6 +162,13 @@ dotnet ef migrations add MigrationName \
 | GET | `/notable-investors/{slug}` | JWT. Detail with performance + latest snapshot (positions + sectors) |
 | GET | `/notable-investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
 | GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | JWT. Snapshot for a specific quarter |
+| GET | `/portfolio` | JWT. The user's holdings (tickers only) |
+| POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
+| DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
+| GET | `/portfolio/earnings?tickers=&page=&limit=` | JWT. Paged portfolio earnings (all history + 14d ahead, newest first; optional ticker filter). Returns `{ totalCount, items }` |
+| GET | `/portfolio/earnings/highlights?limit=` | JWT. Slim recent-earnings list for the dashboard |
+| POST | `/earnings/summary` | JWT. Generate/unlock the AI earnings summary `{ stockId, date }` — spends tokens; `402` if insufficient |
+| GET | `/earnings/summary?stockId=&date=` | JWT. Read an already-unlocked earnings summary (free) |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
 | POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
