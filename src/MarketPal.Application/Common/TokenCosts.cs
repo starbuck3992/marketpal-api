@@ -15,4 +15,10 @@ namespace MarketPal.Application.Common;
 public static class TokenCosts
 {
     public const int GenerateWatchlistWeekly = 40;
+
+    /// <summary>
+    /// Cost to unlock one earnings AI summary. Charged per user on first access (generation OR
+    /// unlocking an already-cached summary); the same user's later views are free.
+    /// </summary>
+    public const int EarningsSummary = 15;
 }
