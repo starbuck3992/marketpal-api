@@ -1,0 +1,216 @@
+using System.Text.Json;
+using MarketPal.Application.Ai.Dtos;
+using MarketPal.Application.Common;
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Financials.Helpers;
+using MarketPal.Domain.Ai;
+using MarketPal.Domain.Financials;
+using MediatR;
+
+namespace MarketPal.Application.Ai.Commands.GetOrGenerateInsiderSummary;
+
+public class GetOrGenerateInsiderSummaryHandler(
+    IInsiderTradeRepository insiderTradeRepository,
+    IAiSummaryRepository aiSummaryRepository,
+    IUserRepository userRepository,
+    IAnthropicClient anthropicClient)
+    : IRequestHandler<GetOrGenerateInsiderSummaryCommand, GetOrGenerateInsiderSummaryResult>
+{
+    private const int Cost = TokenCosts.InsiderSummary;
+
+    // The summary unit: the stock's insider activity in the 90 days up to (and including) the anchor
+    // trade's transaction date. The window only ever looks backward, so it's closed and deterministic
+    // → safe to cache. Keyed on (stockId, transactionDate), so all of a stock's trades on the same day
+    // share one summary.
+    private const int WindowDays = 90;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public async Task<GetOrGenerateInsiderSummaryResult> Handle(
+        GetOrGenerateInsiderSummaryCommand request, CancellationToken ct)
+    {
+        // 1. The insider trade (the anchor) must exist. The id is the API handle; the cache is keyed on
+        //    the stable (stockId, transactionDate) so all same-day trades resolve to one summary.
+        var anchor = await insiderTradeRepository.GetByIdWithStockAsync(request.InsiderTradeId, ct);
+        if (anchor is null)
+            return new GetOrGenerateInsiderSummaryResult(GetOrGenerateInsiderSummaryOutcome.NotFound);
+
+        var anchorDate = DateOnly.FromDateTime(anchor.TransactionDate);
+        var targetKey = TargetKey(anchor.StockId, anchorDate);
+        var existing = await aiSummaryRepository.FindAsync(AiSummaryTypes.Insider, targetKey, ct);
+
+        // 2. Already unlocked by this user → free.
+        if (existing is not null && await aiSummaryRepository.IsUnlockedAsync(request.UserId, existing.Id, ct))
+            return new GetOrGenerateInsiderSummaryResult(
+                GetOrGenerateInsiderSummaryOutcome.AlreadyUnlocked, Deserialize(existing.Content));
+
+        // 3. Charge the piece price (covers both unlock-cached and generate-new).
+        if (!await userRepository.TryDebitTokensAsync(request.UserId, Cost, ct))
+        {
+            var user = await userRepository.GetByIdAsync(request.UserId, ct);
+            return new GetOrGenerateInsiderSummaryResult(
+                GetOrGenerateInsiderSummaryOutcome.InsufficientTokens,
+                CurrentBalance: user?.TokenBalance ?? 0,
+                RequiredAmount: Cost);
+        }
+
+        try
+        {
+            var now = DateTime.UtcNow;
+
+            // 3a. Cache hit, not yet unlocked for this user → just record the unlock (no AI cost to us).
+            if (existing is not null)
+            {
+                aiSummaryRepository.AddUnlock(new AiSummaryUnlock
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = request.UserId,
+                    AiSummaryId = existing.Id,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+                await aiSummaryRepository.SaveChangesAsync(ct);
+
+                return new GetOrGenerateInsiderSummaryResult(
+                    GetOrGenerateInsiderSummaryOutcome.Unlocked, Deserialize(existing.Content));
+            }
+
+            // 3b. Cache miss → gather the windowed activity, call Claude, persist shared summary + this user's unlock.
+            var content = await GenerateAsync(anchor, anchorDate, ct);
+
+            var summary = new AiSummary
+            {
+                Id = Guid.NewGuid(),
+                SummaryType = AiSummaryTypes.Insider,
+                TargetKey = targetKey,
+                Content = JsonSerializer.Serialize(content, JsonOptions),
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            aiSummaryRepository.AddSummary(summary);
+            aiSummaryRepository.AddUnlock(new AiSummaryUnlock
+            {
+                Id = Guid.NewGuid(),
+                UserId = request.UserId,
+                AiSummaryId = summary.Id,
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            await aiSummaryRepository.SaveChangesAsync(ct);
+
+            return new GetOrGenerateInsiderSummaryResult(
+                GetOrGenerateInsiderSummaryOutcome.Generated, content);
+        }
+        catch
+        {
+            // Refund on any failure after the debit. CancellationToken.None so the refund lands even if
+            // the caller cancelled. (A rare concurrent first-generation can hit the unique
+            // (SummaryType, TargetKey) constraint here → that user is refunded and can retry, which
+            // then takes the cache-hit path.)
+            await userRepository.AddTokensAsync(request.UserId, Cost, CancellationToken.None);
+            throw;
+        }
+    }
+
+    private static string TargetKey(Guid stockId, DateOnly date) => $"{stockId}:{date:yyyy-MM-dd}";
+
+    private InsiderSummaryContentDto Deserialize(string content) =>
+        JsonSerializer.Deserialize<InsiderSummaryContentDto>(content, JsonOptions)
+        ?? throw new InvalidOperationException("Failed to deserialize stored insider summary.");
+
+    // ── AI generation ────────────────────────────────────────────────────
+
+    private async Task<InsiderSummaryContentDto> GenerateAsync(
+        InsiderTrade anchor, DateOnly anchorDate, CancellationToken ct)
+    {
+        // Window covers the full anchor day: [anchorDate-90d 00:00, anchorDate 23:59:59.9999999] UTC,
+        // so every same-day trade is included and nothing in the future leaks in.
+        var fromUtc = anchorDate.AddDays(-WindowDays).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var toUtc = anchorDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+
+        var trades = await insiderTradeRepository.GetByStockIdAsync(anchor.StockId, fromUtc, toUtc, ct);
+
+        var enriched = trades
+            .Select(t => new
+            {
+                transactionDate = t.TransactionDate.ToString("yyyy-MM-dd"),
+                insider = t.ReportingName,
+                role = t.TypeOfOwner,
+                category = InsiderTradeClassifier.GetCategory(t.TransactionType),
+                sentiment = InsiderTradeClassifier.GetSentiment(t.TransactionType),
+                acquisitionOrDisposition = t.AcquisitionOrDisposition,
+                shares = t.SecuritiesTransacted,
+                price = t.Price,
+                value = InsiderTradeClassifier.GetTransactionValue(t.SecuritiesTransacted, t.Price),
+                pctOfHoldings = InsiderTradeClassifier.GetPercentageOfHoldings(
+                    t.SecuritiesTransacted, t.SecuritiesOwned, t.AcquisitionOrDisposition)
+            })
+            .OrderByDescending(t => t.value)
+            .ToList();
+
+        var buyValue = enriched
+            .Where(t => t.sentiment == InsiderTradeClassifier.SentimentBullish)
+            .Sum(t => t.value);
+        var sellValue = enriched
+            .Where(t => t.sentiment == InsiderTradeClassifier.SentimentBearish)
+            .Sum(t => t.value);
+
+        var userPayload = new
+        {
+            ticker = anchor.Stock.Ticker,
+            companyName = anchor.Stock.Name,
+            window = new
+            {
+                from = fromUtc.ToString("yyyy-MM-dd"),
+                to = anchorDate.ToString("yyyy-MM-dd"),
+                days = WindowDays
+            },
+            aggregates = new
+            {
+                tradeCount = enriched.Count,
+                distinctInsiders = trades.Select(t => t.ReportingName).Distinct().Count(),
+                openMarketBuyValue = buyValue,
+                openMarketSellValue = sellValue,
+                netOpenMarketValue = buyValue - sellValue
+            },
+            trades = enriched
+        };
+
+        const string systemPrompt =
+            "You are a financial analyst writing a concise insider-activity summary for retail investors. " +
+            "You receive one company's insider transactions over a ~90-day window ending on an anchor date " +
+            "(open-market buys/sells, option exercises, awards, gifts), each with the insider, role, value, " +
+            "and % of their holdings, plus aggregate open-market buy/sell totals. Produce:\n" +
+            "- summary: 3-5 sentences on what insiders did over the window and what it signals. Cite the " +
+            "biggest transactions and the net open-market buy/sell balance. No hype.\n" +
+            "- highlights: the few most significant transactions or patterns (who, what, how much).\n" +
+            "- pros: concrete bullish signals from this activity (e.g. cluster of open-market buys).\n" +
+            "- cons: concrete bearish signals / caveats (e.g. heavy selling, or activity that's just option " +
+            "exercises and awards rather than conviction buys).\n" +
+            "- sentiment: \"Bullish\" | \"Bearish\" | \"Neutral\" based on the net open-market signal. Treat " +
+            "option exercises, awards, and gifts as neutral, not conviction trades.\n" +
+            "Be factual and specific. If activity is thin, say so rather than inventing. Output via the submit_summary tool.";
+
+        var inputSchema = new
+        {
+            type = "object",
+            properties = new
+            {
+                summary = new { type = "string" },
+                highlights = new { type = "array", items = new { type = "string" } },
+                pros = new { type = "array", items = new { type = "string" } },
+                cons = new { type = "array", items = new { type = "string" } },
+                sentiment = new { type = "string", @enum = new[] { "Bullish", "Bearish", "Neutral" } }
+            },
+            required = new[] { "summary", "highlights", "pros", "cons", "sentiment" }
+        };
+
+        return await anthropicClient.GenerateStructuredAsync<InsiderSummaryContentDto>(
+            systemPrompt: systemPrompt,
+            userMessage: JsonSerializer.Serialize(userPayload, JsonOptions),
+            toolName: "submit_summary",
+            toolDescription: "Submit the structured insider-activity summary.",
+            inputSchema: inputSchema,
+            ct: ct);
+    }
+}
