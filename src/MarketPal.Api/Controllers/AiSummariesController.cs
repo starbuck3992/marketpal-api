@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using MarketPal.Application.Ai.Commands.GetOrGenerateEarningsSummary;
+using MarketPal.Application.Ai.Commands.GetOrGenerateInsiderSummary;
 using MarketPal.Application.Ai.Queries.GetEarningsSummary;
+using MarketPal.Application.Ai.Queries.GetInsiderSummary;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -58,6 +60,47 @@ public class AiSummariesController(ISender sender) : ControllerBase
         if (!TryGetUserId(out var userId)) return Unauthorized();
 
         var result = await sender.Send(new GetEarningsSummaryQuery(userId, earningsId), ct);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    // ── Insider ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Unlock (and, on the first request across all users, generate) the AI summary for a stock's
+    /// insider activity in the 90 days up to this trade's transaction date. Charges tokens unless the
+    /// caller already unlocked it. `insiderTradeId` is the insider trade row id from the dashboard
+    /// insider list — use a freshly-fetched id. All same-day trades for the stock share one summary.
+    /// </summary>
+    [HttpPost("insider/{insiderTradeId:guid}/summary")]
+    public async Task<IActionResult> GenerateInsiderSummary(Guid insiderTradeId, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(new GetOrGenerateInsiderSummaryCommand(userId, insiderTradeId), ct);
+
+        return result.Outcome switch
+        {
+            GetOrGenerateInsiderSummaryOutcome.Generated => Ok(result.Summary),
+            GetOrGenerateInsiderSummaryOutcome.Unlocked => Ok(result.Summary),
+            GetOrGenerateInsiderSummaryOutcome.AlreadyUnlocked => Ok(result.Summary),
+            GetOrGenerateInsiderSummaryOutcome.NotFound => NotFound(),
+            GetOrGenerateInsiderSummaryOutcome.InsufficientTokens =>
+                StatusCode(StatusCodes.Status402PaymentRequired,
+                    new { balance = result.CurrentBalance, required = result.RequiredAmount }),
+            _ => StatusCode(500)
+        };
+    }
+
+    /// <summary>
+    /// Free read of an insider-activity summary the caller has already unlocked. 404 if it doesn't
+    /// exist or the caller hasn't unlocked it (FE then offers the POST to unlock).
+    /// </summary>
+    [HttpGet("insider/{insiderTradeId:guid}/summary")]
+    public async Task<IActionResult> GetInsiderSummary(Guid insiderTradeId, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(new GetInsiderSummaryQuery(userId, insiderTradeId), ct);
         return result is null ? NotFound() : Ok(result);
     }
 
