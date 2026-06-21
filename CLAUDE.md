@@ -126,7 +126,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
 | `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
-| `ai` | shared AI summaries (generated once per event, e.g. earnings) + per-user unlock records |
+| `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity) + per-user unlock records |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -169,6 +169,10 @@ dotnet ef migrations add MigrationName \
 | GET | `/dashboard/earnings/highlights?watchlistId=&limit=` | JWT. Slim recent-earnings strip for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
 | POST | `/ai/earnings/{earningsId}/summary` | JWT. Generate/unlock the AI earnings summary — spends tokens; `402` if insufficient. (One `AiSummariesController` per-section endpoint.) |
 | GET | `/ai/earnings/{earningsId}/summary` | JWT. Read an already-unlocked earnings summary (free) |
+| GET | `/dashboard/insider?watchlistId=&tickers=&page=&limit=` | JWT. Paged insider trades for the dashboard source — portfolio by default, or a watchlist via `watchlistId` (all history, newest filing first; optional ticker filter). `404` if the watchlist isn't the caller's. Returns `{ totalCount, items }` |
+| GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
+| POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
+| GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
 | POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
