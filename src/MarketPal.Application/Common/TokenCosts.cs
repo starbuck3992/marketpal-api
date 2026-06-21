@@ -20,11 +20,11 @@ public static class TokenCosts
     /// Cost to unlock one earnings AI summary. Charged per user on first access (generation OR
     /// unlocking an already-cached summary); the same user's later views are free.
     /// </summary>
-    public const int EarningsSummary = 15;
+    public const int EarningsSummary = 20;
 
     /// <summary>
     /// Cost to unlock one insider-activity AI summary (a stock's insider trades in the 90 days up to
     /// an anchor transaction date). Same per-user-first-access charging as <see cref="EarningsSummary"/>.
     /// </summary>
-    public const int InsiderSummary = 15;
+    public const int InsiderSummary = 20;
 }
