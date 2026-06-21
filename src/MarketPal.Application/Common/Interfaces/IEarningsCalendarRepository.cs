@@ -15,8 +15,8 @@ public interface IEarningsCalendarRepository : IRepository<EarningsCalendar>
     Task<(List<EarningsCalendar> Items, int TotalCount)> GetByStockIdsPagedAsync(
         IEnumerable<Guid> stockIds, DateOnly maxDate, int skip, int take, CancellationToken ct = default);
 
-    /// <summary>A single earnings event by its natural key (StockId, Date), with Stock included.</summary>
-    Task<EarningsCalendar?> GetByStockIdAndDateAsync(Guid stockId, DateOnly date, CancellationToken ct = default);
+    /// <summary>A single earnings event by its row id, with Stock included.</summary>
+    Task<EarningsCalendar?> GetByIdWithStockAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// The most recent <paramref name="limit"/> already-reported (actuals present) earnings across

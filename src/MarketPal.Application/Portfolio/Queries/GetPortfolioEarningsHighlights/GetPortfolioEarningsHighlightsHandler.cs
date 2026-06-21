@@ -31,6 +31,7 @@ public class GetPortfolioEarningsHighlightsHandler(
         var available = await aiSummaryRepository.GetExistingTargetKeysAsync(AiSummaryTypes.Earnings, targetKeys, ct);
 
         return top.Select(e => new DashboardEarningsItemDto(
+            Id: e.Id,
             StockId: e.StockId,
             Ticker: e.Stock.Ticker,
             Date: e.Date,

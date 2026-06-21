@@ -42,6 +42,7 @@ public class GetPortfolioEarningsHandler(
         {
             var key = TargetKey(e.StockId, e.Date);
             return new PortfolioEarningsDto(
+                Id: e.Id,
                 StockId: e.StockId,
                 Ticker: e.Stock.Ticker,
                 CompanyName: e.Stock.Name,

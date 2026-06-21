@@ -24,12 +24,13 @@ public class GetOrGenerateEarningsSummaryHandler(
     public async Task<GetOrGenerateEarningsSummaryResult> Handle(
         GetOrGenerateEarningsSummaryCommand request, CancellationToken ct)
     {
-        // 1. The earnings event must exist.
-        var earnings = await earningsCalendarRepository.GetByStockIdAndDateAsync(request.StockId, request.Date, ct);
+        // 1. The earnings event must exist. (The id is the API handle; the cache is keyed on the
+        //    event's stable natural key (stockId, date), which survives import re-keying.)
+        var earnings = await earningsCalendarRepository.GetByIdWithStockAsync(request.EarningsId, ct);
         if (earnings is null)
             return new GetOrGenerateEarningsSummaryResult(GetOrGenerateEarningsSummaryOutcome.NotFound);
 
-        var targetKey = TargetKey(request.StockId, request.Date);
+        var targetKey = TargetKey(earnings.StockId, earnings.Date);
         var existing = await aiSummaryRepository.FindAsync(AiSummaryTypes.Earnings, targetKey, ct);
 
         // 2. Already unlocked by this user → free.
