@@ -7,4 +7,5 @@ namespace MarketPal.Application.Common;
 public static class AiSummaryTypes
 {
     public const string Earnings = "Earnings";
+    public const string Insider = "Insider";
 }
