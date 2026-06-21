@@ -1,4 +1,4 @@
-namespace MarketPal.Application.Portfolio.Dtos;
+namespace MarketPal.Application.Dashboard.Dtos;
 
 /// <summary>
 /// Slim earnings item for the dashboard "what's worth attention" strip — just enough to render a

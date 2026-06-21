@@ -165,8 +165,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
 | POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
-| GET | `/portfolio/earnings?tickers=&page=&limit=` | JWT. Paged portfolio earnings (all history + 14d ahead, newest first; optional ticker filter). Returns `{ totalCount, items }` |
-| GET | `/portfolio/earnings/highlights?limit=` | JWT. Slim recent-earnings list for the dashboard |
+| GET | `/dashboard/earnings?watchlistId=&tickers=&page=&limit=` | JWT. Paged earnings for the dashboard source — portfolio by default, or a watchlist via `watchlistId` (all history + 14d ahead, newest first; optional ticker filter). `404` if the watchlist isn't the caller's. Returns `{ totalCount, items }` |
+| GET | `/dashboard/earnings/highlights?watchlistId=&limit=` | JWT. Slim recent-earnings strip for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
 | POST | `/ai/earnings/{earningsId}/summary` | JWT. Generate/unlock the AI earnings summary — spends tokens; `402` if insufficient. (One `AiSummariesController` per-section endpoint.) |
 | GET | `/ai/earnings/{earningsId}/summary` | JWT. Read an already-unlocked earnings summary (free) |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
