@@ -5,6 +5,7 @@ namespace MarketPal.Application.Portfolio.Dtos;
 /// row and link to the full earnings/summary view.
 /// </summary>
 public record DashboardEarningsItemDto(
+    Guid Id,
     Guid StockId,
     string Ticker,
     DateOnly Date,

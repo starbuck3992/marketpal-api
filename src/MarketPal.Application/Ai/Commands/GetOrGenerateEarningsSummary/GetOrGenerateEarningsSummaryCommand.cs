@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Ai.Commands.GetOrGenerateEarningsSummary;
 
-public record GetOrGenerateEarningsSummaryCommand(Guid UserId, Guid StockId, DateOnly Date)
+public record GetOrGenerateEarningsSummaryCommand(Guid UserId, Guid EarningsId)
     : IRequest<GetOrGenerateEarningsSummaryResult>;
 
 public enum GetOrGenerateEarningsSummaryOutcome

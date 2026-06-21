@@ -167,8 +167,8 @@ dotnet ef migrations add MigrationName \
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
 | GET | `/portfolio/earnings?tickers=&page=&limit=` | JWT. Paged portfolio earnings (all history + 14d ahead, newest first; optional ticker filter). Returns `{ totalCount, items }` |
 | GET | `/portfolio/earnings/highlights?limit=` | JWT. Slim recent-earnings list for the dashboard |
-| POST | `/earnings/summary` | JWT. Generate/unlock the AI earnings summary `{ stockId, date }` — spends tokens; `402` if insufficient |
-| GET | `/earnings/summary?stockId=&date=` | JWT. Read an already-unlocked earnings summary (free) |
+| POST | `/ai/earnings/{earningsId}/summary` | JWT. Generate/unlock the AI earnings summary — spends tokens; `402` if insufficient. (One `AiSummariesController` per-section endpoint.) |
+| GET | `/ai/earnings/{earningsId}/summary` | JWT. Read an already-unlocked earnings summary (free) |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
 | POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |

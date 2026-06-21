@@ -6,14 +6,21 @@ using MediatR;
 
 namespace MarketPal.Application.Ai.Queries.GetEarningsSummary;
 
-public class GetEarningsSummaryHandler(IAiSummaryRepository aiSummaryRepository)
+public class GetEarningsSummaryHandler(
+    IEarningsCalendarRepository earningsCalendarRepository,
+    IAiSummaryRepository aiSummaryRepository)
     : IRequestHandler<GetEarningsSummaryQuery, EarningsSummaryContentDto?>
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<EarningsSummaryContentDto?> Handle(GetEarningsSummaryQuery request, CancellationToken ct)
     {
-        var targetKey = $"{request.StockId}:{request.Date:yyyy-MM-dd}";
+        // Resolve the id handle to the event's stable cache key.
+        var earnings = await earningsCalendarRepository.GetByIdWithStockAsync(request.EarningsId, ct);
+        if (earnings is null)
+            return null;
+
+        var targetKey = $"{earnings.StockId}:{earnings.Date:yyyy-MM-dd}";
 
         var summary = await aiSummaryRepository.FindAsync(AiSummaryTypes.Earnings, targetKey, ct);
         if (summary is null)

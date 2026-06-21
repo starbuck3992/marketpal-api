@@ -57,13 +57,12 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
         return (items, total);
     }
 
-    public async Task<EarningsCalendar?> GetByStockIdAndDateAsync(
-        Guid stockId, DateOnly date, CancellationToken ct = default)
+    public async Task<EarningsCalendar?> GetByIdWithStockAsync(Guid id, CancellationToken ct = default)
     {
         return await _context.EarningsCalendars
             .AsNoTracking()
             .Include(e => e.Stock)
-            .SingleOrDefaultAsync(e => e.StockId == stockId && e.Date == date, ct);
+            .SingleOrDefaultAsync(e => e.Id == id, ct);
     }
 
     public async Task<List<EarningsCalendar>> GetRecentReportedByStockIdsAsync(
