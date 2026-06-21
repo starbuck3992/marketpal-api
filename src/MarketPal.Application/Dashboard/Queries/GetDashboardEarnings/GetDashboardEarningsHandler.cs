@@ -1,29 +1,33 @@
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
-using MarketPal.Application.Portfolio.Dtos;
+using MarketPal.Application.Dashboard.Dtos;
 using MediatR;
 
-namespace MarketPal.Application.Portfolio.Queries.GetPortfolioEarnings;
+namespace MarketPal.Application.Dashboard.Queries.GetDashboardEarnings;
 
-public class GetPortfolioEarningsHandler(
-    IPortfolioRepository portfolioRepository,
+public class GetDashboardEarningsHandler(
+    IDashboardSourceResolver sourceResolver,
     IStockRepository stockRepository,
     IEarningsCalendarRepository earningsCalendarRepository,
     IAiSummaryRepository aiSummaryRepository)
-    : IRequestHandler<GetPortfolioEarningsQuery, PortfolioEarningsPageDto>
+    : IRequestHandler<GetDashboardEarningsQuery, GetDashboardEarningsResult>
 {
     private const int LookaheadDays = 14;
+    private static readonly DashboardEarningsPageDto Empty = new(0, []);
 
-    public async Task<PortfolioEarningsPageDto> Handle(GetPortfolioEarningsQuery request, CancellationToken ct)
+    public async Task<GetDashboardEarningsResult> Handle(GetDashboardEarningsQuery request, CancellationToken ct)
     {
-        var stockIds = await portfolioRepository.GetHoldingStockIdsAsync(request.UserId, ct);
-        if (stockIds.Count == 0)
-            return new PortfolioEarningsPageDto(0, []);
+        var source = await sourceResolver.ResolveAsync(request.UserId, request.WatchlistId, ct);
+        if (!source.Found)
+            return new GetDashboardEarningsResult(SourceFound: false, Empty);
 
-        // Optional ticker filter — narrow to the intersection of holdings and the requested tickers.
-        var effectiveStockIds = await ApplyTickerFilter(stockIds, request.Tickers, ct);
+        if (source.StockIds.Count == 0)
+            return new GetDashboardEarningsResult(true, Empty);
+
+        // Optional ticker filter — narrow to the intersection of the source and the requested tickers.
+        var effectiveStockIds = await ApplyTickerFilter(source.StockIds, request.Tickers, ct);
         if (effectiveStockIds.Count == 0)
-            return new PortfolioEarningsPageDto(0, []);
+            return new GetDashboardEarningsResult(true, Empty);
 
         var maxDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(LookaheadDays);
         var skip = request.Page * request.Limit;
@@ -31,7 +35,7 @@ public class GetPortfolioEarningsHandler(
         var (earnings, totalCount) = await earningsCalendarRepository.GetByStockIdsPagedAsync(
             effectiveStockIds, maxDate, skip, request.Limit, ct);
         if (earnings.Count == 0)
-            return new PortfolioEarningsPageDto(totalCount, []);
+            return new GetDashboardEarningsResult(true, new DashboardEarningsPageDto(totalCount, []));
 
         // AI-summary flags only for this page's events.
         var targetKeys = earnings.Select(e => TargetKey(e.StockId, e.Date)).ToList();
@@ -41,7 +45,7 @@ public class GetPortfolioEarningsHandler(
         var items = earnings.Select(e =>
         {
             var key = TargetKey(e.StockId, e.Date);
-            return new PortfolioEarningsDto(
+            return new DashboardEarningsDto(
                 Id: e.Id,
                 StockId: e.StockId,
                 Ticker: e.Stock.Ticker,
@@ -59,10 +63,10 @@ public class GetPortfolioEarningsHandler(
                 AiSummaryUnlocked: unlocked.Contains(key));
         }).ToList();
 
-        return new PortfolioEarningsPageDto(totalCount, items);
+        return new GetDashboardEarningsResult(true, new DashboardEarningsPageDto(totalCount, items));
     }
 
-    private async Task<List<Guid>> ApplyTickerFilter(List<Guid> holdingStockIds, string[]? tickers, CancellationToken ct)
+    private async Task<List<Guid>> ApplyTickerFilter(List<Guid> sourceStockIds, string[]? tickers, CancellationToken ct)
     {
         var requested = tickers?
             .Where(t => !string.IsNullOrWhiteSpace(t))
@@ -71,10 +75,10 @@ public class GetPortfolioEarningsHandler(
             .ToList();
 
         if (requested is null || requested.Count == 0)
-            return holdingStockIds;
+            return sourceStockIds;
 
         var filterIds = (await stockRepository.GetTickerIdMapAsync(requested, ct)).Values.ToHashSet();
-        return holdingStockIds.Where(filterIds.Contains).ToList();
+        return sourceStockIds.Where(filterIds.Contains).ToList();
     }
 
     private static string TargetKey(Guid stockId, DateOnly date) => $"{stockId}:{date:yyyy-MM-dd}";

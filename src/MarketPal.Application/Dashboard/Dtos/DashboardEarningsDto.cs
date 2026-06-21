@@ -1,11 +1,11 @@
-namespace MarketPal.Application.Portfolio.Dtos;
+namespace MarketPal.Application.Dashboard.Dtos;
 
 /// <summary>
-/// One earnings event for a portfolio company. `Id` is the earnings row id — pass it to the
-/// AI summary endpoints (`/ai/earnings/{id}/summary`); use a freshly-fetched id. Surprise % = how
-/// far the actual beat (+) / missed (−) the estimate.
+/// One earnings event for a dashboard-source company (portfolio or a watchlist). `Id` is the
+/// earnings row id — pass it to the AI summary endpoints (`/ai/earnings/{id}/summary`); use a
+/// freshly-fetched id. Surprise % = how far the actual beat (+) / missed (−) the estimate.
 /// </summary>
-public record PortfolioEarningsDto(
+public record DashboardEarningsDto(
     Guid Id,
     Guid StockId,
     string Ticker,

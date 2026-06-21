@@ -11,6 +11,7 @@ public interface IWatchlistRepository : IRepository<Domain.Watchlist.Watchlist>
     void Remove(Domain.Watchlist.Watchlist entity);
 
     Task<List<string>> GetStockTickersAsync(Guid watchlistId, CancellationToken ct = default);
+    Task<List<Guid>> GetStockIdsAsync(Guid watchlistId, CancellationToken ct = default);
     Task<List<WatchlistStock>> GetStocksWithDetailsAsync(Guid watchlistId, CancellationToken ct = default);
     Task<WatchlistStock?> GetWatchlistStockAsync(Guid watchlistId, Guid stockId, CancellationToken ct = default);
     Task<HashSet<Guid>> GetExistingStockIdsAsync(Guid watchlistId, List<Guid> stockIds, CancellationToken ct = default);
