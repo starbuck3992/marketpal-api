@@ -13,4 +13,6 @@ public interface IFilerRepository : IRepository<Filer>
     Task<Filer?> GetTrackedByCikAsync(string cik, CancellationToken ct = default);
 
     Task<Dictionary<string, Guid>> GetActiveCikIdMapAsync(CancellationToken ct = default);
+
+    Task<List<string>> GetAllSlugsAsync(CancellationToken ct = default);
 }
