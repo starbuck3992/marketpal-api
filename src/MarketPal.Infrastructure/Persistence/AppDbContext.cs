@@ -2,6 +2,7 @@ using MarketPal.Domain.Ai;
 using MarketPal.Domain.Auth;
 using MarketPal.Domain.Billing;
 using MarketPal.Domain.Financials;
+using MarketPal.Domain.Investors;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
 using MarketPal.Domain.Notable;
@@ -54,6 +55,13 @@ public class AppDbContext : DbContext
     public DbSet<InvestorPortfolio> InvestorPortfolios => Set<InvestorPortfolio>();
     public DbSet<InvestorPerformance> InvestorPerformance => Set<InvestorPerformance>();
     public DbSet<InvestorSector> InvestorSectors => Set<InvestorSector>();
+
+    // Investors schema
+    public DbSet<Filer> Filers => Set<Filer>();
+    public DbSet<Person> Persons => Set<Person>();
+    public DbSet<FilerHolding> FilerHoldings => Set<FilerHolding>();
+    public DbSet<FilerSector> FilerSectors => Set<FilerSector>();
+    public DbSet<FilerPerformance> FilerPerformances => Set<FilerPerformance>();
 
     // Portfolio schema
     public DbSet<PortfolioHolding> PortfolioHoldings => Set<PortfolioHolding>();
