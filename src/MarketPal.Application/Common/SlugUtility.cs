@@ -5,7 +5,9 @@ namespace MarketPal.Application.Common;
 
 public static class SlugUtility
 {
-    public static string Slugify(string value)
+    public const int DefaultMaxLength = 64;
+
+    public static string Slugify(string value, int maxLength = DefaultMaxLength)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
 
@@ -28,9 +30,11 @@ public static class SlugUtility
                 builder.Append('-');
                 lastHyphen = true;
             }
+
+            if (builder.Length >= maxLength) break;
         }
 
-        if (builder.Length > 0 && builder[^1] == '-')
+        while (builder.Length > 0 && builder[^1] == '-')
             builder.Length--;
 
         return builder.ToString();
