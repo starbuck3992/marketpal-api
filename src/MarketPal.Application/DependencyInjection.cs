@@ -13,6 +13,7 @@ public static class DependencyInjection
 
         services.AddScoped<PatreonEntitlementSyncer>();
         services.AddScoped<IDashboardSourceResolver, DashboardSourceResolver>();
+        services.AddScoped<SymbolChangeResolver>();
 
         return services;
     }
