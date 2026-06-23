@@ -27,6 +27,8 @@ public class FilerConfiguration : IEntityTypeConfiguration<Filer>
         builder.HasIndex(e => e.Slug).IsUnique();
         builder.HasIndex(e => e.AssetsUnderManagement)
             .IsDescending();
+        builder.HasIndex(e => e.IsFeatured)
+            .HasFilter("\"IsFeatured\" = true");
 
         builder.HasOne(e => e.Performance)
             .WithOne(p => p.Filer)

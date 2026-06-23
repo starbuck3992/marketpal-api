@@ -2251,6 +2251,9 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.HasIndex("Cik")
                         .IsUnique();
 
+                    b.HasIndex("IsFeatured")
+                        .HasFilter("\"IsFeatured\" = true");
+
                     b.HasIndex("Slug")
                         .IsUnique();
 

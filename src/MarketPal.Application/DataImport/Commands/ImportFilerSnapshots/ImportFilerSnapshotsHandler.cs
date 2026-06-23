@@ -73,13 +73,17 @@ public class ImportFilerSnapshotsHandler(
             sectorsUpdated += sectorStats.Updated;
         }
 
-        var perfSynced = await SyncPerformanceAsync(filer, ct);
+        var perfSynced = await SyncPerformanceAsync(filer.Cik, ct);
 
-        var now = DateTime.UtcNow;
-        filer.LastSyncedAt = now;
-        filer.LatestSyncStatus = "ok";
-        filer.UpdatedAt = now;
-        await filerRepo.SaveChangesAsync(ct);
+        var trackedFiler = await filerRepo.GetTrackedByCikAsync(filer.Cik, ct);
+        if (trackedFiler is not null)
+        {
+            var now = DateTime.UtcNow;
+            trackedFiler.LastSyncedAt = now;
+            trackedFiler.LatestSyncStatus = "ok";
+            trackedFiler.UpdatedAt = now;
+            await filerRepo.SaveChangesAsync(ct);
+        }
 
         stopwatch.Stop();
         logger.LogInformation(
@@ -185,6 +189,14 @@ public class ImportFilerSnapshotsHandler(
 
         var markedSoldOut = await holdingRepo.MarkMissingAsSoldOutAsync(filerId, year, quarter, keptKeys, ct);
 
+        var nullActionCount = toAdd.Count(h => h.Action is null) + toUpdate.Count(h => h.Action is null);
+        if (nullActionCount > 0)
+        {
+            logger.LogWarning(
+                "Filer {FilerId} {Year} Q{Quarter}: {Count} holdings have null Action (FMP missing isNew/isSoldOut/sharesDelta)",
+                filerId, year, quarter, nullActionCount);
+        }
+
         return (inserted, updated, markedSoldOut);
     }
 
@@ -244,12 +256,15 @@ public class ImportFilerSnapshotsHandler(
         return (inserted, updated);
     }
 
-    private async Task<bool> SyncPerformanceAsync(Filer filer, CancellationToken ct)
+    private async Task<bool> SyncPerformanceAsync(string cik, CancellationToken ct)
     {
-        var perf = await fmp.GetInstitutional13FPerformanceAsync(filer.Cik, ct);
+        var perf = await fmp.GetInstitutional13FPerformanceAsync(cik, ct);
         if (perf is null) return false;
 
-        var entity = await performanceRepo.GetTrackedByFilerIdAsync(filer.Id, ct);
+        var trackedFiler = await filerRepo.GetTrackedByCikAsync(cik, ct);
+        if (trackedFiler is null) return false;
+
+        var entity = await performanceRepo.GetTrackedByFilerIdAsync(trackedFiler.Id, ct);
         var now = DateTime.UtcNow;
 
         if (entity is null)
@@ -257,7 +272,7 @@ public class ImportFilerSnapshotsHandler(
             entity = new FilerPerformance
             {
                 Id = Guid.NewGuid(),
-                FilerId = filer.Id,
+                FilerId = trackedFiler.Id,
                 CreatedAt = now
             };
             performanceRepo.Add(entity);
@@ -272,9 +287,9 @@ public class ImportFilerSnapshotsHandler(
             ? FormatQuarterLabel(filingDate.Value)
             : null;
 
-        filer.AssetsUnderManagement = perf.PortfolioSize > 0 ? perf.PortfolioSize : null;
-        filer.LastQuarter = lastQuarter;
-        filer.UpdatedAt = now;
+        trackedFiler.AssetsUnderManagement = perf.PortfolioSize > 0 ? perf.PortfolioSize : null;
+        trackedFiler.LastQuarter = lastQuarter;
+        trackedFiler.UpdatedAt = now;
 
         await performanceRepo.SaveChangesAsync(ct);
         return true;
@@ -282,10 +297,13 @@ public class ImportFilerSnapshotsHandler(
 
     private async Task MarkSyncStatusAsync(Filer filer, string status, CancellationToken ct)
     {
+        var trackedFiler = await filerRepo.GetTrackedByCikAsync(filer.Cik, ct);
+        if (trackedFiler is null) return;
+
         var now = DateTime.UtcNow;
-        filer.LatestSyncStatus = status;
-        filer.LastSyncedAt = now;
-        filer.UpdatedAt = now;
+        trackedFiler.LatestSyncStatus = status;
+        trackedFiler.LastSyncedAt = now;
+        trackedFiler.UpdatedAt = now;
         await filerRepo.SaveChangesAsync(ct);
     }
 

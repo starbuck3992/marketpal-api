@@ -18,6 +18,13 @@ public class SeedFeaturedPersonsHandler(
         var records = FeaturedPersonSeed.Records;
         logger.LogInformation("SeedFeaturedPersons started — {Count} records", records.Count);
 
+        var reservedSeedSlugs = records.Where(r => SlugUtility.IsReserved(r.Slug)).Select(r => r.Slug).ToList();
+        if (reservedSeedSlugs.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Seed contains reserved slugs that collide with route segments: {string.Join(", ", reservedSeedSlugs)}");
+        }
+
         var ciks = records.Select(r => r.PrimaryFilerCik).Distinct().ToList();
         var trackedFilers = await filerRepo.GetTrackedByCiksAsync(ciks, ct);
 
