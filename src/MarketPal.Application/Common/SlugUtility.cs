@@ -7,6 +7,13 @@ public static class SlugUtility
 {
     public const int DefaultMaxLength = 64;
 
+    public static readonly IReadOnlySet<string> ReservedSlugs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "holdings", "performance", "quarters", "options", "common", "all"
+    };
+
+    public static bool IsReserved(string slug) => ReservedSlugs.Contains(slug);
+
     public static string Slugify(string value, int maxLength = DefaultMaxLength)
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;

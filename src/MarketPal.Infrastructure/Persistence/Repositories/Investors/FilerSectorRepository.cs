@@ -24,4 +24,14 @@ public class FilerSectorRepository : RepositoryBase<FilerSector>, IFilerSectorRe
 
         return rows.ToDictionary(r => r.IndustryTitle, r => (r.Id, r.CreatedAt));
     }
+
+    public async Task<List<FilerSector>> GetByFilerAndQuarterAsync(
+        Guid filerId, int year, int quarter, CancellationToken ct = default)
+    {
+        return await _context.FilerSectors
+            .AsNoTracking()
+            .Where(s => s.FilerId == filerId && s.Year == year && s.Quarter == quarter)
+            .OrderByDescending(s => s.Weight)
+            .ToListAsync(ct);
+    }
 }

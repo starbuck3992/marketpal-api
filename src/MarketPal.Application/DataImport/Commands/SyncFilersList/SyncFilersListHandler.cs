@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Models.FmpClient;
 using MarketPal.Domain.Investors;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -30,13 +31,9 @@ public class SyncFilersListHandler(
         var ciks = fmpItems.Select(i => i.Cik).Distinct().ToList();
         var existingTracked = await filerRepo.GetTrackedByCiksAsync(ciks, ct);
 
-        var takenSlugs = new HashSet<string>(
-            await filerRepo.GetAllSlugsAsync(ct),
-            StringComparer.OrdinalIgnoreCase);
-
         var now = DateTime.UtcNow;
-        var toInsert = new List<Filer>();
         var updatedCount = 0;
+        var newItems = new List<FmpInstitutionalOwnershipListItemData>();
 
         foreach (var item in fmpItems)
         {
@@ -50,9 +47,25 @@ public class SyncFilersListHandler(
                 }
                 continue;
             }
+            newItems.Add(item);
+        }
 
+        if (updatedCount > 0)
+        {
+            await filerRepo.SaveChangesAsync(ct);
+            filerRepo.ClearChangeTracker();
+        }
+
+        var takenSlugs = new HashSet<string>(
+            await filerRepo.GetAllSlugsAsync(ct),
+            StringComparer.OrdinalIgnoreCase);
+
+        var toInsert = new List<Filer>(newItems.Count);
+        foreach (var item in newItems)
+        {
             var baseSlug = SlugUtility.Slugify(item.Name);
             if (string.IsNullOrEmpty(baseSlug)) baseSlug = $"cik-{item.Cik}";
+            if (SlugUtility.IsReserved(baseSlug)) baseSlug = $"{baseSlug}-filer";
 
             var slug = SlugUtility.Disambiguate(baseSlug, takenSlugs);
             takenSlugs.Add(slug);
@@ -68,12 +81,6 @@ public class SyncFilersListHandler(
                 CreatedAt = now,
                 UpdatedAt = now
             });
-        }
-
-        if (updatedCount > 0)
-        {
-            await filerRepo.SaveChangesAsync(ct);
-            filerRepo.ClearChangeTracker();
         }
 
         for (var i = 0; i < toInsert.Count; i += BatchSize)

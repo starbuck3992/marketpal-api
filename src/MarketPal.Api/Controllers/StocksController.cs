@@ -2,6 +2,8 @@ using MarketPal.Application.Common.Models;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.GetStocksByTickers;
 using MarketPal.Application.Market.Queries.SearchStocks;
+using MarketPal.Application.Investors.Dtos;
+using MarketPal.Application.Investors.Queries.GetStockInvestors;
 using MarketPal.Application.Notable.Dtos;
 using MarketPal.Application.Notable.Queries.GetStockNotableInvestors;
 using MediatR;
@@ -50,6 +52,15 @@ public class StocksController(ISender sender) : ControllerBase
         string ticker, CancellationToken ct)
     {
         var result = await sender.Send(new GetStockNotableInvestorsQuery(ticker), ct);
+        if (result is null) return NotFound();
+        return Ok(result);
+    }
+
+    [HttpGet("{ticker}/investors")]
+    public async Task<ActionResult<StockInvestorsDto>> GetInvestors(
+        string ticker, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetStockInvestorsQuery(ticker), ct);
         if (result is null) return NotFound();
         return Ok(result);
     }

@@ -15,4 +15,9 @@ public interface IFilerRepository : IRepository<Filer>
     Task<Dictionary<string, Guid>> GetActiveCikIdMapAsync(CancellationToken ct = default);
 
     Task<List<string>> GetAllSlugsAsync(CancellationToken ct = default);
+
+    Task<Filer?> GetBySlugWithPerformanceAsync(string slug, CancellationToken ct = default);
+
+    Task<(List<Filer> Items, int Total)> GetListAsync(
+        bool featuredOnly, string sort, int skip, int take, CancellationToken ct = default);
 }

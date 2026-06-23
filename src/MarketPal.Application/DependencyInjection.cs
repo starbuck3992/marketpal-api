@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<PatreonEntitlementSyncer>();
         services.AddScoped<IDashboardSourceResolver, DashboardSourceResolver>();
         services.AddScoped<SymbolChangeResolver>();
+        services.AddScoped<InvestorSlugResolver>();
 
         return services;
     }
