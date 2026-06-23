@@ -8,9 +8,6 @@ public class Filer : BaseEntity
     public required string Slug { get; set; }
     public required string Name { get; set; }
 
-    public string? SicCode { get; set; }
-    public string? WebsiteUrl { get; set; }
-
     public bool IsFeatured { get; set; }
     public bool IsActive { get; set; } = true;
 

@@ -15,8 +15,6 @@ public class FilerConfiguration : IEntityTypeConfiguration<Filer>
         builder.Property(e => e.Cik).IsRequired().HasMaxLength(10);
         builder.Property(e => e.Slug).IsRequired().HasMaxLength(80);
         builder.Property(e => e.Name).IsRequired().HasMaxLength(160);
-        builder.Property(e => e.SicCode).HasMaxLength(8);
-        builder.Property(e => e.WebsiteUrl).HasMaxLength(256);
         builder.Property(e => e.LastQuarter).HasMaxLength(8);
         builder.Property(e => e.LatestSyncStatus).HasMaxLength(16);
 
