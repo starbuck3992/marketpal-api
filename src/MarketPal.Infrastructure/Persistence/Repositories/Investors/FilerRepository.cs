@@ -55,4 +55,12 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
 
         return rows.ToDictionary(r => r.Cik, r => r.Id);
     }
+
+    public async Task<List<string>> GetAllSlugsAsync(CancellationToken ct = default)
+    {
+        return await _context.Filers
+            .AsNoTracking()
+            .Select(f => f.Slug)
+            .ToListAsync(ct);
+    }
 }
