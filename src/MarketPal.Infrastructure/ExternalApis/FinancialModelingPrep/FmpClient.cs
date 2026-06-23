@@ -831,6 +831,127 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpInstitutionalOwnershipListItemData>> GetInstitutionalOwnershipListAsync(
+        CancellationToken ct = default)
+    {
+        var url = $"/api/v4/institutional-ownership/list?apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutionalOwnershipListResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Cik) && !string.IsNullOrWhiteSpace(r.Name))
+                .Select(r => new FmpInstitutionalOwnershipListItemData(
+                    Cik: r.Cik!,
+                    Name: r.Name!
+                ))
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<List<FmpInstitutional13FPortfolioHoldingData>> GetInstitutional13FPortfolioHoldingsAsync(
+        string cik, DateOnly date, CancellationToken ct = default)
+    {
+        var dateStr = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var results = new List<FmpInstitutional13FPortfolioHoldingData>();
+
+        for (var page = 0; page < 100; page++)
+        {
+            var url = $"/api/v4/institutional-ownership/portfolio-holdings?cik={cik}&date={dateStr}&page={page}&apikey={_apiKey}";
+
+            List<FmpInstitutional13FPortfolioHoldingsResponseDto>? items;
+            try
+            {
+                var response = await _httpClient.GetAsync(url, ct);
+                if (!response.IsSuccessStatusCode) break;
+
+                items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FPortfolioHoldingsResponseDto>>(ct);
+            }
+            catch
+            {
+                break;
+            }
+
+            if (items is null || items.Count == 0) break;
+
+            foreach (var r in items)
+            {
+                if (string.IsNullOrWhiteSpace(r.SecurityCusip)) continue;
+                if (!DateOnly.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var rowDate)) continue;
+
+                results.Add(new FmpInstitutional13FPortfolioHoldingData(
+                    Date: rowDate,
+                    Cik: r.Cik ?? cik,
+                    FilingDate: DateOnly.TryParse(r.FilingDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fd) ? fd : null,
+                    Symbol: r.Symbol ?? string.Empty,
+                    SecurityName: r.SecurityName ?? string.Empty,
+                    Cusip: r.SecurityCusip!,
+                    PutCallShare: NormalizePutCallShare(r.PutCallShare),
+                    Shares: Clamp(r.SharesNumber, 24, 4),
+                    LastShares: ClampNullable(r.LastSharesNumber, 24, 4),
+                    SharesDelta: ClampNullable(r.ChangeInSharesNumber, 24, 4),
+                    ValueUsd: Clamp(r.MarketValue, 24, 2),
+                    LastValueUsd: ClampNullable(r.LastMarketValue, 24, 2),
+                    ChangeInValueUsd: ClampNullable(r.ChangeInMarketValue, 24, 2),
+                    WeightPct: Clamp(r.Weight, 18, 6),
+                    LastWeightPct: ClampNullable(r.LastWeight, 18, 6),
+                    ChangeInWeightPct: ClampNullable(r.ChangeInWeight, 18, 6),
+                    IsNew: r.IsNew,
+                    IsSoldOut: r.IsSoldOut,
+                    FirstAdded: DateOnly.TryParse(r.FirstAdded, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fa) ? fa : null,
+                    HoldingPeriodQuarters: r.HoldingPeriod,
+                    OwnershipPct: ClampNullable(r.Ownership, 18, 6),
+                    ChangeInOwnershipPct: ClampNullable(r.ChangeInOwnership, 18, 6),
+                    AvgPricePaid: ClampNullable(r.AvgPricePaid, 18, 4),
+                    IndustryTitle: NullIfEmpty(r.IndustryTitle),
+                    QuarterEndPrice: ClampNullable(r.QuarterEndPrice, 18, 4)
+                ));
+            }
+
+            if (items.Count < 100) break;
+        }
+
+        return results;
+    }
+
+    public async Task<List<FmpSymbolChangeItemData>> GetSymbolChangeListAsync(
+        CancellationToken ct = default)
+    {
+        var url = $"/api/v4/symbol_change?apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpSymbolChangeResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.OldSymbol) && !string.IsNullOrWhiteSpace(r.NewSymbol))
+                .Select(r => new FmpSymbolChangeItemData(
+                    Date: DateOnly.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
+                    Name: r.Name ?? string.Empty,
+                    OldSymbol: r.OldSymbol!.Trim().ToUpperInvariant(),
+                    NewSymbol: r.NewSymbol!.Trim().ToUpperInvariant()
+                ))
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
     public async Task<List<FmpKeyMetricsData>> GetKeyMetricsAsync(string symbol, int limit = 10, string period = "annual", CancellationToken ct = default)
     {
         var url = $"/stable/key-metrics?symbol={symbol}&limit={limit}&period={period}&apikey={_apiKey}";
@@ -1926,4 +2047,47 @@ internal class FmpInstitutional13FSectorResponseDto
     public decimal? LastWeight { get; set; }
     public decimal? ChangeInWeight { get; set; }
     public decimal? Performance { get; set; }
+}
+
+internal class FmpInstitutionalOwnershipListResponseDto
+{
+    public string? Cik { get; set; }
+    public string? Name { get; set; }
+}
+
+internal class FmpInstitutional13FPortfolioHoldingsResponseDto
+{
+    public string? Date { get; set; }
+    public string? Cik { get; set; }
+    public string? FilingDate { get; set; }
+    public string? Symbol { get; set; }
+    public string? SecurityName { get; set; }
+    public string? SecurityCusip { get; set; }
+    public string? PutCallShare { get; set; }
+    public decimal? SharesNumber { get; set; }
+    public decimal? LastSharesNumber { get; set; }
+    public decimal? ChangeInSharesNumber { get; set; }
+    public decimal? MarketValue { get; set; }
+    public decimal? LastMarketValue { get; set; }
+    public decimal? ChangeInMarketValue { get; set; }
+    public decimal? Weight { get; set; }
+    public decimal? LastWeight { get; set; }
+    public decimal? ChangeInWeight { get; set; }
+    public bool? IsNew { get; set; }
+    public bool? IsSoldOut { get; set; }
+    public string? FirstAdded { get; set; }
+    public int? HoldingPeriod { get; set; }
+    public decimal? Ownership { get; set; }
+    public decimal? ChangeInOwnership { get; set; }
+    public decimal? AvgPricePaid { get; set; }
+    public string? IndustryTitle { get; set; }
+    public decimal? QuarterEndPrice { get; set; }
+}
+
+internal class FmpSymbolChangeResponseDto
+{
+    public string? Date { get; set; }
+    public string? Name { get; set; }
+    public string? OldSymbol { get; set; }
+    public string? NewSymbol { get; set; }
 }

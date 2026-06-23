@@ -144,6 +144,16 @@ Known gotchas (caught during the notable-investors feature):
 - 13F filings are due ~45 days after quarter end (mid-Feb / mid-May / mid-Aug / mid-Nov). FMP populates a quarter only after deadline + processing.
 - Some CIKs aren't in the performance-summary dataset even though `/extract` returns positions for them — the handler should log and continue, not fail. Smaller / less-tracked funds are most likely to fall in this gap.
 
+Gotchas for the v4 endpoints used by the `investors.*` refactor (curl-verified 2026-06-23):
+- `/api/v4/institutional-ownership/list` is on `/api/v4/`, NOT `/stable/`. Returns `{cik, name}` only — no `sicCode`, no `websiteUrl`. **Not paginated** — returns full 917 KB array of ~12,045 filers in one response.
+- `/api/v4/institutional-ownership/portfolio-holdings?cik=&date=YYYY-MM-DD&page=0` is the per-filer per-quarter holdings endpoint with analytics baked in. Page size is **100**, 0-indexed. Use the (date) form, NOT (year, quarter). To get available dates use `/stable/institutional-ownership/dates?cik=` (returns `[{date, year, quarter}]`).
+- `/api/v4/institutional-ownership/portfolio-holdings` field-name gotchas: `securityCusip` (not `cusip`), `sharesNumber` (not `shares`), `marketValue` (not `value`), `changeInSharesNumber` (= our `SharesDelta`).
+- `/api/v4/institutional-ownership/portfolio-holdings.putCallShare` value is `"Share"` for common stock (not `"COMMON"`). Normalize via existing `NormalizePutCallShare` helper.
+- `/api/v4/institutional-ownership/portfolio-holdings.firstAdded` is ISO date `"YYYY-MM-DD"` (not `"Q1 2016"` string). Parse to `DateOnly` in the internal DTO; convert to `"Q1 2016"` display format in the handler.
+- `/api/v4/institutional-ownership/portfolio-holdings.holdingPeriod` is in **quarters**, not years (39 quarters = ~10 years).
+- The `?cik=&year=&quarter=` form of `/stable/institutional-ownership/extract-analytics/holder` does NOT exist. The endpoint at that path takes `?symbol=` and is the **reverse view** (all holders of a stock). For the per-filer-per-quarter holdings + analytics, use `/api/v4/institutional-ownership/portfolio-holdings` instead.
+- `/api/v4/symbol_change` vs `/stable/symbol-change`: v4 returns full history (~5361 entries) with field `name`; stable returns only ~100 most-recent with field `companyName`. Use the v4 endpoint for `SymbolChangeResolver`.
+
 ## Recipe
 
 To add a new FMP method, see `docs/recipes/add-fmp-method.md`.
