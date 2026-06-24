@@ -202,7 +202,7 @@ through history.
 | `revenueEstimated` | decimal \| null | |
 | `revenueSurprisePct` | decimal \| null | Same null rules as EPS. |
 | `fiscalYear` | int \| null | Matched 10-Q/10-K report's fiscal year. **Null until the report is filed & imported**, or when no exact match exists. See [§5.5](#55-earnings--report-the-matched-financial-statements). |
-| `period` | string \| null | Matched report's fiscal period (`Q1`–`Q4` or `FY`). Pair with `fiscalYear` + the row's `ticker` to call the single-period report endpoints. |
+| `period` | string \| null | Matched report's fiscal period (`Q1`–`Q4` or `FY`). Send `{ ticker, fiscalYear, period }` to the batch report endpoints (one item = this row's report). |
 | `aiSummaryAvailable` | bool | A summary exists globally (someone generated it). |
 | `aiSummaryUnlocked` | bool | **This** user has unlocked it (free `GET` available). |
 
@@ -231,27 +231,39 @@ Slim strip of the **most recent reported** earnings for the source.
 ### 5.5 Earnings → report: the matched financial statements
 
 Each reported earnings row exposes `fiscalYear`/`period` (when matched). Use them with the row's
-`ticker` to pull the full quarter's report for the **earnings detail page**. There are five per-type
-endpoints under `/stocks/{ticker}`, each returning a **single period** with **YoY growth vs the prior
-year** and an optional `properties` filter:
+`ticker` to pull the report. There are five **per-type batch** endpoints — each takes a list of
+`{ ticker, fiscalYear, period }` cells and returns each one with **YoY growth vs the prior year** and an
+optional `properties` filter. A single earnings-detail report is just a **one-item batch**; the same
+endpoints serve multi-row and comparison views.
 
-| Method | Path |
-|---|---|
-| GET | `/stocks/{ticker}/income-statements/{fiscalYear}/{period}?properties=` |
-| GET | `/stocks/{ticker}/balance-sheets/{fiscalYear}/{period}?properties=` |
-| GET | `/stocks/{ticker}/cash-flow-statements/{fiscalYear}/{period}?properties=` |
-| GET | `/stocks/{ticker}/key-metrics/{fiscalYear}/{period}?properties=` |
-| GET | `/stocks/{ticker}/ratios/{fiscalYear}/{period}?properties=` |
+| Method | Path | Body |
+|---|---|---|
+| POST | `/financials/income-statements?properties=` | `[{ ticker, fiscalYear, period }, …]` |
+| POST | `/financials/balance-sheets?properties=` | `[{ ticker, fiscalYear, period }, …]` |
+| POST | `/financials/cash-flow-statements?properties=` | `[{ ticker, fiscalYear, period }, …]` |
+| POST | `/financials/key-metrics?properties=` | `[{ ticker, fiscalYear, period }, …]` |
+| POST | `/financials/ratios?properties=` | `[{ ticker, fiscalYear, period }, …]` |
+
+Example — fetch AAPL's matched income statement (one cell):
+```jsonc
+// POST /financials/income-statements?properties=revenue,netIncome,epsDiluted
+[ { "ticker": "AAPL", "fiscalYear": 2026, "period": "Q2" } ]
+// → 200
+[ { "ticker": "AAPL", "fiscalYear": 2026, "period": "Q2",
+    "data": { "revenue": 95800000000, "revenueYoyGrowth": 4.1, "netIncome": ..., "epsDiluted": ..., /* +metadata */ } } ]
+```
 
 - `period` ∈ `Q1` `Q2` `Q3` `Q4` `FY` (the matched value from the earnings row — always a quarter for a
   quarterly announcement).
 - **YoY:** every `decimal` field has a sibling `{field}YoyGrowth` (% vs the same period a year earlier),
   computed when the prior-year report exists. `null` when there's no prior-year peer.
 - **`properties` (CSV, default = all):** e.g. `?properties=revenue,netIncome` returns only those fields
-  (plus their `…YoyGrowth` and the metadata: `date`, `period`, `fiscalYear`, `reportedCurrency`). Use it
-  to trim payloads; omit it to get the whole statement.
-- **Responses:** `200` with the single DTO; `400` for an invalid `period`; `404` if the stock is unknown
-  **or** there's no data for that exact period.
+  on every cell (plus their `…YoyGrowth` and the metadata: `date`, `period`, `fiscalYear`,
+  `reportedCurrency`). Use it to trim payloads; omit it to get the whole statement.
+- **Response:** `200` with one cell per requested item: `{ ticker, fiscalYear, period, data }`. The key is
+  **echoed back for correlation** (cells can have different periods). `data` is **null** when there's no
+  report for that cell (unknown ticker, invalid period, or not yet filed/imported) — the batch never
+  fails over a single bad cell. `400` only if the body is empty.
 - **Matching contract:** the dashboard resolves `fiscalYear`/`period` by matching the announced
   **revenue** to a quarterly income statement **within ~1%**, restricted to a report whose period-end is
   **within ~4 months before the announcement** (so a not-yet-filed quarter can't match the prior one).
