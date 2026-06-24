@@ -1,17 +1,18 @@
+using MarketPal.Application.Financials.Dtos;
 using MarketPal.Application.Financials.Queries.GetBalanceSheets;
-using MarketPal.Application.Financials.Queries.GetBalanceSheetForPeriod;
+using MarketPal.Application.Financials.Queries.GetBalanceSheetsBatch;
 using MarketPal.Application.Financials.Queries.GetEarningsCalendar;
 using MarketPal.Application.Financials.Queries.GetInsiderTrades;
 using MarketPal.Application.Financials.Queries.GetCashFlowStatements;
-using MarketPal.Application.Financials.Queries.GetCashFlowStatementForPeriod;
+using MarketPal.Application.Financials.Queries.GetCashFlowStatementsBatch;
 using MarketPal.Application.Financials.Queries.GetAnalystEstimates;
 using MarketPal.Application.Financials.Queries.GetHistoricalPrice;
 using MarketPal.Application.Financials.Queries.GetIncomeStatements;
-using MarketPal.Application.Financials.Queries.GetIncomeStatementForPeriod;
+using MarketPal.Application.Financials.Queries.GetIncomeStatementsBatch;
 using MarketPal.Application.Financials.Queries.GetKeyMetrics;
-using MarketPal.Application.Financials.Queries.GetKeyMetricsForPeriod;
+using MarketPal.Application.Financials.Queries.GetKeyMetricsBatch;
 using MarketPal.Application.Financials.Queries.GetRatios;
-using MarketPal.Application.Financials.Queries.GetRatiosForPeriod;
+using MarketPal.Application.Financials.Queries.GetRatiosBatch;
 using MarketPal.Application.Financials.Queries.GetTtmMetrics;
 using MarketPal.Application.Financials.Queries.GetTtmMetricsBatch;
 using MarketPal.Application.Financials.Queries.GetRevenueGeographicSegmentation;
@@ -125,63 +126,55 @@ public class FinancialsController(ISender sender) : ControllerBase
         return Ok(result.Data);
     }
 
-    // ── Single-period report (one fiscal year + period) — for the earnings → report detail view.
-    //    Each mirrors its batch sibling's DTO; YoY is computed vs the prior year; ?properties=CSV
-    //    narrows the returned fields (default = all). period ∈ { Q1, Q2, Q3, Q4, FY }.
+    // ── Batch report (per-tuple) — one report cell per { ticker, fiscalYear, period }, for the
+    //    earnings → report detail / comparison views. POST so callers can request many cells (each its
+    //    own period) in one round-trip; a single full report is a one-item batch. ?properties=CSV narrows
+    //    fields on every cell (default = all). period ∈ { Q1, Q2, Q3, Q4, FY }. Each cell's `data` is null
+    //    when there's no report for that stock/period. Absolute routes so they're not under {ticker}.
 
-    [HttpGet("income-statements/{fiscalYear:int}/{period}")]
-    public async Task<IActionResult> GetIncomeStatementForPeriod(
-        string ticker, int fiscalYear, string period, [FromQuery] string[]? properties, CancellationToken ct)
+    [HttpPost("/financials/income-statements")]
+    public async Task<IActionResult> GetIncomeStatementsBatch(
+        [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(
-            new GetIncomeStatementForPeriodQuery(ticker, fiscalYear, period, properties), ct);
-        if (!result.StockFound) return NotFound();
-        if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, or FY.");
-        return result.Data is null ? NotFound() : Ok(result.Data);
+        if (items is null || items.Count == 0)
+            return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        return Ok(await sender.Send(new GetIncomeStatementsBatchQuery(items, properties), ct));
     }
 
-    [HttpGet("balance-sheets/{fiscalYear:int}/{period}")]
-    public async Task<IActionResult> GetBalanceSheetForPeriod(
-        string ticker, int fiscalYear, string period, [FromQuery] string[]? properties, CancellationToken ct)
+    [HttpPost("/financials/balance-sheets")]
+    public async Task<IActionResult> GetBalanceSheetsBatch(
+        [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(
-            new GetBalanceSheetForPeriodQuery(ticker, fiscalYear, period, properties), ct);
-        if (!result.StockFound) return NotFound();
-        if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, or FY.");
-        return result.Data is null ? NotFound() : Ok(result.Data);
+        if (items is null || items.Count == 0)
+            return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        return Ok(await sender.Send(new GetBalanceSheetsBatchQuery(items, properties), ct));
     }
 
-    [HttpGet("cash-flow-statements/{fiscalYear:int}/{period}")]
-    public async Task<IActionResult> GetCashFlowStatementForPeriod(
-        string ticker, int fiscalYear, string period, [FromQuery] string[]? properties, CancellationToken ct)
+    [HttpPost("/financials/cash-flow-statements")]
+    public async Task<IActionResult> GetCashFlowStatementsBatch(
+        [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(
-            new GetCashFlowStatementForPeriodQuery(ticker, fiscalYear, period, properties), ct);
-        if (!result.StockFound) return NotFound();
-        if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, or FY.");
-        return result.Data is null ? NotFound() : Ok(result.Data);
+        if (items is null || items.Count == 0)
+            return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        return Ok(await sender.Send(new GetCashFlowStatementsBatchQuery(items, properties), ct));
     }
 
-    [HttpGet("key-metrics/{fiscalYear:int}/{period}")]
-    public async Task<IActionResult> GetKeyMetricsForPeriod(
-        string ticker, int fiscalYear, string period, [FromQuery] string[]? properties, CancellationToken ct)
+    [HttpPost("/financials/key-metrics")]
+    public async Task<IActionResult> GetKeyMetricsBatch(
+        [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(
-            new GetKeyMetricsForPeriodQuery(ticker, fiscalYear, period, properties), ct);
-        if (!result.StockFound) return NotFound();
-        if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, or FY.");
-        return result.Data is null ? NotFound() : Ok(result.Data);
+        if (items is null || items.Count == 0)
+            return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        return Ok(await sender.Send(new GetKeyMetricsBatchQuery(items, properties), ct));
     }
 
-    [HttpGet("ratios/{fiscalYear:int}/{period}")]
-    public async Task<IActionResult> GetRatiosForPeriod(
-        string ticker, int fiscalYear, string period, [FromQuery] string[]? properties, CancellationToken ct)
+    [HttpPost("/financials/ratios")]
+    public async Task<IActionResult> GetRatiosBatch(
+        [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
-        var result = await sender.Send(
-            new GetRatiosForPeriodQuery(ticker, fiscalYear, period, properties), ct);
-        if (!result.StockFound) return NotFound();
-        if (!result.ValidPeriod) return BadRequest("Invalid period. Use Q1, Q2, Q3, Q4, or FY.");
-        return result.Data is null ? NotFound() : Ok(result.Data);
+        if (items is null || items.Count == 0)
+            return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        return Ok(await sender.Send(new GetRatiosBatchQuery(items, properties), ct));
     }
 
     [HttpGet("revenue-product-segmentation")]
