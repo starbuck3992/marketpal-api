@@ -18,6 +18,7 @@ public class NotableInvestorsController(ISender sender) : ControllerBase
     private const int MaxPortfolioLimit = 500;
 
     [HttpGet]
+    [ProducesResponseType(typeof(List<NotableInvestorListItemDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<NotableInvestorListItemDto>>> GetAll(CancellationToken ct)
     {
         var result = await sender.Send(new GetNotableInvestorsQuery(), ct);
@@ -25,6 +26,8 @@ public class NotableInvestorsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{slug}")]
+    [ProducesResponseType(typeof(NotableInvestorDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<NotableInvestorDetailDto>> GetBySlug(string slug, CancellationToken ct)
     {
         var result = await sender.Send(new GetNotableInvestorQuery(slug), ct);
@@ -33,6 +36,8 @@ public class NotableInvestorsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{slug}/quarters")]
+    [ProducesResponseType(typeof(List<QuarterDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<QuarterDto>>> GetQuarters(string slug, CancellationToken ct)
     {
         var result = await sender.Send(new GetNotableInvestorQuartersQuery(slug), ct);
@@ -41,6 +46,9 @@ public class NotableInvestorsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{slug}/portfolio")]
+    [ProducesResponseType(typeof(PortfolioSnapshotDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PortfolioSnapshotDto>> GetPortfolio(
         string slug,
         [FromQuery] int year,
