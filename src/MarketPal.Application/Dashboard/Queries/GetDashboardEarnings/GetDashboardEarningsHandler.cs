@@ -9,6 +9,7 @@ public class GetDashboardEarningsHandler(
     IDashboardSourceResolver sourceResolver,
     IStockRepository stockRepository,
     IEarningsCalendarRepository earningsCalendarRepository,
+    IIncomeStatementRepository incomeStatementRepository,
     IAiSummaryRepository aiSummaryRepository)
     : IRequestHandler<GetDashboardEarningsQuery, GetDashboardEarningsResult>
 {
@@ -42,9 +43,24 @@ public class GetDashboardEarningsHandler(
         var available = await aiSummaryRepository.GetExistingTargetKeysAsync(AiSummaryTypes.Earnings, targetKeys, ct);
         var unlocked = await aiSummaryRepository.GetUnlockedTargetKeysAsync(request.UserId, AiSummaryTypes.Earnings, targetKeys, ct);
 
+        // Resolve each reported row to its 10-Q/10-K report by exact (Revenue, EpsDiluted) value match
+        // against the quarterly income statements. Unmatched rows (report not filed/imported yet, or no
+        // exact match) keep null FiscalYear/Period.
+        var reportMatches = await ResolveReportMatches(earnings, ct);
+
         var items = earnings.Select(e =>
         {
             var key = TargetKey(e.StockId, e.Date);
+
+            int? fiscalYear = null;
+            string? period = null;
+            if (e.RevenueActual is { } rev && e.EpsActual is { } eps
+                && reportMatches.TryGetValue((e.StockId, rev, eps), out var match))
+            {
+                fiscalYear = match.FiscalYear;
+                period = match.Period;
+            }
+
             return new DashboardEarningsDto(
                 Id: e.Id,
                 StockId: e.StockId,
@@ -59,6 +75,8 @@ public class GetDashboardEarningsHandler(
                 RevenueActual: e.RevenueActual,
                 RevenueEstimated: e.RevenueEstimated,
                 RevenueSurprisePct: EarningsSurpriseCalculator.SurprisePct(e.RevenueActual, e.RevenueEstimated),
+                FiscalYear: fiscalYear,
+                Period: period,
                 AiSummaryAvailable: available.Contains(key),
                 AiSummaryUnlocked: unlocked.Contains(key));
         }).ToList();
@@ -82,4 +100,30 @@ public class GetDashboardEarningsHandler(
     }
 
     private static string TargetKey(Guid stockId, DateOnly date) => $"{stockId}:{date:yyyy-MM-dd}";
+
+    /// <summary>
+    /// Builds the exact (StockId, Revenue, EpsDiluted) → (FiscalYear, Period) lookup for the page's
+    /// reported rows. Only rows with both RevenueActual and EpsActual present can be matched; the
+    /// income-statement query is scoped to those stocks + revenue values so the candidate set is small.
+    /// </summary>
+    private async Task<Dictionary<(Guid StockId, decimal Revenue, decimal EpsDiluted), (int FiscalYear, string Period)>>
+        ResolveReportMatches(List<Domain.Financials.EarningsCalendar> earnings, CancellationToken ct)
+    {
+        var reported = earnings
+            .Where(e => e.RevenueActual is not null && e.EpsActual is not null)
+            .ToList();
+
+        var lookup = new Dictionary<(Guid, decimal, decimal), (int, string)>();
+        if (reported.Count == 0)
+            return lookup;
+
+        var stockIds = reported.Select(e => e.StockId).Distinct().ToList();
+        var revenues = reported.Select(e => e.RevenueActual!.Value).Distinct().ToList();
+
+        var matches = await incomeStatementRepository.GetQuarterlyMatchesByValueAsync(stockIds, revenues, ct);
+        foreach (var m in matches)
+            lookup.TryAdd((m.StockId, m.Revenue, m.EpsDiluted), (m.FiscalYear, m.Period));
+
+        return lookup;
+    }
 }
