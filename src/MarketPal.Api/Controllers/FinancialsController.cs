@@ -31,6 +31,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     private const int DefaultFiscalYearFrom = 2022;
     
     [HttpGet("income-statements")]
+    [ProducesResponseType(typeof(List<IncomeStatementDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetIncomeStatements(
         string ticker,
         [FromQuery] int? fiscalYearFrom,
@@ -46,6 +49,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("balance-sheets")]
+    [ProducesResponseType(typeof(List<BalanceSheetDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetBalanceSheets(
         string ticker,
         [FromQuery] int? fiscalYearFrom,
@@ -61,6 +67,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("cash-flow-statements")]
+    [ProducesResponseType(typeof(List<CashFlowStatementDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCashFlowStatements(
         string ticker,
         [FromQuery] int? fiscalYearFrom,
@@ -78,6 +87,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     // Unified TTM — merges key metrics + ratios + derived (EBITDA, Equity, net/gross debt)
     // into one response. ?properties=... narrows the returned fields.
     [HttpGet("ttm")]
+    [ProducesResponseType(typeof(TtmMetricsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetTtm(
         string ticker, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -89,6 +100,7 @@ public class FinancialsController(ISender sender) : ControllerBase
     // Batch TTM — absolute route (outside the {ticker} group) so multiple tickers can be
     // requested at once for comparison/list views. Returns an array of { ticker, data }.
     [HttpGet("/financials/ttm")]
+    [ProducesResponseType(typeof(List<TtmMetricsBatchItemDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetTtmBatch(
         [FromQuery] string[]? tickers, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -97,6 +109,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("key-metrics")]
+    [ProducesResponseType(typeof(List<KeyMetricsDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetKeyMetrics(
         string ticker,
         [FromQuery] string period,
@@ -112,6 +127,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("ratios")]
+    [ProducesResponseType(typeof(List<RatiosDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetRatios(
         string ticker,
         [FromQuery] string period,
@@ -133,6 +151,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     //    when there's no report for that stock/period. Absolute routes so they're not under {ticker}.
 
     [HttpPost("/financials/income-statements")]
+    [ProducesResponseType(typeof(List<ReportItem<IncomeStatementDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetIncomeStatementsBatch(
         [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -142,6 +162,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("/financials/balance-sheets")]
+    [ProducesResponseType(typeof(List<ReportItem<BalanceSheetDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetBalanceSheetsBatch(
         [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -151,6 +173,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("/financials/cash-flow-statements")]
+    [ProducesResponseType(typeof(List<ReportItem<CashFlowStatementDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetCashFlowStatementsBatch(
         [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -160,6 +184,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("/financials/key-metrics")]
+    [ProducesResponseType(typeof(List<ReportItem<KeyMetricsDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetKeyMetricsBatch(
         [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -169,6 +195,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpPost("/financials/ratios")]
+    [ProducesResponseType(typeof(List<ReportItem<RatiosDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetRatiosBatch(
         [FromBody] List<ReportPeriodRequest> items, [FromQuery] string[]? properties, CancellationToken ct)
     {
@@ -178,6 +206,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("revenue-product-segmentation")]
+    [ProducesResponseType(typeof(List<RevenueProductSegmentationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetRevenueProductSegmentation(
         string ticker, [FromQuery] int? fiscalYearFrom, [FromQuery] string period, CancellationToken ct)
     {
@@ -189,6 +220,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("revenue-geographic-segmentation")]
+    [ProducesResponseType(typeof(List<RevenueGeographicSegmentationDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetRevenueGeographicSegmentation(
         string ticker, [FromQuery] int? fiscalYearFrom, [FromQuery] string period, CancellationToken ct)
     {
@@ -200,6 +234,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("insider-trading")]
+    [ProducesResponseType(typeof(List<InsiderTradeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInsiderTrades(
         string ticker, [FromQuery] DateTime from, [FromQuery] DateTime to, CancellationToken ct)
     {
@@ -210,6 +246,9 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("analyst-estimates")]
+    [ProducesResponseType(typeof(List<AnalystEstimateDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetAnalystEstimates(
         string ticker, [FromQuery] int? fiscalYearFrom, [FromQuery] string period, CancellationToken ct)
     {
@@ -221,6 +260,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("historical-price")]
+    [ProducesResponseType(typeof(List<HistoricalPriceDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetHistoricalPrice(
         string ticker, [FromQuery] string from, [FromQuery] string to, CancellationToken ct)
     {
@@ -230,6 +271,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     }
 
     [HttpGet("/earnings-calendar")]
+    [ProducesResponseType(typeof(List<EarningsCalendarDayDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetEarningsCalendar(
         [FromQuery] DateOnly from,
         [FromQuery] DateOnly to,

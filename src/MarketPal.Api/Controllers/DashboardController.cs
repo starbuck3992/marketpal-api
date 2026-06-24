@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MarketPal.Application.Dashboard.Dtos;
 using MarketPal.Application.Dashboard.Queries.GetDashboardEarnings;
 using MarketPal.Application.Dashboard.Queries.GetDashboardEarningsHighlights;
 using MarketPal.Application.Dashboard.Queries.GetDashboardInsider;
@@ -26,6 +27,9 @@ public class DashboardController(ISender sender) : ControllerBase
     private const int MaxInsiderPageSize = 100;
 
     [HttpGet("earnings")]
+    [ProducesResponseType(typeof(DashboardEarningsPageDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEarnings(
         [FromQuery] Guid? watchlistId,
         [FromQuery] string[]? tickers,
@@ -50,6 +54,8 @@ public class DashboardController(ISender sender) : ControllerBase
     }
 
     [HttpGet("earnings/highlights")]
+    [ProducesResponseType(typeof(List<DashboardEarningsItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEarningsHighlights(
         [FromQuery] Guid? watchlistId, [FromQuery] int? limit, CancellationToken ct)
     {
@@ -62,6 +68,9 @@ public class DashboardController(ISender sender) : ControllerBase
     }
 
     [HttpGet("insider")]
+    [ProducesResponseType(typeof(DashboardInsiderPageDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInsider(
         [FromQuery] Guid? watchlistId,
         [FromQuery] string[]? tickers,
@@ -86,6 +95,8 @@ public class DashboardController(ISender sender) : ControllerBase
     }
 
     [HttpGet("insider/highlights")]
+    [ProducesResponseType(typeof(List<DashboardInsiderItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInsiderHighlights(
         [FromQuery] Guid? watchlistId, [FromQuery] int? limit, CancellationToken ct)
     {

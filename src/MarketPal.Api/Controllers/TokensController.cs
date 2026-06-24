@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using MarketPal.Application.Tokens.Dtos;
 using MarketPal.Application.Tokens.Queries.GetTokenBalance;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,8 @@ namespace MarketPal.Api.Controllers;
 public class TokensController(ISender sender) : ControllerBase
 {
     [HttpGet("balance")]
+    [ProducesResponseType(typeof(TokenBalanceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetBalance(CancellationToken ct)
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
