@@ -11,9 +11,12 @@ namespace MarketPal.Api.Controllers;
 public class AdminNotableController(ISender sender) : ControllerBase
 {
     [HttpPost("seed")]
+    [ProducesResponseType(typeof(SeedNotableInvestorsResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Seed(CancellationToken ct)
     {
         var result = await sender.Send(new SeedNotableInvestorsCommand(), ct);
-        return Ok(new { result.Inserted, result.Updated });
+        return Ok(new SeedNotableInvestorsResponse(result.Inserted, result.Updated));
     }
 }
+
+public record SeedNotableInvestorsResponse(int Inserted, int Updated);

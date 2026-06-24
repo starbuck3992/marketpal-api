@@ -17,6 +17,10 @@ builder.WebHost.UseSentry();
 builder.Services.AddControllers(options =>
 {
     options.ModelBinderProviders.Insert(0, new CommaSeparatedArrayModelBinderProvider());
+    // Declare JSON as the response content type for every endpoint so the OpenAPI/Scalar spec
+    // (also consumed by the FE for model generation) shows a single, correct media type. Per-action
+    // [ProducesResponseType(typeof(T), ...)] attributes then surface the actual response models.
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json"));
 });
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();

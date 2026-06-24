@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using MarketPal.Application.Ai.Commands.GetOrGenerateEarningsSummary;
 using MarketPal.Application.Ai.Commands.GetOrGenerateInsiderSummary;
+using MarketPal.Application.Ai.Dtos;
 using MarketPal.Application.Ai.Queries.GetEarningsSummary;
 using MarketPal.Application.Ai.Queries.GetInsiderSummary;
 using MediatR;
@@ -31,6 +32,10 @@ public class AiSummariesController(ISender sender) : ControllerBase
     /// row id from the portfolio earnings list — use a freshly-fetched id.
     /// </summary>
     [HttpPost("earnings/{earningsId:guid}/summary")]
+    [ProducesResponseType(typeof(EarningsSummaryContentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status402PaymentRequired)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GenerateEarningsSummary(Guid earningsId, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
@@ -55,6 +60,9 @@ public class AiSummariesController(ISender sender) : ControllerBase
     /// the caller hasn't unlocked it (FE then offers the POST to unlock).
     /// </summary>
     [HttpGet("earnings/{earningsId:guid}/summary")]
+    [ProducesResponseType(typeof(EarningsSummaryContentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetEarningsSummary(Guid earningsId, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
@@ -72,6 +80,10 @@ public class AiSummariesController(ISender sender) : ControllerBase
     /// insider list — use a freshly-fetched id. All same-day trades for the stock share one summary.
     /// </summary>
     [HttpPost("insider/{insiderTradeId:guid}/summary")]
+    [ProducesResponseType(typeof(InsiderSummaryContentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status402PaymentRequired)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GenerateInsiderSummary(Guid insiderTradeId, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
@@ -96,6 +108,9 @@ public class AiSummariesController(ISender sender) : ControllerBase
     /// exist or the caller hasn't unlocked it (FE then offers the POST to unlock).
     /// </summary>
     [HttpGet("insider/{insiderTradeId:guid}/summary")]
+    [ProducesResponseType(typeof(InsiderSummaryContentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInsiderSummary(Guid insiderTradeId, CancellationToken ct)
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();

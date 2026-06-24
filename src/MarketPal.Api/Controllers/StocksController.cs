@@ -18,6 +18,7 @@ namespace MarketPal.Api.Controllers;
 public class StocksController(ISender sender) : ControllerBase
 {
     [HttpGet("search")]
+    [ProducesResponseType(typeof(List<StockSearchResultDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Search([FromQuery] string query, CancellationToken ct)
     {
         var result = await sender.Send(new SearchStocksQuery(query), ct);
@@ -31,6 +32,7 @@ public class StocksController(ISender sender) : ControllerBase
     /// tickers match. No translation, no heavy profile fields — built for list views.
     /// </summary>
     [HttpGet]
+    [ProducesResponseType(typeof(List<StockSummaryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<List<StockSummaryDto>>> GetByTickers(
         [FromQuery] string[] tickers, CancellationToken ct)
     {
@@ -39,6 +41,8 @@ public class StocksController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{ticker}")]
+    [ProducesResponseType(typeof(StockDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<StockDetailDto>> GetByTicker(string ticker, CancellationToken ct)
     {
         var result = await sender.Send(new GetStockByTickerQuery(ticker), ct);
@@ -48,6 +52,8 @@ public class StocksController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{ticker}/notable-investors")]
+    [ProducesResponseType(typeof(StockNotableInvestorsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<StockNotableInvestorsDto>> GetNotableInvestors(
         string ticker, CancellationToken ct)
     {
@@ -57,6 +63,8 @@ public class StocksController(ISender sender) : ControllerBase
     }
 
     [HttpGet("{ticker}/investors")]
+    [ProducesResponseType(typeof(StockInvestorsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<StockInvestorsDto>> GetInvestors(
         string ticker, CancellationToken ct)
     {

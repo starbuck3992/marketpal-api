@@ -42,4 +42,24 @@ public class IncomeStatementRepository : RepositoryBase<IncomeStatement>, IIncom
             .OrderByDescending(i => i.Date)
             .ToListAsync(ct);
     }
+
+    private static readonly string[] QuarterlyPeriods = ["Q1", "Q2", "Q3", "Q4"];
+
+    public async Task<List<IncomeStatementPeriodMatch>> GetQuarterlyMatchCandidatesAsync(
+        List<Guid> stockIds, DateOnly periodEndFrom, DateOnly periodEndTo, CancellationToken ct = default)
+    {
+        if (stockIds.Count == 0) return [];
+
+        // Quarterly candidates whose period-end (Date) falls in the window. The caller applies the
+        // revenue tolerance + per-row date guard and picks the best. Period-end is the fiscal period
+        // end — a few weeks before the earnings announcement.
+        return await _context.IncomeStatements
+            .AsNoTracking()
+            .Where(i => stockIds.Contains(i.StockId)
+                        && QuarterlyPeriods.Contains(i.Period)
+                        && i.Date >= periodEndFrom && i.Date <= periodEndTo)
+            .Select(i => new IncomeStatementPeriodMatch(
+                i.StockId, i.Revenue, i.EpsDiluted, i.FiscalYear, i.Period, i.Date))
+            .ToListAsync(ct);
+    }
 }
