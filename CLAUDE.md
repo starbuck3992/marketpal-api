@@ -169,11 +169,11 @@ dotnet ef migrations add MigrationName \
 | GET | `/dashboard/earnings/highlights?watchlistId=&limit=` | JWT. Slim recent-earnings strip for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
 | POST | `/ai/earnings/{earningsId}/summary` | JWT. Generate/unlock the AI earnings summary — spends tokens; `402` if insufficient. (One `AiSummariesController` per-section endpoint.) |
 | GET | `/ai/earnings/{earningsId}/summary` | JWT. Read an already-unlocked earnings summary (free) |
-| GET | `/stocks/{ticker}/income-statements/{fiscalYear}/{period}?properties=` | Single income statement for one fiscal year + period (Q1–Q4/FY), YoY vs the prior year; `?properties=` CSV narrows fields (default all). `404` if no data for that period. Pairs with the dashboard earnings' `fiscalYear`/`period`. |
-| GET | `/stocks/{ticker}/balance-sheets/{fiscalYear}/{period}?properties=` | Single balance sheet for one period (same shape/behavior). |
-| GET | `/stocks/{ticker}/cash-flow-statements/{fiscalYear}/{period}?properties=` | Single cash-flow statement for one period (same shape/behavior). |
-| GET | `/stocks/{ticker}/key-metrics/{fiscalYear}/{period}?properties=` | Single key-metrics row for one period (same shape; imports from FMP on demand like its batch sibling). |
-| GET | `/stocks/{ticker}/ratios/{fiscalYear}/{period}?properties=` | Single ratios row for one period (same shape; imports from FMP on demand like its batch sibling). |
+| POST | `/financials/income-statements?properties=` | Batch income statements — body `[{ ticker, fiscalYear, period }]` (period Q1–Q4/FY), each cell with YoY vs the prior year; `?properties=` CSV narrows fields (default all). Returns `[{ ticker, fiscalYear, period, data }]` (`data` null when there's no report for that cell). A one-item batch is a single full report. Pairs with the dashboard earnings' `fiscalYear`/`period`. |
+| POST | `/financials/balance-sheets?properties=` | Batch balance sheets (same body/shape/behavior). |
+| POST | `/financials/cash-flow-statements?properties=` | Batch cash-flow statements (same body/shape/behavior). |
+| POST | `/financials/key-metrics?properties=` | Batch key-metrics (same; imports from FMP on demand per ticker). |
+| POST | `/financials/ratios?properties=` | Batch ratios (same; imports from FMP on demand per ticker). |
 | GET | `/dashboard/insider?watchlistId=&tickers=&page=&limit=` | JWT. Paged insider trades for the dashboard source — portfolio by default, or a watchlist via `watchlistId` (all history, newest filing first; optional ticker filter). `404` if the watchlist isn't the caller's. Returns `{ totalCount, items }` |
 | GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
 | POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
