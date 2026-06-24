@@ -44,20 +44,20 @@ internal static class InvestorsMapper
     public static FilerSectorDto ToSectorDto(FilerSector s) =>
         new(s.IndustryTitle, s.Weight, s.LastWeight, s.ChangeInWeight, s.Performance);
 
-    public static FilerHoldingDto ToHoldingDto(FilerHolding h, StockSummary? summary)
+    public static FilerHoldingDto ToHoldingDto(FilerHolding h)
     {
-        var currentPrice = summary?.CurrentPrice;
+        var currentPrice = h.Stock?.Quote?.Price;
         var currentValueUsd = currentPrice.HasValue ? currentPrice.Value * h.Shares : (decimal?)null;
         var performanceVsAvg = CalcPerformanceVsAvgBuy(h.AvgPricePaid, currentPrice);
 
         return new FilerHoldingDto(
             StockId: h.StockId,
-            Ticker: summary?.Ticker ?? h.Symbol,
+            Ticker: h.Stock?.Ticker ?? h.Symbol,
             Symbol: h.Symbol,
             NameOfIssuer: h.NameOfIssuer,
-            LogoUrl: summary?.LogoUrl,
-            Industry: summary?.Industry,
-            Sector: summary?.Sector,
+            LogoUrl: h.Stock?.LogoUrl,
+            Industry: h.Stock?.Industry,
+            Sector: h.Stock?.Sector,
             CurrentPrice: currentPrice,
             Shares: h.Shares,
             SnapshotValueUsd: h.ValueUsd,

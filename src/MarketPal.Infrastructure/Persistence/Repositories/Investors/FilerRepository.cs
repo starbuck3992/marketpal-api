@@ -1,3 +1,5 @@
+using Gridify;
+using Gridify.EntityFramework;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Investors;
 using Microsoft.EntityFrameworkCore;
@@ -73,30 +75,23 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
     }
 
     public async Task<(List<Filer> Items, int Total)> GetListAsync(
-        bool featuredOnly, string sort, int skip, int take, CancellationToken ct = default)
+        bool featuredOnly,
+        GridifyQuery query,
+        IGridifyMapper<Filer> mapper,
+        CancellationToken ct = default)
     {
-        var query = _context.Filers
+        var baseQuery = _context.Filers
             .AsNoTracking()
             .Include(f => f.Performance)
             .Where(f => f.IsActive);
 
         if (featuredOnly)
-            query = query.Where(f => f.IsFeatured);
+            baseQuery = baseQuery.Where(f => f.IsFeatured);
 
-        var total = await query.CountAsync(ct);
+        if (string.IsNullOrWhiteSpace(query.OrderBy))
+            query.OrderBy = "aum desc";
 
-        query = sort switch
-        {
-            "name" => query.OrderBy(f => f.Name),
-            "perf1y" => query
-                .OrderBy(f => f.Performance == null || f.Performance.Performance1Year == null ? 1 : 0)
-                .ThenByDescending(f => f.Performance != null ? f.Performance.Performance1Year : null),
-            _ => query
-                .OrderBy(f => f.AssetsUnderManagement == null ? 1 : 0)
-                .ThenByDescending(f => f.AssetsUnderManagement)
-        };
-
-        var items = await query.Skip(skip).Take(take).ToListAsync(ct);
-        return (items, total);
+        var paging = await baseQuery.GridifyAsync(query, ct, mapper);
+        return (paging.Data.ToList(), paging.Count);
     }
 }

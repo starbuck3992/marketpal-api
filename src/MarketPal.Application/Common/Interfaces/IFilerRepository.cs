@@ -19,5 +19,8 @@ public interface IFilerRepository : IRepository<Filer>
     Task<Filer?> GetBySlugWithPerformanceAsync(string slug, CancellationToken ct = default);
 
     Task<(List<Filer> Items, int Total)> GetListAsync(
-        bool featuredOnly, string sort, int skip, int take, CancellationToken ct = default);
+        bool featuredOnly,
+        Gridify.GridifyQuery query,
+        Gridify.IGridifyMapper<Filer> mapper,
+        CancellationToken ct = default);
 }

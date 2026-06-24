@@ -1,3 +1,5 @@
+using Gridify;
+using Gridify.EntityFramework;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Investors;
 using Microsoft.EntityFrameworkCore;
@@ -61,31 +63,21 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
     }
 
     public async Task<(List<FilerHolding> Items, int Total)> GetSnapshotAsync(
-        Guid filerId, int year, int quarter, string type, string sort, int skip, int take,
+        Guid filerId, int year, int quarter,
+        GridifyQuery query,
+        IGridifyMapper<FilerHolding> mapper,
         CancellationToken ct = default)
     {
-        var query = _context.FilerHoldings
+        var baseQuery = _context.FilerHoldings
             .AsNoTracking()
+            .Include(h => h.Stock!).ThenInclude(s => s!.Quote)
             .Where(h => h.FilerId == filerId && h.Year == year && h.Quarter == quarter);
 
-        query = type switch
-        {
-            "options" => query.Where(h => h.PutCallShare == "PUT" || h.PutCallShare == "CALL"),
-            "all" => query,
-            _ => query.Where(h => h.PutCallShare == "COMMON")
-        };
+        if (string.IsNullOrWhiteSpace(query.OrderBy))
+            query.OrderBy = "valueUsd desc";
 
-        var total = await query.CountAsync(ct);
-
-        query = sort switch
-        {
-            "latest-trades" => query.OrderByDescending(h => Math.Abs(h.SharesDelta ?? 0m)),
-            "new" => query.OrderByDescending(h => h.IsNew == true ? 1 : 0).ThenByDescending(h => h.ValueUsd),
-            _ => query.OrderByDescending(h => h.ValueUsd)
-        };
-
-        var items = await query.Skip(skip).Take(take).ToListAsync(ct);
-        return (items, total);
+        var paging = await baseQuery.GridifyAsync(query, ct, mapper);
+        return (paging.Data.ToList(), paging.Count);
     }
 
     public async Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(

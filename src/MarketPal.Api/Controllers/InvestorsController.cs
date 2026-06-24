@@ -1,3 +1,4 @@
+using Gridify;
 using MarketPal.Application.Investors.Queries.GetInvestor;
 using MarketPal.Application.Investors.Queries.GetInvestorHoldingDetail;
 using MarketPal.Application.Investors.Queries.GetInvestorHoldings;
@@ -17,18 +18,13 @@ public class InvestorsController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List(
-        [FromQuery] string? filter,
-        [FromQuery] string? sort,
-        [FromQuery] int? page,
-        [FromQuery] int? pageSize,
+        [FromQuery] bool? featured,
+        [FromQuery] GridifyQuery gridify,
         CancellationToken ct)
     {
-        var result = await sender.Send(new GetInvestorsQuery(
-            Filter: filter ?? "featured",
-            Sort: sort ?? "aum",
-            Page: page ?? 1,
-            PageSize: pageSize ?? 50), ct);
-        return Ok(result);
+        var result = await sender.Send(new GetInvestorsQuery(featured ?? true, gridify), ct);
+        if (!result.ValidGridQuery) return BadRequest(result.GridError);
+        return Ok(result.List);
     }
 
     [HttpGet("{slug}")]
@@ -50,24 +46,13 @@ public class InvestorsController(ISender sender) : ControllerBase
         string slug,
         [FromQuery] int year,
         [FromQuery] int quarter,
-        [FromQuery] string? type,
-        [FromQuery] string? sort,
-        [FromQuery] int? page,
-        [FromQuery] int? pageSize,
+        [FromQuery] GridifyQuery gridify,
         CancellationToken ct)
     {
-        var result = await sender.Send(new GetInvestorHoldingsQuery(
-            Slug: slug,
-            Year: year,
-            Quarter: quarter,
-            Type: type ?? "common",
-            Sort: sort ?? "biggest-holdings",
-            Page: page ?? 1,
-            PageSize: pageSize ?? 50), ct);
+        var result = await sender.Send(new GetInvestorHoldingsQuery(slug, year, quarter, gridify), ct);
 
         if (!result.ValidQuarter) return BadRequest("quarter must be 1-4");
-        if (!result.ValidType) return BadRequest("type must be one of: common, options, all");
-        if (!result.ValidSort) return BadRequest("sort must be one of: biggest-holdings, latest-trades, new");
+        if (!result.ValidGridQuery) return BadRequest(result.GridError);
         if (!result.InvestorFound) return NotFound();
         return Ok(result.Snapshot);
     }

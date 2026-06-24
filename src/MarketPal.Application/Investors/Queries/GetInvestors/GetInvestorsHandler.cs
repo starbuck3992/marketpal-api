@@ -1,3 +1,5 @@
+using Gridify;
+using Gridify.Syntax;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Investors.Dtos;
 using MarketPal.Domain.Investors;
@@ -7,30 +9,39 @@ namespace MarketPal.Application.Investors.Queries.GetInvestors;
 
 public class GetInvestorsHandler(
     IFilerRepository filerRepo,
-    IPersonRepository personRepo)
-    : IRequestHandler<GetInvestorsQuery, PagedListDto<InvestorListItemDto>>
+    IPersonRepository personRepo,
+    IGridifyMapper<Filer> gridifyMapper)
+    : IRequestHandler<GetInvestorsQuery, GetInvestorsResult>
 {
-    public async Task<PagedListDto<InvestorListItemDto>> Handle(GetInvestorsQuery request, CancellationToken ct)
+    public async Task<GetInvestorsResult> Handle(GetInvestorsQuery request, CancellationToken ct)
     {
-        var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
-        var skip = (page - 1) * pageSize;
+        NormalizeGridQuery(request.Grid);
 
-        var featuredOnly = !string.Equals(request.Filter, "all", StringComparison.OrdinalIgnoreCase);
-        var (filers, total) = await filerRepo.GetListAsync(featuredOnly, request.Sort, skip, pageSize, ct);
+        List<Filer> filers;
+        int total;
+        try
+        {
+            (filers, total) = await filerRepo.GetListAsync(request.Featured, request.Grid, gridifyMapper, ct);
+        }
+        catch (GridifyFilteringException ex)
+        {
+            return new GetInvestorsResult(false, ex.Message, null);
+        }
+        catch (GridifyMapperException ex)
+        {
+            return new GetInvestorsResult(false, ex.Message, null);
+        }
 
         if (filers.Count == 0)
-        {
-            return new PagedListDto<InvestorListItemDto>([], page, pageSize, total, 0);
-        }
+            return new GetInvestorsResult(true, null, new PagedListDto<InvestorListItemDto>([], request.Grid.Page, request.Grid.PageSize, total, 0));
 
         var filerIds = filers.Select(f => f.Id).ToList();
         var personLookup = await personRepo.GetByPrimaryFilerIdsAsync(filerIds, ct);
 
         var items = filers.Select(f => MapItem(f, personLookup[f.Id].FirstOrDefault())).ToList();
-        var totalPages = (int)Math.Ceiling(total / (double)pageSize);
+        var totalPages = total > 0 ? (int)Math.Ceiling(total / (double)request.Grid.PageSize) : 0;
 
-        return new PagedListDto<InvestorListItemDto>(items, page, pageSize, total, totalPages);
+        return new GetInvestorsResult(true, null, new PagedListDto<InvestorListItemDto>(items, request.Grid.Page, request.Grid.PageSize, total, totalPages));
     }
 
     private static InvestorListItemDto MapItem(Filer filer, Person? person)
@@ -48,5 +59,11 @@ public class GetInvestorsHandler(
             PositionsCount: filer.Performance?.PositionsCount,
             Performance1Year: filer.Performance?.Performance1Year,
             LastQuarter: filer.LastQuarter ?? filer.Performance?.LastQuarter);
+    }
+
+    private static void NormalizeGridQuery(GridifyQuery grid)
+    {
+        grid.Page = Math.Max(1, grid.Page);
+        grid.PageSize = Math.Clamp(grid.PageSize == 0 ? 50 : grid.PageSize, 1, 100);
     }
 }
