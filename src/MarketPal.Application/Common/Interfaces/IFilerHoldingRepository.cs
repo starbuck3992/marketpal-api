@@ -13,7 +13,9 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
         CancellationToken ct = default);
 
     Task<(List<FilerHolding> Items, int Total)> GetSnapshotAsync(
-        Guid filerId, int year, int quarter, string type, string sort, int skip, int take,
+        Guid filerId, int year, int quarter,
+        Gridify.GridifyQuery query,
+        Gridify.IGridifyMapper<FilerHolding> mapper,
         CancellationToken ct = default);
 
     Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(
