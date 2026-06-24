@@ -13,19 +13,20 @@ public interface IIncomeStatementRepository : IRepository<IncomeStatement>
     Task<List<IncomeStatement>> GetByStockIdAsync(Guid stockId, int fiscalYearFrom, List<string> periods, CancellationToken ct = default);
 
     /// <summary>
-    /// Resolves earnings → report matches by exact value. Returns, for the given stocks, the quarterly
-    /// income statements (Period Q1–Q4) whose <c>Revenue</c> is in <paramref name="revenues"/>. The
-    /// caller pairs each earnings row to its report by the exact tuple <c>(StockId, Revenue, EpsDiluted)</c>
-    /// to recover the fiscal <c>(FiscalYear, Period)</c>. Annual (FY) rows are excluded — an earnings
-    /// figure is a single quarter, and FY revenue would never equal a quarter's anyway.
+    /// Returns candidate quarterly income statements (Period Q1–Q4) for the given stocks whose period-end
+    /// <c>Date</c> falls within [<paramref name="periodEndFrom"/>, <paramref name="periodEndTo"/>]. The
+    /// caller matches each earnings row to its report by <c>Revenue</c> (within a small tolerance) inside a
+    /// per-row date window, using <c>EpsDiluted</c> and period-end recency only as tiebreakers. Annual (FY)
+    /// rows are excluded — an earnings figure is a single quarter.
     /// </summary>
-    Task<List<IncomeStatementPeriodMatch>> GetQuarterlyMatchesByValueAsync(
-        List<Guid> stockIds, List<decimal> revenues, CancellationToken ct = default);
+    Task<List<IncomeStatementPeriodMatch>> GetQuarterlyMatchCandidatesAsync(
+        List<Guid> stockIds, DateOnly periodEndFrom, DateOnly periodEndTo, CancellationToken ct = default);
 }
 
 /// <summary>
-/// A quarterly income statement's exact match key (<c>StockId</c>, <c>Revenue</c>, <c>EpsDiluted</c>)
-/// plus the resolved fiscal period — used to match a dashboard earnings event to its 10-Q/10-K report.
+/// A quarterly income statement's match fields (<c>Revenue</c>, <c>EpsDiluted</c>, period-end
+/// <c>PeriodEnd</c>) plus the resolved fiscal <c>(FiscalYear, Period)</c> — used to match a dashboard
+/// earnings event to its 10-Q/10-K report by value within a date window.
 /// </summary>
 public record IncomeStatementPeriodMatch(
-    Guid StockId, decimal Revenue, decimal EpsDiluted, int FiscalYear, string Period);
+    Guid StockId, decimal Revenue, decimal EpsDiluted, int FiscalYear, string Period, DateOnly PeriodEnd);
