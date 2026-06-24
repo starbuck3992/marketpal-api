@@ -252,10 +252,14 @@ year** and an optional `properties` filter:
   to trim payloads; omit it to get the whole statement.
 - **Responses:** `200` with the single DTO; `400` for an invalid `period`; `404` if the stock is unknown
   **or** there's no data for that exact period.
-- **Matching contract:** the dashboard resolves `fiscalYear`/`period` by an **exact** `Revenue` +
-  `EpsDiluted` value match against the quarterly income statements (no tolerance). It's `null` until the
-  10-Q/10-K is filed and imported — so a freshly-reported earnings row may show numbers with no report
-  link yet; re-check after the filing lands.
+- **Matching contract:** the dashboard resolves `fiscalYear`/`period` by matching the announced
+  **revenue** to a quarterly income statement **within ~1%**, restricted to a report whose period-end is
+  **within ~4 months before the announcement** (so a not-yet-filed quarter can't match the prior one).
+  Announced **EPS is only a tiebreaker** — it frequently differs from GAAP `EpsDiluted` (companies report
+  adjusted/non-GAAP in the press release), so it doesn't gate the match. The value still won't be exact
+  in some cases (restatements, preliminary-vs-final); that's expected. `fiscalYear`/`period` is `null`
+  until the 10-Q/10-K is filed and imported — so a freshly-reported earnings row may show numbers with no
+  report link yet; re-check after the filing lands.
 - **key-metrics / ratios** import from FMP on demand (like their batch siblings); income / balance /
   cash-flow are read-only (bulk-imported elsewhere) and return `404` for that period if not present.
 
