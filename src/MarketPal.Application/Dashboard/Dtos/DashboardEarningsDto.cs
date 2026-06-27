@@ -6,10 +6,12 @@ namespace MarketPal.Application.Dashboard.Dtos;
 /// freshly-fetched id. Surprise % = how far the actual beat (+) / missed (−) the estimate.
 ///
 /// <see cref="FiscalYear"/> / <see cref="Period"/> are the matched 10-Q/10-K report keys, resolved at
-/// read time by an exact (Revenue, EpsDiluted) value match against the quarterly income statements.
-/// Both are null until the report is filed and imported (announcements precede the filing), or when
-/// no exact match exists. When present, the FE can pull the full report (income/balance/cash-flow/
-/// ratios/key-metrics) for that quarter via the `/stocks/{ticker}` financial endpoints.
+/// read time by matching the announced revenue to a quarterly income statement (within a small
+/// tolerance, restricted to a report whose period-end is within ~4 months before the announcement;
+/// announced EPS is a tiebreak only). Both are null until the report is filed and imported
+/// (announcements precede the filing), or when no match exists. When present, the FE pulls the full
+/// report (income/balance/cash-flow/ratios/key-metrics) for that quarter via the per-tuple batch
+/// endpoints under `/financials` (POST a { ticker, fiscalYear, period } cell).
 /// </summary>
 public record DashboardEarningsDto(
     Guid Id,
