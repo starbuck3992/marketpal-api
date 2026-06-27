@@ -1,4 +1,5 @@
 using System.Text;
+using MarketPal.Api.Auth;
 using MarketPal.Api.Binders;
 using MarketPal.Api.Middleware;
 using MarketPal.Application;
@@ -48,7 +49,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 if (context.Request.Cookies.TryGetValue("token", out var token))
                     context.Token = token;
                 return Task.CompletedTask;
-            }
+            },
+            // Reject orphaned tokens (sub no longer maps to a user) and enrich the principal with
+            // email/username so Sentry's user tag shows them. See JwtUserEnrichment.
+            OnTokenValidated = JwtUserEnrichment.OnTokenValidated
         };
     });
 
