@@ -157,10 +157,18 @@ public class GetOrGenerateInsiderSummaryHandler(
             .Where(t => t.sentiment == InsiderTradeClassifier.SentimentBearish)
             .Sum(t => t.value);
 
+        // The summary is keyed on (stock, transactionDate) and shared by every trade that day, so the
+        // emphasis is all of the analyzed date's transactions taken together — with the rest of the
+        // 90-day window kept only as context.
+        var analyzedDate = anchorDate.ToString("yyyy-MM-dd");
+        var transactionsOnAnalyzedDate = enriched.Where(t => t.transactionDate == analyzedDate).ToList();
+        var priorActivity = enriched.Where(t => t.transactionDate != analyzedDate).ToList();
+
         var userPayload = new
         {
             ticker = anchor.Stock.Ticker,
             companyName = anchor.Stock.Name,
+            analyzedDate,
             window = new
             {
                 from = fromUtc.ToString("yyyy-MM-dd"),
@@ -175,23 +183,33 @@ public class GetOrGenerateInsiderSummaryHandler(
                 openMarketSellValue = sellValue,
                 netOpenMarketValue = buyValue - sellValue
             },
-            trades = enriched
+            // The focus of the summary: what happened on the analyzed date.
+            transactionsOnAnalyzedDate,
+            // Prior ~90 days, for context only.
+            priorActivity
         };
 
         const string systemPrompt =
             "You are a financial analyst writing a concise insider-activity summary for retail investors. " +
-            "You receive one company's insider transactions over a ~90-day window ending on an anchor date " +
-            "(open-market buys/sells, option exercises, awards, gifts), each with the insider, role, value, " +
-            "and % of their holdings, plus aggregate open-market buy/sell totals. Produce:\n" +
-            "- summary: 3-5 sentences on what insiders did over the window and what it signals. Cite the " +
-            "biggest transactions and the net open-market buy/sell balance. No hype.\n" +
-            "- highlights: the few most significant transactions or patterns (who, what, how much).\n" +
-            "- pros: concrete bullish signals from this activity (e.g. cluster of open-market buys).\n" +
+            "The summary covers one company's insider transactions on a specific analyzed date — all of that " +
+            "day's transactions taken together, not any single one. You receive that date's transactions plus " +
+            "the company's other insider activity over the prior ~90 days as context (open-market buys/sells, " +
+            "option exercises, awards, gifts), each with the insider, role, value, and % of their holdings, " +
+            "plus aggregate open-market buy/sell totals for the window. Keep the summary primarily about the " +
+            "analyzed date's transactions; use the prior 90 days only to interpret them — are they part of a " +
+            "cluster, a reversal of recent behavior, in line with or against the trend, unusually large? Produce:\n" +
+            "- summary: 3-5 sentences. Lead with what the insiders did on the analyzed date and cite the numbers " +
+            "(insiders, roles, values, % of holdings), then place it in the 90-day context (net open-market " +
+            "buy/sell balance, clustering). No hype.\n" +
+            "- highlights: the few most significant facts, leading with the analyzed date's transactions (who, what, how much).\n" +
+            "- pros: concrete bullish signals, weighted toward the analyzed date's transactions and any supporting cluster.\n" +
             "- cons: concrete bearish signals / caveats (e.g. heavy selling, or activity that's just option " +
             "exercises and awards rather than conviction buys).\n" +
-            "- sentiment: \"Bullish\" | \"Bearish\" | \"Neutral\" based on the net open-market signal. Treat " +
-            "option exercises, awards, and gifts as neutral, not conviction trades.\n" +
-            "Be factual and specific. If activity is thin, say so rather than inventing. Output via the submit_summary tool.";
+            "- sentiment: \"Bullish\" | \"Bearish\" | \"Neutral\" — primarily reflecting the analyzed date's " +
+            "transactions, informed by the net open-market signal. Treat option exercises, awards, and gifts " +
+            "as neutral, not conviction trades.\n" +
+            "Be factual and specific. If the analyzed date's activity is thin, say so rather than inventing. " +
+            "Output via the submit_summary tool.";
 
         var inputSchema = new
         {
