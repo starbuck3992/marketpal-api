@@ -12,4 +12,5 @@ public record CurrentUserDto(
     string? AvatarUrl,
     bool PatreonMember,
     [property: JsonConverter(typeof(JsonStringEnumConverter))]
-    SubscriptionPlan? Plan);
+    SubscriptionPlan? Plan,
+    string Language);
