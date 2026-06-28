@@ -33,6 +33,12 @@ public interface IUserRepository : IRepository<User>
     /// must stay cheap. A null result means the token is orphaned (user deleted / DB reseeded).
     /// </summary>
     Task<UserAuthInfo?> GetAuthInfoAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>The user's UI/content language (locale code), or null if no such user exists.</summary>
+    Task<string?> GetLanguageAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Sets the user's UI/content language. Returns false if no such user exists.</summary>
+    Task<bool> SetLanguageAsync(Guid id, string language, CancellationToken ct = default);
 }
 
 /// <summary>Minimal user identity for auth + observability. A null lookup result means no such user.</summary>

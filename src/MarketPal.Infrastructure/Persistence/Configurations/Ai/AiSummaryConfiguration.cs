@@ -18,6 +18,9 @@ public class AiSummaryConfiguration : IEntityTypeConfiguration<AiSummary>
         // jsonb so the per-type payload can be queried/indexed later if needed.
         builder.Property(e => e.Content).IsRequired().HasColumnType("jsonb");
 
+        // Czech translation, lazily filled on first Czech-language request (nullable).
+        builder.Property(e => e.ContentCs).HasColumnType("jsonb");
+
         // One shared summary per (type, event).
         builder.HasIndex(e => new { e.SummaryType, e.TargetKey }).IsUnique();
     }

@@ -14,4 +14,11 @@ public class AiSummary : BaseEntity
     public required string SummaryType { get; set; }
     public required string TargetKey { get; set; }
     public required string Content { get; set; } // JSON payload (shape depends on SummaryType)
+
+    /// <summary>
+    /// Czech translation of <see cref="Content"/> (same JSON shape). Null until a Czech-language user
+    /// first requests this summary; then translated once and shared globally — the English-canonical +
+    /// lazy-translation model. English-language users never populate it.
+    /// </summary>
+    public string? ContentCs { get; set; }
 }
