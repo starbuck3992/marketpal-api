@@ -3,6 +3,7 @@ using MarketPal.Application.Ai.Dtos;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Ai;
+using MarketPal.Domain.Auth;
 using MarketPal.Domain.Financials;
 using MediatR;
 
@@ -12,6 +13,7 @@ public class GetOrGenerateEarningsSummaryHandler(
     IEarningsCalendarRepository earningsCalendarRepository,
     IAiSummaryRepository aiSummaryRepository,
     IUserRepository userRepository,
+    ISummaryLocalizer localizer,
     IStockNewsRepository stockNewsRepository,
     IPressReleaseRepository pressReleaseRepository,
     IFmpClient fmpClient,
@@ -30,13 +32,16 @@ public class GetOrGenerateEarningsSummaryHandler(
         if (earnings is null)
             return new GetOrGenerateEarningsSummaryResult(GetOrGenerateEarningsSummaryOutcome.NotFound);
 
+        var language = await userRepository.GetLanguageAsync(request.UserId, ct) ?? UserLanguages.Default;
+
         var targetKey = TargetKey(earnings.StockId, earnings.Date);
         var existing = await aiSummaryRepository.FindAsync(AiSummaryTypes.Earnings, targetKey, ct);
 
         // 2. Already unlocked by this user → free.
         if (existing is not null && await aiSummaryRepository.IsUnlockedAsync(request.UserId, existing.Id, ct))
             return new GetOrGenerateEarningsSummaryResult(
-                GetOrGenerateEarningsSummaryOutcome.AlreadyUnlocked, Deserialize(existing.Content));
+                GetOrGenerateEarningsSummaryOutcome.AlreadyUnlocked,
+                await localizer.LocalizeAsync<EarningsSummaryContentDto>(existing, language, ct));
 
         // 3. Charge the piece price (covers both unlock-cached and generate-new).
         if (!await userRepository.TryDebitTokensAsync(request.UserId, Cost, ct))
@@ -66,7 +71,8 @@ public class GetOrGenerateEarningsSummaryHandler(
                 await aiSummaryRepository.SaveChangesAsync(ct);
 
                 return new GetOrGenerateEarningsSummaryResult(
-                    GetOrGenerateEarningsSummaryOutcome.Unlocked, Deserialize(existing.Content));
+                    GetOrGenerateEarningsSummaryOutcome.Unlocked,
+                    await localizer.LocalizeAsync<EarningsSummaryContentDto>(existing, language, ct));
             }
 
             // 3b. Cache miss → gather context, call Claude, persist the shared summary + this user's unlock.
@@ -93,7 +99,8 @@ public class GetOrGenerateEarningsSummaryHandler(
             await aiSummaryRepository.SaveChangesAsync(ct);
 
             return new GetOrGenerateEarningsSummaryResult(
-                GetOrGenerateEarningsSummaryOutcome.Generated, content);
+                GetOrGenerateEarningsSummaryOutcome.Generated,
+                await localizer.LocalizeAsync<EarningsSummaryContentDto>(summary, language, ct));
         }
         catch
         {
@@ -107,10 +114,6 @@ public class GetOrGenerateEarningsSummaryHandler(
     }
 
     private static string TargetKey(Guid stockId, DateOnly date) => $"{stockId}:{date:yyyy-MM-dd}";
-
-    private EarningsSummaryContentDto Deserialize(string content) =>
-        JsonSerializer.Deserialize<EarningsSummaryContentDto>(content, JsonOptions)
-        ?? throw new InvalidOperationException("Failed to deserialize stored earnings summary.");
 
     // ── AI generation ────────────────────────────────────────────────────
 
