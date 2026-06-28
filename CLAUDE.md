@@ -127,6 +127,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `auth` | identity tables (planned) |
 | `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
+| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`, `ItemId` = the row's id) |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -167,6 +168,8 @@ dotnet ef migrations add MigrationName \
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
 | GET | `/dashboard/earnings?watchlistId=&tickers=&page=&limit=` | JWT. Paged earnings for the dashboard source — portfolio by default, or a watchlist via `watchlistId` (all history + 14d ahead, newest first; optional ticker filter). `404` if the watchlist isn't the caller's. Returns `{ totalCount, items }`. Each item carries the matched report keys `fiscalYear`/`period` (null until the 10-Q/10-K is filed & imported; resolved at read time by matching announced revenue to a quarterly income statement within ±1%, restricted to a report whose period-end is within ~4 months before the announcement — announced EPS is a tiebreak only since it's often adjusted/non-GAAP) for deep-linking to the report endpoints below. |
 | GET | `/dashboard/earnings/highlights?watchlistId=&limit=` | JWT. Slim recent-earnings strip for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
+| POST | `/dashboard/earnings/read` | JWT. Mark earnings rows as read `{ ids: [earningsId,…] }` (idempotent; ≤500 ids/call). Returns `{ count }` (newly marked). Each `/dashboard/earnings` item carries `isRead`. |
+| DELETE | `/dashboard/earnings/read` | JWT. Clear the read marker on earnings rows (mark-as-unread) `{ ids }` (≤500 ids/call). Returns `{ count }` (removed). |
 | POST | `/ai/earnings/{earningsId}/summary` | JWT. Generate/unlock the AI earnings summary — spends tokens; `402` if insufficient. (One `AiSummariesController` per-section endpoint.) |
 | GET | `/ai/earnings/{earningsId}/summary` | JWT. Read an already-unlocked earnings summary (free) |
 | POST | `/financials/income-statements?properties=` | Batch income statements — body `[{ ticker, fiscalYear, period }]` (period Q1–Q4/FY), each cell with YoY vs the prior year; `?properties=` CSV narrows fields (default all). Returns `[{ ticker, fiscalYear, period, data }]` (`data` null when there's no report for that cell). A one-item batch is a single full report. Pairs with the dashboard earnings' `fiscalYear`/`period`. |
@@ -176,6 +179,8 @@ dotnet ef migrations add MigrationName \
 | POST | `/financials/ratios?properties=` | Batch ratios (same; imports from FMP on demand per ticker). |
 | GET | `/dashboard/insider?watchlistId=&tickers=&page=&limit=` | JWT. Paged insider trades for the dashboard source — portfolio by default, or a watchlist via `watchlistId` (all history, newest filing first; optional ticker filter). `404` if the watchlist isn't the caller's. Returns `{ totalCount, items }` |
 | GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
+| POST | `/dashboard/insider/read` | JWT. Mark insider trades as read `{ ids: [insiderTradeId,…] }` (idempotent; ≤500 ids/call). Returns `{ count }` (newly marked). Each `/dashboard/insider` item carries `isRead`. |
+| DELETE | `/dashboard/insider/read` | JWT. Clear the read marker on insider trades (mark-as-unread) `{ ids }` (≤500 ids/call). Returns `{ count }` (removed). |
 | POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
 | GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
 | GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
