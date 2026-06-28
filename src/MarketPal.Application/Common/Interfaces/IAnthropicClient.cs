@@ -1,5 +1,18 @@
 namespace MarketPal.Application.Common.Interfaces;
 
+/// <summary>
+/// Selects which configured Claude model a generation runs on, without leaking model names into the
+/// Application layer. <see cref="Cheap"/> is for simple work like translation.
+/// </summary>
+public enum AiModelTier
+{
+    /// <summary>The primary generation model (config: <c>Anthropic:Model</c>).</summary>
+    Default,
+
+    /// <summary>A cheaper, faster model for simple work like translation (config: <c>Anthropic:TranslationModel</c>).</summary>
+    Cheap
+}
+
 public interface IAnthropicClient
 {
     /// <summary>
@@ -18,5 +31,6 @@ public interface IAnthropicClient
         string toolName,
         string toolDescription,
         object inputSchema,
+        AiModelTier tier = AiModelTier.Default,
         CancellationToken ct = default);
 }

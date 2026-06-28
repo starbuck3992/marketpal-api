@@ -1,4 +1,5 @@
 using Gridify;
+using MarketPal.Application.Ai;
 using MarketPal.Application.Common;
 using MarketPal.Application.Dashboard;
 using MarketPal.Application.Investors.Mappers;
@@ -16,6 +17,7 @@ public static class DependencyInjection
 
         services.AddScoped<PatreonEntitlementSyncer>();
         services.AddScoped<IDashboardSourceResolver, DashboardSourceResolver>();
+        services.AddScoped<ISummaryLocalizer, SummaryLocalizer>();
         services.AddScoped<SymbolChangeResolver>();
         services.AddScoped<InvestorSlugResolver>();
 
