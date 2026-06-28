@@ -8,7 +8,8 @@ namespace MarketPal.Application.Dashboard.Queries.GetDashboardEarningsHighlights
 public class GetDashboardEarningsHighlightsHandler(
     IDashboardSourceResolver sourceResolver,
     IEarningsCalendarRepository earningsCalendarRepository,
-    IAiSummaryRepository aiSummaryRepository)
+    IAiSummaryRepository aiSummaryRepository,
+    IDashboardReadRepository dashboardReadRepository)
     : IRequestHandler<GetDashboardEarningsHighlightsQuery, GetDashboardEarningsHighlightsResult>
 {
     private const int MaxLimit = 50; // defensive cap so a caller can't request an unbounded list
@@ -32,6 +33,8 @@ public class GetDashboardEarningsHighlightsHandler(
 
         var targetKeys = top.Select(e => $"{e.StockId}:{e.Date:yyyy-MM-dd}").ToList();
         var available = await aiSummaryRepository.GetExistingTargetKeysAsync(AiSummaryTypes.Earnings, targetKeys, ct);
+        var read = await dashboardReadRepository.GetReadItemIdsAsync(
+            request.UserId, DashboardItemTypes.Earnings, top.Select(e => e.Id), ct);
 
         var items = top.Select(e => new DashboardEarningsItemDto(
             Id: e.Id,
@@ -40,7 +43,8 @@ public class GetDashboardEarningsHighlightsHandler(
             Date: e.Date,
             EpsSurprisePct: EarningsSurpriseCalculator.SurprisePct(e.EpsActual, e.EpsEstimated),
             RevenueSurprisePct: EarningsSurpriseCalculator.SurprisePct(e.RevenueActual, e.RevenueEstimated),
-            AiSummaryAvailable: available.Contains($"{e.StockId}:{e.Date:yyyy-MM-dd}"))).ToList();
+            AiSummaryAvailable: available.Contains($"{e.StockId}:{e.Date:yyyy-MM-dd}"),
+            IsRead: read.Contains(e.Id))).ToList();
 
         return new GetDashboardEarningsHighlightsResult(true, items);
     }

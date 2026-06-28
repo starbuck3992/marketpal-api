@@ -9,7 +9,8 @@ namespace MarketPal.Application.Dashboard.Queries.GetDashboardInsiderHighlights;
 public class GetDashboardInsiderHighlightsHandler(
     IDashboardSourceResolver sourceResolver,
     IInsiderTradeRepository insiderTradeRepository,
-    IAiSummaryRepository aiSummaryRepository)
+    IAiSummaryRepository aiSummaryRepository,
+    IDashboardReadRepository dashboardReadRepository)
     : IRequestHandler<GetDashboardInsiderHighlightsQuery, GetDashboardInsiderHighlightsResult>
 {
     private const int MaxLimit = 50;       // defensive cap so a caller can't request an unbounded list
@@ -38,6 +39,8 @@ public class GetDashboardInsiderHighlightsHandler(
 
         var targetKeys = top.Select(t => TargetKey(t.StockId, t.TransactionDate)).ToList();
         var available = await aiSummaryRepository.GetExistingTargetKeysAsync(AiSummaryTypes.Insider, targetKeys, ct);
+        var read = await dashboardReadRepository.GetReadItemIdsAsync(
+            request.UserId, DashboardItemTypes.Insider, top.Select(t => t.Id), ct);
 
         var items = top.Select(t => new DashboardInsiderItemDto(
             Id: t.Id,
@@ -48,7 +51,8 @@ public class GetDashboardInsiderHighlightsHandler(
             TransactionCategory: InsiderTradeClassifier.GetCategory(t.TransactionType),
             SentimentDirection: InsiderTradeClassifier.GetSentiment(t.TransactionType),
             TransactionValue: InsiderTradeClassifier.GetTransactionValue(t.SecuritiesTransacted, t.Price),
-            AiSummaryAvailable: available.Contains(TargetKey(t.StockId, t.TransactionDate)))).ToList();
+            AiSummaryAvailable: available.Contains(TargetKey(t.StockId, t.TransactionDate)),
+            IsRead: read.Contains(t.Id))).ToList();
 
         return new GetDashboardInsiderHighlightsResult(true, items);
     }
