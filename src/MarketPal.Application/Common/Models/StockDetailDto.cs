@@ -24,8 +24,10 @@ public record StockDetailDto (
     decimal? ChangePct,
     decimal? MarketCap,
     // Profile
+    // Localized to the caller's language preference: English ("en") returns the canonical
+    // Description; Czech ("cs") returns the lazily-translated Czech text (falls back to English
+    // if translation isn't available yet).
     string? Description,
-    string? DescriptionCs,
     string? Ceo,
     string? Website,
     int? Employees

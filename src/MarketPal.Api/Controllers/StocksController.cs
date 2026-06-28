@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using MarketPal.Application.Common.Models;
 using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.GetStocksByTickers;
@@ -45,7 +46,9 @@ public class StocksController(ISender sender) : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<StockDetailDto>> GetByTicker(string ticker, CancellationToken ct)
     {
-        var result = await sender.Send(new GetStockByTickerQuery(ticker), ct);
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var result = await sender.Send(new GetStockByTickerQuery(ticker, userId), ct);
         if (result is null) return NotFound();
 
         return Ok(result);
@@ -71,5 +74,11 @@ public class StocksController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetStockInvestorsQuery(ticker), ct);
         if (result is null) return NotFound();
         return Ok(result);
+    }
+
+    private bool TryGetUserId(out Guid userId)
+    {
+        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(claim, out userId);
     }
 }
