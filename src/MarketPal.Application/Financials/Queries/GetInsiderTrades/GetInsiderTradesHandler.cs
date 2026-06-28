@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Dtos;
 using MarketPal.Application.Financials.Helpers;
@@ -9,10 +10,12 @@ namespace MarketPal.Application.Financials.Queries.GetInsiderTrades;
 public class GetInsiderTradesHandler(
     IStockRepository stockRepository,
     IInsiderTradeRepository insiderTradeRepository,
+    IImportStateRepository importStateRepository,
     IFmpClient fmpClient)
     : IRequestHandler<GetInsiderTradesQuery, GetInsiderTradesResult>
 {
-    private const int MinRecords = 20;
+    // Re-pull insider trades from FMP only if the last import for this stock is older than this.
+    private static readonly TimeSpan StalenessWindow = TimeSpan.FromHours(3);
 
     public async Task<GetInsiderTradesResult> Handle(GetInsiderTradesQuery request, CancellationToken ct)
     {
@@ -20,9 +23,17 @@ public class GetInsiderTradesHandler(
         if (stock is null)
             return new GetInsiderTradesResult(false, []);
 
-        var count = await insiderTradeRepository.CountByStockIdAsync(stock.Id, ct);
-        if (count < MinRecords)
+        // Refresh from FMP on first ever access or when the last import has gone stale.
+        var now = DateTime.UtcNow;
+        var lastImportedAt = await importStateRepository.GetLastImportedAtAsync(
+            stock.Id, ImportDataTypes.InsiderTrades, ct);
+
+        if (lastImportedAt is null || lastImportedAt < now - StalenessWindow)
+        {
             await ImportFromFmp(request.Ticker, stock.Id, ct);
+            // Mark imported even when nothing new came back, so a quiet stock isn't refetched every request.
+            await importStateRepository.MarkImportedAsync(stock.Id, ImportDataTypes.InsiderTrades, now, ct);
+        }
 
         var from = DateTime.SpecifyKind(request.From, DateTimeKind.Utc);
         var to = DateTime.SpecifyKind(request.To, DateTimeKind.Utc);
