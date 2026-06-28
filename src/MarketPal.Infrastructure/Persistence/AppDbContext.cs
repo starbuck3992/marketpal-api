@@ -27,6 +27,7 @@ public class AppDbContext : DbContext
     public DbSet<Stock> Stocks => Set<Stock>();
     public DbSet<StockQuote> StockQuotes => Set<StockQuote>();
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+    public DbSet<StockImportState> StockImportStates => Set<StockImportState>();
 
     // Financials schema
     public DbSet<IncomeStatement> IncomeStatements => Set<IncomeStatement>();

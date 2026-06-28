@@ -2697,6 +2697,37 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("stocks", "market");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Market.StockImportState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("LastImportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId", "DataType")
+                        .IsUnique();
+
+                    b.ToTable("stock_import_state", "market");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Market.StockQuote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3553,6 +3584,15 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Market.StockImportState", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", null)
+                        .WithMany()
+                        .HasForeignKey("StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Market.StockQuote", b =>
