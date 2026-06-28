@@ -1,6 +1,7 @@
 using MarketPal.Domain.Ai;
 using MarketPal.Domain.Auth;
 using MarketPal.Domain.Billing;
+using MarketPal.Domain.Dashboard;
 using MarketPal.Domain.Financials;
 using MarketPal.Domain.Investors;
 using MarketPal.Domain.Market;
@@ -70,6 +71,9 @@ public class AppDbContext : DbContext
     // Ai schema
     public DbSet<AiSummary> AiSummaries => Set<AiSummary>();
     public DbSet<AiSummaryUnlock> AiSummaryUnlocks => Set<AiSummaryUnlock>();
+
+    // Dashboard schema
+    public DbSet<DashboardRead> DashboardReads => Set<DashboardRead>();
 
     // Reports schema
     public DbSet<Report> Reports => Set<Report>();
