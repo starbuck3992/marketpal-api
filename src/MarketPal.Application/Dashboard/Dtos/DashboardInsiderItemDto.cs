@@ -15,4 +15,5 @@ public record DashboardInsiderItemDto(
     string TransactionCategory,
     string SentimentDirection,
     decimal TransactionValue,
-    bool AiSummaryAvailable);
+    bool AiSummaryAvailable,
+    bool IsRead);

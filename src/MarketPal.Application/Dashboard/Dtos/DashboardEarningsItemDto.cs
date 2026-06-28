@@ -11,4 +11,5 @@ public record DashboardEarningsItemDto(
     DateOnly Date,
     decimal? EpsSurprisePct,
     decimal? RevenueSurprisePct,
-    bool AiSummaryAvailable);
+    bool AiSummaryAvailable,
+    bool IsRead);
