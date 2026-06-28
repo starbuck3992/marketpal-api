@@ -64,4 +64,13 @@ public class AiSummaryRepository : RepositoryBase<AiSummary>, IAiSummaryReposito
     {
         _context.AiSummaryUnlocks.Add(unlock);
     }
+
+    public async Task SetContentCsAsync(Guid aiSummaryId, string contentCs, CancellationToken ct = default)
+    {
+        await _context.AiSummaries
+            .Where(s => s.Id == aiSummaryId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ContentCs, contentCs)
+                .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), ct);
+    }
 }

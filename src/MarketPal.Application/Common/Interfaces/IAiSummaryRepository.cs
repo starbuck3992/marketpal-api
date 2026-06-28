@@ -18,4 +18,7 @@ public interface IAiSummaryRepository : IRepository<AiSummary>
 
     void AddSummary(AiSummary summary);
     void AddUnlock(AiSummaryUnlock unlock);
+
+    /// <summary>Persists the Czech translation of a summary's content (lazy fill on first Czech view).</summary>
+    Task SetContentCsAsync(Guid aiSummaryId, string contentCs, CancellationToken ct = default);
 }

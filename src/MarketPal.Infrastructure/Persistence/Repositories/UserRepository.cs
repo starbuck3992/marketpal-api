@@ -64,4 +64,24 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
             .Select(u => new UserAuthInfo(u.Email, u.Username))
             .FirstOrDefaultAsync(ct);
     }
+
+    public async Task<string?> GetLanguageAsync(Guid id, CancellationToken ct = default)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == id)
+            .Select(u => u.Language)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<bool> SetLanguageAsync(Guid id, string language, CancellationToken ct = default)
+    {
+        var rowsAffected = await _context.Users
+            .Where(u => u.Id == id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.Language, language)
+                .SetProperty(u => u.UpdatedAt, _ => DateTime.UtcNow), ct);
+
+        return rowsAffected > 0;
+    }
 }
