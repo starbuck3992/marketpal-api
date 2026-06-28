@@ -10,7 +10,8 @@ public class GetDashboardEarningsHandler(
     IStockRepository stockRepository,
     IEarningsCalendarRepository earningsCalendarRepository,
     IIncomeStatementRepository incomeStatementRepository,
-    IAiSummaryRepository aiSummaryRepository)
+    IAiSummaryRepository aiSummaryRepository,
+    IDashboardReadRepository dashboardReadRepository)
     : IRequestHandler<GetDashboardEarningsQuery, GetDashboardEarningsResult>
 {
     private const int LookaheadDays = 14;
@@ -50,6 +51,10 @@ public class GetDashboardEarningsHandler(
         var available = await aiSummaryRepository.GetExistingTargetKeysAsync(AiSummaryTypes.Earnings, targetKeys, ct);
         var unlocked = await aiSummaryRepository.GetUnlockedTargetKeysAsync(request.UserId, AiSummaryTypes.Earnings, targetKeys, ct);
 
+        // Per-user read state for this page's events.
+        var read = await dashboardReadRepository.GetReadItemIdsAsync(
+            request.UserId, DashboardItemTypes.Earnings, earnings.Select(e => e.Id), ct);
+
         // Resolve each reported row to its 10-Q/10-K report by a revenue value-match (with tolerance)
         // against the quarterly income statements, guarded to a recent period-end window. Unmatched rows
         // (report not filed/imported yet, or no candidate in range) keep null FiscalYear/Period.
@@ -84,7 +89,8 @@ public class GetDashboardEarningsHandler(
                 FiscalYear: fiscalYear,
                 Period: period,
                 AiSummaryAvailable: available.Contains(key),
-                AiSummaryUnlocked: unlocked.Contains(key));
+                AiSummaryUnlocked: unlocked.Contains(key),
+                IsRead: read.Contains(e.Id));
         }).ToList();
 
         return new GetDashboardEarningsResult(true, new DashboardEarningsPageDto(totalCount, items));
