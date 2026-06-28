@@ -126,7 +126,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
 | `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
-| `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity) + per-user unlock records |
+| `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -155,7 +155,7 @@ dotnet ef migrations add MigrationName \
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/health` | Health check |
-| GET | `/stocks/{ticker}` | Single stock — full detail (Stock + Quote + Profile) |
+| GET | `/stocks/{ticker}` | JWT. Single stock — full detail (Stock + Quote + Profile). `description` is localized to the caller's language (English canonical; Czech lazily translated + cached on first request). The old `descriptionCs` field is gone — read `description`. |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
 | GET | `/stocks/{ticker}/notable-investors` | JWT. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
 | GET | `/notable-investors` | JWT. Curated 13F filers list with portfolio size + 1Y performance |
@@ -178,6 +178,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`) |
 | POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
 | GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
+| GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
+| PUT | `/auth/language` | JWT. Set the user's UI/AI language `{ language }` (`"en"` or `"cs"`); `400` on unsupported. `204` on success. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
 | POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
@@ -186,6 +188,15 @@ dotnet ef migrations add MigrationName \
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
 - `StockSearchResultDto` — lightweight (id, ticker, name, exchange, sector) for list/search views
 - Never return domain entities from endpoints
+
+### Localization (per-user language)
+Every user has a `Language` preference (locale code `"en"`/`"cs"`, column on `auth.users`, NOT NULL, DB default `"cs"` — existing users were backfilled to `"cs"`). Set it via `PUT /auth/language`; read it from `/auth/me`.
+
+**English is always the canonical AI generation.** Czech is produced by a cheap, separate translation step (Claude Haiku 4.5 — `Anthropic:TranslationModel`) that translates the stored English text and caches the result **globally** (shared across all users, free to the user — they already paid tokens to unlock the English summary).
+
+- **AI summaries** (`ai_summaries`): English in `Content`, Czech lazily filled into `ContentCs` on the first request by a Czech user. `ISummaryLocalizer` (Application/Ai) resolves the caller's language and returns the right one. It translates **only prose** (summary/highlights/pros/cons) and **never** the enum/code fields (`outlook`/`sentiment` = Bullish/Bearish/Neutral) — those are copied verbatim so the FE can keep keying on them. Wired into both the POST (generate/unlock) and GET (read) paths of the earnings + insider summary handlers.
+- **Company descriptions** (`company_profiles`): English in `Description`, Czech lazily filled into `DescriptionCs`. `GET /stocks/{ticker}` returns the single localized `description`.
+- **Fail-open**: if translation fails, the English text is returned rather than failing the request.
 
 ### Search priority ordering
 Stocks matching the query are ordered by:
