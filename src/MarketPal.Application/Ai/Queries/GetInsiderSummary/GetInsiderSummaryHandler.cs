@@ -1,18 +1,18 @@
-using System.Text.Json;
 using MarketPal.Application.Ai.Dtos;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Auth;
 using MediatR;
 
 namespace MarketPal.Application.Ai.Queries.GetInsiderSummary;
 
 public class GetInsiderSummaryHandler(
     IInsiderTradeRepository insiderTradeRepository,
-    IAiSummaryRepository aiSummaryRepository)
+    IAiSummaryRepository aiSummaryRepository,
+    IUserRepository userRepository,
+    ISummaryLocalizer localizer)
     : IRequestHandler<GetInsiderSummaryQuery, InsiderSummaryContentDto?>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     public async Task<InsiderSummaryContentDto?> Handle(GetInsiderSummaryQuery request, CancellationToken ct)
     {
         // Resolve the id handle to the activity's stable cache key (stockId, transactionDate).
@@ -29,6 +29,7 @@ public class GetInsiderSummaryHandler(
         if (!await aiSummaryRepository.IsUnlockedAsync(request.UserId, summary.Id, ct))
             return null;
 
-        return JsonSerializer.Deserialize<InsiderSummaryContentDto>(summary.Content, JsonOptions);
+        var language = await userRepository.GetLanguageAsync(request.UserId, ct) ?? UserLanguages.Default;
+        return await localizer.LocalizeAsync<InsiderSummaryContentDto>(summary, language, ct);
     }
 }

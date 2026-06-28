@@ -1,18 +1,18 @@
-using System.Text.Json;
 using MarketPal.Application.Ai.Dtos;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Auth;
 using MediatR;
 
 namespace MarketPal.Application.Ai.Queries.GetEarningsSummary;
 
 public class GetEarningsSummaryHandler(
     IEarningsCalendarRepository earningsCalendarRepository,
-    IAiSummaryRepository aiSummaryRepository)
+    IAiSummaryRepository aiSummaryRepository,
+    IUserRepository userRepository,
+    ISummaryLocalizer localizer)
     : IRequestHandler<GetEarningsSummaryQuery, EarningsSummaryContentDto?>
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
     public async Task<EarningsSummaryContentDto?> Handle(GetEarningsSummaryQuery request, CancellationToken ct)
     {
         // Resolve the id handle to the event's stable cache key.
@@ -29,6 +29,7 @@ public class GetEarningsSummaryHandler(
         if (!await aiSummaryRepository.IsUnlockedAsync(request.UserId, summary.Id, ct))
             return null;
 
-        return JsonSerializer.Deserialize<EarningsSummaryContentDto>(summary.Content, JsonOptions);
+        var language = await userRepository.GetLanguageAsync(request.UserId, ct) ?? UserLanguages.Default;
+        return await localizer.LocalizeAsync<EarningsSummaryContentDto>(summary, language, ct);
     }
 }

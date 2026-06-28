@@ -4,6 +4,7 @@ using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Helpers;
 using MarketPal.Domain.Ai;
+using MarketPal.Domain.Auth;
 using MarketPal.Domain.Financials;
 using MediatR;
 
@@ -13,6 +14,7 @@ public class GetOrGenerateInsiderSummaryHandler(
     IInsiderTradeRepository insiderTradeRepository,
     IAiSummaryRepository aiSummaryRepository,
     IUserRepository userRepository,
+    ISummaryLocalizer localizer,
     IAnthropicClient anthropicClient)
     : IRequestHandler<GetOrGenerateInsiderSummaryCommand, GetOrGenerateInsiderSummaryResult>
 {
@@ -36,13 +38,15 @@ public class GetOrGenerateInsiderSummaryHandler(
             return new GetOrGenerateInsiderSummaryResult(GetOrGenerateInsiderSummaryOutcome.NotFound);
 
         var anchorDate = DateOnly.FromDateTime(anchor.TransactionDate);
+        var language = await userRepository.GetLanguageAsync(request.UserId, ct) ?? UserLanguages.Default;
         var targetKey = TargetKey(anchor.StockId, anchorDate);
         var existing = await aiSummaryRepository.FindAsync(AiSummaryTypes.Insider, targetKey, ct);
 
         // 2. Already unlocked by this user → free.
         if (existing is not null && await aiSummaryRepository.IsUnlockedAsync(request.UserId, existing.Id, ct))
             return new GetOrGenerateInsiderSummaryResult(
-                GetOrGenerateInsiderSummaryOutcome.AlreadyUnlocked, Deserialize(existing.Content));
+                GetOrGenerateInsiderSummaryOutcome.AlreadyUnlocked,
+                await localizer.LocalizeAsync<InsiderSummaryContentDto>(existing, language, ct));
 
         // 3. Charge the piece price (covers both unlock-cached and generate-new).
         if (!await userRepository.TryDebitTokensAsync(request.UserId, Cost, ct))
@@ -72,7 +76,8 @@ public class GetOrGenerateInsiderSummaryHandler(
                 await aiSummaryRepository.SaveChangesAsync(ct);
 
                 return new GetOrGenerateInsiderSummaryResult(
-                    GetOrGenerateInsiderSummaryOutcome.Unlocked, Deserialize(existing.Content));
+                    GetOrGenerateInsiderSummaryOutcome.Unlocked,
+                    await localizer.LocalizeAsync<InsiderSummaryContentDto>(existing, language, ct));
             }
 
             // 3b. Cache miss → gather the windowed activity, call Claude, persist shared summary + this user's unlock.
@@ -99,7 +104,8 @@ public class GetOrGenerateInsiderSummaryHandler(
             await aiSummaryRepository.SaveChangesAsync(ct);
 
             return new GetOrGenerateInsiderSummaryResult(
-                GetOrGenerateInsiderSummaryOutcome.Generated, content);
+                GetOrGenerateInsiderSummaryOutcome.Generated,
+                await localizer.LocalizeAsync<InsiderSummaryContentDto>(summary, language, ct));
         }
         catch
         {
@@ -113,10 +119,6 @@ public class GetOrGenerateInsiderSummaryHandler(
     }
 
     private static string TargetKey(Guid stockId, DateOnly date) => $"{stockId}:{date:yyyy-MM-dd}";
-
-    private InsiderSummaryContentDto Deserialize(string content) =>
-        JsonSerializer.Deserialize<InsiderSummaryContentDto>(content, JsonOptions)
-        ?? throw new InvalidOperationException("Failed to deserialize stored insider summary.");
 
     // ── AI generation ────────────────────────────────────────────────────
 
