@@ -31,4 +31,5 @@ public record DashboardInsiderDto(
     string? SecurityName,
     string Url,
     bool AiSummaryAvailable,
-    bool AiSummaryUnlocked);
+    bool AiSummaryUnlocked,
+    bool IsRead);

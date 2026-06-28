@@ -10,7 +10,8 @@ public class GetDashboardInsiderHandler(
     IDashboardSourceResolver sourceResolver,
     IStockRepository stockRepository,
     IInsiderTradeRepository insiderTradeRepository,
-    IAiSummaryRepository aiSummaryRepository)
+    IAiSummaryRepository aiSummaryRepository,
+    IDashboardReadRepository dashboardReadRepository)
     : IRequestHandler<GetDashboardInsiderQuery, GetDashboardInsiderResult>
 {
     private static readonly DashboardInsiderPageDto Empty = new(0, []);
@@ -42,6 +43,10 @@ public class GetDashboardInsiderHandler(
         var available = await aiSummaryRepository.GetExistingTargetKeysAsync(AiSummaryTypes.Insider, targetKeys, ct);
         var unlocked = await aiSummaryRepository.GetUnlockedTargetKeysAsync(request.UserId, AiSummaryTypes.Insider, targetKeys, ct);
 
+        // Per-user read state for this page's trades.
+        var read = await dashboardReadRepository.GetReadItemIdsAsync(
+            request.UserId, DashboardItemTypes.Insider, trades.Select(t => t.Id), ct);
+
         var items = trades.Select(t =>
         {
             var key = TargetKey(t.StockId, t.TransactionDate);
@@ -70,7 +75,8 @@ public class GetDashboardInsiderHandler(
                 SecurityName: t.SecurityName,
                 Url: t.Url,
                 AiSummaryAvailable: available.Contains(key),
-                AiSummaryUnlocked: unlocked.Contains(key));
+                AiSummaryUnlocked: unlocked.Contains(key),
+                IsRead: read.Contains(t.Id));
         }).ToList();
 
         return new GetDashboardInsiderResult(true, new DashboardInsiderPageDto(totalCount, items));

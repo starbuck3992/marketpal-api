@@ -30,4 +30,5 @@ public record DashboardEarningsDto(
     int? FiscalYear,
     string? Period,
     bool AiSummaryAvailable,
-    bool AiSummaryUnlocked);
+    bool AiSummaryUnlocked,
+    bool IsRead);
