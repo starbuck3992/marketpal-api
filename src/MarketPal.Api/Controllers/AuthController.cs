@@ -4,6 +4,7 @@ using MarketPal.Application.Auth.Commands.ChangePassword;
 using MarketPal.Application.Auth.Commands.DiscordLogin;
 using MarketPal.Application.Auth.Commands.EmailLogin;
 using MarketPal.Application.Auth.Commands.RegisterEmail;
+using MarketPal.Application.Auth.Commands.UpdateUserLanguage;
 using MarketPal.Application.Auth.Queries.GetCurrentUser;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -132,6 +133,28 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
         return Ok(user);
     }
 
+    [Authorize]
+    [HttpPut("language")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UpdateLanguage([FromBody] UpdateLanguageRequest request, CancellationToken ct)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+        var result = await sender.Send(new UpdateUserLanguageCommand(userId, request.Language), ct);
+
+        return result.Outcome switch
+        {
+            UpdateUserLanguageOutcome.Updated => NoContent(),
+            UpdateUserLanguageOutcome.InvalidLanguage => BadRequest("Unsupported language. Use \"en\" or \"cs\"."),
+            UpdateUserLanguageOutcome.UserNotFound => Unauthorized(),
+            _ => StatusCode(500)
+        };
+    }
+
     private void SetAuthCookie(string token)
     {
         var cookieDomain = configuration["Jwt:CookieDomain"];
@@ -153,3 +176,4 @@ public record DiscordLoginRequest(string Code, string RedirectUri);
 public record RegisterEmailRequest(string Email, string Password, string Username);
 public record EmailLoginRequest(string Email, string Password);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public record UpdateLanguageRequest(string Language);

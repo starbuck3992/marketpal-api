@@ -22,6 +22,6 @@ public class GetCurrentUserHandler(
         var subscription = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
         var plan = EffectivePlanResolver.Resolve(user, subscription);
 
-        return new CurrentUserDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, avatarUrl, user.PatreonMember, plan);
+        return new CurrentUserDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, avatarUrl, user.PatreonMember, plan, user.Language);
     }
 }
