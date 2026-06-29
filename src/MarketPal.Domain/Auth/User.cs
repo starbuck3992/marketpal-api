@@ -17,4 +17,10 @@ public class User : BaseEntity
     public DateTime? LastTokenGrantAt { get; set; }
     public DateTime? NextTokenGrantAt { get; set; }
     public EntitlementSource EntitlementSource { get; set; } = EntitlementSource.None;
+
+    /// <summary>
+    /// UI/content language (locale code, e.g. "en" or "cs"). Drives which language of AI summaries and
+    /// company descriptions is served. Defaults to Czech; see <see cref="UserLanguages"/>.
+    /// </summary>
+    public string Language { get; set; } = UserLanguages.Default;
 }

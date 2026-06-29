@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using MarketPal.Application.Auth.Dtos;
 using MarketPal.Application.Auth.Commands.ChangePassword;
 using MarketPal.Application.Auth.Commands.DiscordLogin;
 using MarketPal.Application.Auth.Commands.EmailLogin;
 using MarketPal.Application.Auth.Commands.RegisterEmail;
+using MarketPal.Application.Auth.Commands.UpdateUserLanguage;
 using MarketPal.Application.Auth.Queries.GetCurrentUser;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -15,6 +17,8 @@ namespace MarketPal.Api.Controllers;
 public class AuthController(ISender sender, IConfiguration configuration) : ControllerBase
 {
     [HttpPost("discord")]
+    [ProducesResponseType(typeof(AuthResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DiscordLogin([FromBody] DiscordLoginRequest request, CancellationToken ct)
     {
         var result = await sender.Send(new DiscordLoginCommand(request.Code, request.RedirectUri), ct);
@@ -27,6 +31,9 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
     }
 
     [HttpPost("register")]
+    [ProducesResponseType(typeof(AuthResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Register([FromBody] RegisterEmailRequest request, CancellationToken ct)
     {
         var result = await sender.Send(
@@ -50,6 +57,8 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
     }
 
     [HttpPost("login")]
+    [ProducesResponseType(typeof(AuthResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] EmailLoginRequest request, CancellationToken ct)
     {
         var result = await sender.Send(new EmailLoginCommand(request.Email, request.Password), ct);
@@ -63,6 +72,9 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
 
     [Authorize]
     [HttpPost("change-password")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -85,6 +97,7 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
 
     [Authorize]
     [HttpPost("logout")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult Logout()
     {
         var cookieDomain = configuration["Jwt:CookieDomain"];
@@ -105,6 +118,9 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
 
     [Authorize]
     [HttpGet("me")]
+    [ProducesResponseType(typeof(CurrentUserDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCurrentUser(CancellationToken ct)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -115,6 +131,28 @@ public class AuthController(ISender sender, IConfiguration configuration) : Cont
         if (user is null) return NotFound();
 
         return Ok(user);
+    }
+
+    [Authorize]
+    [HttpPut("language")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UpdateLanguage([FromBody] UpdateLanguageRequest request, CancellationToken ct)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (userIdClaim is null || !Guid.TryParse(userIdClaim, out var userId))
+            return Unauthorized();
+
+        var result = await sender.Send(new UpdateUserLanguageCommand(userId, request.Language), ct);
+
+        return result.Outcome switch
+        {
+            UpdateUserLanguageOutcome.Updated => NoContent(),
+            UpdateUserLanguageOutcome.InvalidLanguage => BadRequest("Unsupported language. Use \"en\" or \"cs\"."),
+            UpdateUserLanguageOutcome.UserNotFound => Unauthorized(),
+            _ => StatusCode(500)
+        };
     }
 
     private void SetAuthCookie(string token)
@@ -138,3 +176,4 @@ public record DiscordLoginRequest(string Code, string RedirectUri);
 public record RegisterEmailRequest(string Email, string Password, string Username);
 public record EmailLoginRequest(string Email, string Password);
 public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+public record UpdateLanguageRequest(string Language);

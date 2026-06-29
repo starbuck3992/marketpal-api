@@ -50,7 +50,7 @@ steps:
         Stripe__Portal__PatreonConfigId=stripe-portal-patreon-config-id-test:latest,
         Sentry__Dsn=sentry-dsn:latest
       - '--set-env-vars'
-      - 'Cors__AllowedOrigins__0=https://dev.marketpal.io'
+      - 'ASPNETCORE_ENVIRONMENT=Development,Cors__AllowedOrigins__0=https://dev.marketpal.io'
       - '--add-cloudsql-instances'
       - '${_CLOUD_SQL_INSTANCE}'
       - '--allow-unauthenticated'

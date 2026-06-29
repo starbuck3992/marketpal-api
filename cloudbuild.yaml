@@ -49,6 +49,8 @@ steps:
         Stripe__Portal__DefaultConfigId=stripe-portal-default-config-id:latest,
         Stripe__Portal__PatreonConfigId=stripe-portal-patreon-config-id:latest,
         Sentry__Dsn=sentry-dsn:latest
+      - '--set-env-vars'
+      - 'ASPNETCORE_ENVIRONMENT=Production'
       - '--add-cloudsql-instances'
       - '${_CLOUD_SQL_INSTANCE}'
 

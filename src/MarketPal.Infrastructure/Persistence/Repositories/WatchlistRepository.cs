@@ -70,6 +70,15 @@ public class WatchlistRepository : RepositoryBase<Domain.Watchlist.Watchlist>, I
             .ToListAsync(ct);
     }
 
+    public async Task<List<Guid>> GetStockIdsAsync(Guid watchlistId, CancellationToken ct = default)
+    {
+        return await _context.WatchlistStocks
+            .AsNoTracking()
+            .Where(ws => ws.WatchlistId == watchlistId)
+            .Select(ws => ws.StockId)
+            .ToListAsync(ct);
+    }
+
     public async Task<List<WatchlistStock>> GetStocksWithDetailsAsync(
         Guid watchlistId, CancellationToken ct = default)
     {

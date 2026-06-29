@@ -26,4 +26,20 @@ public interface IUserRepository : IRepository<User>
     /// successful debit when the work the user paid for failed (e.g., AI call threw).
     /// </summary>
     Task AddTokensAsync(Guid userId, int amount, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lightweight auth lookup: the user's email + username for a given id, or null if no such user
+    /// exists. AsNoTracking projection — runs on every authenticated request (JWT validation), so it
+    /// must stay cheap. A null result means the token is orphaned (user deleted / DB reseeded).
+    /// </summary>
+    Task<UserAuthInfo?> GetAuthInfoAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>The user's UI/content language (locale code), or null if no such user exists.</summary>
+    Task<string?> GetLanguageAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>Sets the user's UI/content language. Returns false if no such user exists.</summary>
+    Task<bool> SetLanguageAsync(Guid id, string language, CancellationToken ct = default);
 }
+
+/// <summary>Minimal user identity for auth + observability. A null lookup result means no such user.</summary>
+public record UserAuthInfo(string? Email, string Username);

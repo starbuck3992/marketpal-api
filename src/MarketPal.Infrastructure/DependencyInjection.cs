@@ -8,6 +8,7 @@ using MarketPal.Infrastructure.ExternalApis.OpenAi;
 using MarketPal.Infrastructure.ExternalApis.Stripe;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
+using MarketPal.Infrastructure.Persistence.Repositories.Investors;
 using MarketPal.Infrastructure.Persistence.Repositories.Notable;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<IStockRepository, StockRepository>();
         services.AddScoped<IStockQuoteRepository, StockQuoteRepository>();
         services.AddScoped<ICompanyProfileRepository, CompanyProfileRepository>();
+        services.AddScoped<IImportStateRepository, ImportStateRepository>();
 
         services.AddScoped<IIncomeStatementRepository, IncomeStatementRepository>();
         services.AddScoped<IBalanceSheetRepository, BalanceSheetRepository>();
@@ -53,6 +55,10 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
 
+        services.AddScoped<IPortfolioRepository, PortfolioRepository>();
+        services.AddScoped<IAiSummaryRepository, AiSummaryRepository>();
+        services.AddScoped<IDashboardReadRepository, DashboardReadRepository>();
+
         services.AddScoped<IReportRepository, ReportRepository>();
 
         services.AddScoped<IUsageEventRepository, UsageEventRepository>();
@@ -64,6 +70,12 @@ public static class DependencyInjection
         services.AddScoped<IInvestorPortfolioRepository, InvestorPortfolioRepository>();
         services.AddScoped<IInvestorSectorRepository, InvestorSectorRepository>();
         services.AddScoped<IInvestorPerformanceRepository, InvestorPerformanceRepository>();
+
+        services.AddScoped<IFilerRepository, FilerRepository>();
+        services.AddScoped<IPersonRepository, PersonRepository>();
+        services.AddScoped<IFilerHoldingRepository, FilerHoldingRepository>();
+        services.AddScoped<IFilerSectorRepository, FilerSectorRepository>();
+        services.AddScoped<IFilerPerformanceRepository, FilerPerformanceRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
