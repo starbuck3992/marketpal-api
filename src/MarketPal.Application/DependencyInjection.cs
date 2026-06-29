@@ -1,4 +1,9 @@
+using Gridify;
+using MarketPal.Application.Ai;
 using MarketPal.Application.Common;
+using MarketPal.Application.Dashboard;
+using MarketPal.Application.Investors.Mappers;
+using MarketPal.Domain.Investors;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MarketPal.Application;
@@ -11,6 +16,13 @@ public static class DependencyInjection
             cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         services.AddScoped<PatreonEntitlementSyncer>();
+        services.AddScoped<IDashboardSourceResolver, DashboardSourceResolver>();
+        services.AddScoped<ISummaryLocalizer, SummaryLocalizer>();
+        services.AddScoped<SymbolChangeResolver>();
+        services.AddScoped<InvestorSlugResolver>();
+
+        services.AddSingleton<IGridifyMapper<Filer>, FilerListGridifyMapper>();
+        services.AddSingleton<IGridifyMapper<FilerHolding>, FilerHoldingGridifyMapper>();
 
         return services;
     }

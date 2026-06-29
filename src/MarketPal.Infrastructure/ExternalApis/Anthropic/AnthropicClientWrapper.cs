@@ -19,12 +19,14 @@ public class AnthropicClientWrapper : IAppAnthropicClient
 
     private readonly SdkClient _sdkClient;
     private readonly string _model;
+    private readonly string _translationModel;
 
     public AnthropicClientWrapper(IConfiguration configuration)
     {
         var apiKey = configuration["Anthropic:ApiKey"]
                      ?? throw new InvalidOperationException("Anthropic:ApiKey is not configured.");
         _model = configuration["Anthropic:Model"] ?? "claude-sonnet-4-6";
+        _translationModel = configuration["Anthropic:TranslationModel"] ?? "claude-haiku-4-5";
 
         // The SDK's own Timeout does NOT override the underlying HttpClient's default 100s —
         // we have to provide an HttpClient with the longer timeout explicitly. A tool_use call
@@ -44,14 +46,17 @@ public class AnthropicClientWrapper : IAppAnthropicClient
         string toolName,
         string toolDescription,
         object inputSchema,
+        MarketPal.Application.Common.Interfaces.AiModelTier tier = MarketPal.Application.Common.Interfaces.AiModelTier.Default,
         CancellationToken ct = default)
     {
         var schema = BuildInputSchema(inputSchema);
 
+        var model = tier == MarketPal.Application.Common.Interfaces.AiModelTier.Cheap ? _translationModel : _model;
+
         var parameters = new MessageCreateParams
         {
             MaxTokens = MaxTokens,
-            Model = _model,
+            Model = model,
             System = systemPrompt,
             Messages =
             [

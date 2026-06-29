@@ -1,9 +1,13 @@
+using MarketPal.Domain.Ai;
 using MarketPal.Domain.Auth;
 using MarketPal.Domain.Billing;
+using MarketPal.Domain.Dashboard;
 using MarketPal.Domain.Financials;
+using MarketPal.Domain.Investors;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
 using MarketPal.Domain.Notable;
+using MarketPal.Domain.Portfolio;
 using MarketPal.Domain.Reports;
 using MarketPal.Domain.Usage;
 using MarketPal.Domain.Watchlist;
@@ -24,6 +28,7 @@ public class AppDbContext : DbContext
     public DbSet<Stock> Stocks => Set<Stock>();
     public DbSet<StockQuote> StockQuotes => Set<StockQuote>();
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+    public DbSet<StockImportState> StockImportStates => Set<StockImportState>();
 
     // Financials schema
     public DbSet<IncomeStatement> IncomeStatements => Set<IncomeStatement>();
@@ -52,6 +57,23 @@ public class AppDbContext : DbContext
     public DbSet<InvestorPortfolio> InvestorPortfolios => Set<InvestorPortfolio>();
     public DbSet<InvestorPerformance> InvestorPerformance => Set<InvestorPerformance>();
     public DbSet<InvestorSector> InvestorSectors => Set<InvestorSector>();
+
+    // Investors schema
+    public DbSet<Filer> Filers => Set<Filer>();
+    public DbSet<Person> Persons => Set<Person>();
+    public DbSet<FilerHolding> FilerHoldings => Set<FilerHolding>();
+    public DbSet<FilerSector> FilerSectors => Set<FilerSector>();
+    public DbSet<FilerPerformance> FilerPerformances => Set<FilerPerformance>();
+
+    // Portfolio schema
+    public DbSet<PortfolioHolding> PortfolioHoldings => Set<PortfolioHolding>();
+
+    // Ai schema
+    public DbSet<AiSummary> AiSummaries => Set<AiSummary>();
+    public DbSet<AiSummaryUnlock> AiSummaryUnlocks => Set<AiSummaryUnlock>();
+
+    // Dashboard schema
+    public DbSet<DashboardRead> DashboardReads => Set<DashboardRead>();
 
     // Reports schema
     public DbSet<Report> Reports => Set<Report>();

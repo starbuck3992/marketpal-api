@@ -1,4 +1,5 @@
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Application.Common.Models;
 using MarketPal.Domain.Market;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,6 +44,27 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
             .Where(s => tickers.Contains(s.Ticker))
             .Select(s => new { s.Ticker, s.Id })
             .ToDictionaryAsync(s => s.Ticker.ToUpper(), s => s.Id, ct);
+    }
+
+    public async Task<Dictionary<Guid, StockSummary>> GetSummariesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0) return new Dictionary<Guid, StockSummary>();
+
+        var rows = await _context.Stocks
+            .AsNoTracking()
+            .Include(s => s.Quote)
+            .Where(s => ids.Contains(s.Id))
+            .Select(s => new StockSummary(
+                s.Id,
+                s.Ticker,
+                s.Name,
+                s.Sector,
+                s.Industry,
+                s.LogoUrl,
+                s.Quote != null ? s.Quote.Price : null))
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.Id);
     }
 
     public async Task<List<Stock>> SearchAsync(string query, CancellationToken ct = default)

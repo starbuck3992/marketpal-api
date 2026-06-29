@@ -24,6 +24,7 @@ namespace MarketPal.Api.Controllers;
 public class AdminImportController(ISender sender) : ControllerBase
 {
     [HttpPost("profiles")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportProfiles(CancellationToken ct)
     {
         await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
@@ -31,6 +32,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("stock-quotes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportStockQuotes(CancellationToken ct)
     {
         await sender.Send(new ImportBulkStockQuotesCommand(), ct);
@@ -38,6 +40,8 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("income-statements")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ImportIncomeStatements(
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
@@ -48,6 +52,8 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("balance-sheets")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ImportBalanceSheets(
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
@@ -58,6 +64,8 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("cash-flow-statements")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ImportCashFlowStatements(
         [FromQuery] int year, [FromQuery] string period, CancellationToken ct)
     {
@@ -68,6 +76,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
     
     [HttpPost("key-metrics-ttm")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportKeyMetricsTtm(CancellationToken ct)
     {
         await sender.Send(new ImportBulkKeyMetricsTtmCommand(), ct);
@@ -75,6 +84,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("ratios-ttm")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportRatiosTtm(CancellationToken ct)
     {
         await sender.Send(new ImportBulkRatiosTtmCommand(), ct);
@@ -82,6 +92,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("stock-news")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportStockNews(
         [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
@@ -90,6 +101,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("press-releases")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportPressReleases(
         [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
@@ -98,6 +110,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("insider-trading-latest")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportInsiderTradingLatest(
         [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
@@ -106,6 +119,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("earnings-calendar")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportEarningsCalendar(
         [FromQuery] DateOnly from, [FromQuery] DateOnly to, CancellationToken ct)
     {
@@ -114,6 +128,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("insider-trading-search")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportInsiderTradingSearch(
         [FromQuery] string symbol, [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
@@ -122,6 +137,7 @@ public class AdminImportController(ISender sender) : ControllerBase
     }
 
     [HttpPost("notable-investors")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportNotableInvestors(
         [FromQuery] string? cik, [FromQuery] int? maxQuarters, CancellationToken ct)
     {

@@ -1,0 +1,28 @@
+namespace MarketPal.Application.Common.Models.FmpClient;
+
+public record FmpInstitutional13FPortfolioHoldingData(
+    DateOnly Date,
+    string Cik,
+    DateOnly? FilingDate,
+    string Symbol,
+    string SecurityName,
+    string Cusip,
+    string PutCallShare,
+    decimal Shares,
+    decimal? LastShares,
+    decimal? SharesDelta,
+    decimal ValueUsd,
+    decimal? LastValueUsd,
+    decimal? ChangeInValueUsd,
+    decimal WeightPct,
+    decimal? LastWeightPct,
+    decimal? ChangeInWeightPct,
+    bool? IsNew,
+    bool? IsSoldOut,
+    DateOnly? FirstAdded,
+    int? HoldingPeriodQuarters,
+    decimal? OwnershipPct,
+    decimal? ChangeInOwnershipPct,
+    decimal? AvgPricePaid,
+    string? IndustryTitle,
+    decimal? QuarterEndPrice);

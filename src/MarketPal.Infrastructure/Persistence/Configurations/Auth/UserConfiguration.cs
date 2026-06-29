@@ -22,6 +22,12 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        // NOT NULL + DB default → existing rows backfill to "cs" when the column is added.
+        builder.Property(u => u.Language)
+            .IsRequired()
+            .HasMaxLength(10)
+            .HasDefaultValue(UserLanguages.Default);
+
         // Filtered unique — only enforced when the column is set, so Discord-only
         // and email-only users coexist without clashing on NULLs.
         builder.HasIndex(u => u.DiscordId)

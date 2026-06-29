@@ -75,4 +75,13 @@ public interface IFmpClient
 
     Task<List<FmpInstitutional13FSectorData>> GetInstitutional13FSectorsAsync(
         string cik, int year, int quarter, CancellationToken ct = default);
+
+    Task<List<FmpInstitutionalOwnershipListItemData>> GetInstitutionalOwnershipListAsync(
+        CancellationToken ct = default);
+
+    Task<List<FmpInstitutional13FPortfolioHoldingData>> GetInstitutional13FPortfolioHoldingsAsync(
+        string cik, DateOnly date, CancellationToken ct = default);
+
+    Task<List<FmpSymbolChangeItemData>> GetSymbolChangeListAsync(
+        CancellationToken ct = default);
 }

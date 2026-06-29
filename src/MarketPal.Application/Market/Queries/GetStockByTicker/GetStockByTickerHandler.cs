@@ -1,5 +1,6 @@
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models;
+using MarketPal.Domain.Auth;
 using MediatR;
 
 namespace MarketPal.Application.Market.Queries.GetStockByTicker;
@@ -9,15 +10,18 @@ public class GetStockByTickerHandler : IRequestHandler<GetStockByTickerQuery, St
     private readonly IStockRepository _stockRepository;
     private readonly ICompanyProfileRepository _companyProfileRepository;
     private readonly ITranslationService _translationService;
+    private readonly IUserRepository _userRepository;
 
     public GetStockByTickerHandler(
         IStockRepository stockRepository,
         ICompanyProfileRepository companyProfileRepository,
-        ITranslationService translationService)
+        ITranslationService translationService,
+        IUserRepository userRepository)
     {
         _stockRepository = stockRepository;
         _companyProfileRepository = companyProfileRepository;
         _translationService = translationService;
+        _userRepository = userRepository;
     }
 
     public async Task<StockDetailDto?> Handle(GetStockByTickerQuery request, CancellationToken ct)
@@ -27,13 +31,8 @@ public class GetStockByTickerHandler : IRequestHandler<GetStockByTickerQuery, St
         if (stock == null)
             return null;
 
-        if (stock.Profile is { Description: not null, DescriptionCs: null })
-        {
-            stock.Profile.DescriptionCs = await _translationService.TranslateToCzechAsync(
-                stock.Profile.Description, ct);
-            _companyProfileRepository.Update(stock.Profile);
-            await _companyProfileRepository.SaveChangesAsync(ct);
-        }
+        var language = await _userRepository.GetLanguageAsync(request.UserId, ct) ?? UserLanguages.Default;
+        var description = await ResolveDescriptionAsync(stock.Profile, language, ct);
 
         return new StockDetailDto(
             Id: stock.Id,
@@ -57,11 +56,41 @@ public class GetStockByTickerHandler : IRequestHandler<GetStockByTickerQuery, St
             Change: stock.Quote?.Change,
             ChangePct: stock.Quote?.ChangePct,
             MarketCap: stock.Quote?.MarketCap,
-            Description: stock.Profile?.Description,
-            DescriptionCs: stock.Profile?.DescriptionCs,
+            Description: description,
             Ceo: stock.Profile?.Ceo,
             Website: stock.Profile?.Website,
             Employees: stock.Profile?.Employees
         );
+    }
+
+    /// <summary>
+    /// Returns the company description in the user's language. English users get the canonical
+    /// Description as-is. Czech users get DescriptionCs, lazily translating + persisting it on first
+    /// request (shared across all users). Fails open: any translation error returns English.
+    /// </summary>
+    private async Task<string?> ResolveDescriptionAsync(
+        Domain.Market.CompanyProfile? profile, string language, CancellationToken ct)
+    {
+        if (profile?.Description is null)
+            return profile?.Description;
+
+        if (language != UserLanguages.Czech)
+            return profile.Description;
+
+        if (!string.IsNullOrEmpty(profile.DescriptionCs))
+            return profile.DescriptionCs;
+
+        try
+        {
+            profile.DescriptionCs = await _translationService.TranslateToCzechAsync(profile.Description, ct);
+            _companyProfileRepository.Update(profile);
+            await _companyProfileRepository.SaveChangesAsync(ct);
+            return profile.DescriptionCs;
+        }
+        catch
+        {
+            // Translation is best-effort — never fail the request over it; fall back to English.
+            return profile.Description;
+        }
     }
 }
