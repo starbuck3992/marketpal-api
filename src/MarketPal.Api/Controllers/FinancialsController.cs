@@ -24,7 +24,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace MarketPal.Api.Controllers;
 
 [ApiController]
-// [Authorize]
+[Authorize]
 [Route("stocks/{ticker}")]
 public class FinancialsController(ISender sender) : ControllerBase
 {
