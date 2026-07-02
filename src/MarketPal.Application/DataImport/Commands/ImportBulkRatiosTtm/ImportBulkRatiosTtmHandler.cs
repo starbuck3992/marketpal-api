@@ -48,115 +48,52 @@ public class ImportBulkRatiosTtmHandler(
         var existingByStockId = existing.ToDictionary(e => e.StockId);
 
         var toInsert = new List<RatiosTtm>();
-        var updated = 0;
+        var toUpdate = new List<RatiosTtm>();
         var now = DateTime.UtcNow;
 
         foreach (var data in matched)
         {
             var stockId = tickerIdMap[data.Symbol.ToUpper()];
+            var entity = CreateEntity(data, stockId, now);
 
-            if (existingByStockId.TryGetValue(stockId, out var entity))
+            if (existingByStockId.TryGetValue(stockId, out var current))
             {
-                UpdateEntity(entity, data, now);
-                updated++;
+                // Rebuild the row and carry the original Id + CreatedAt so EF issues a full-row UPDATE.
+                // (Existing rows are read AsNoTracking, so mutating them in place would never persist.)
+                entity.Id = current.Id;
+                entity.CreatedAt = current.CreatedAt;
+                toUpdate.Add(entity);
             }
             else
             {
-                toInsert.Add(CreateEntity(data, stockId, now));
+                toInsert.Add(entity);
             }
         }
 
-        if (toInsert.Count > 0)
-            ratiosTtmRepository.AddRange(toInsert);
-
-        await ratiosTtmRepository.SaveChangesAsync(ct);
+        const int batchSize = 2000;
+        await SaveInBatchesAsync(toInsert, batchSize, isUpdate: false, ct);
+        await SaveInBatchesAsync(toUpdate, batchSize, isUpdate: true, ct);
 
         sw.Stop();
         logger.LogInformation("ImportBulkRatiosTtm: fetched {Fetched}, matched {Matched}, updated {Updated}, inserted {Inserted} — completed in {ElapsedMs}ms",
-            ratiosData.Count, matched.Count, updated, toInsert.Count, sw.ElapsedMilliseconds);
+            ratiosData.Count, matched.Count, toUpdate.Count, toInsert.Count, sw.ElapsedMilliseconds);
     }
 
-    private static void UpdateEntity(RatiosTtm entity, FmpRatiosTtmData data, DateTime now)
+    private async Task SaveInBatchesAsync(List<RatiosTtm> entities, int batchSize, bool isUpdate, CancellationToken ct)
     {
-        entity.LastImportedAt = now;
-        entity.UpdatedAt = now;
+        if (entities.Count == 0) return;
 
-        // Profitability margins
-        entity.GrossProfitMargin = data.GrossProfitMargin;
-        entity.EbitMargin = data.EbitMargin;
-        entity.EbitdaMargin = data.EbitdaMargin;
-        entity.OperatingProfitMargin = data.OperatingProfitMargin;
-        entity.PretaxProfitMargin = data.PretaxProfitMargin;
-        entity.ContinuousOperationsProfitMargin = data.ContinuousOperationsProfitMargin;
-        entity.NetProfitMargin = data.NetProfitMargin;
-        entity.BottomLineProfitMargin = data.BottomLineProfitMargin;
+        for (var i = 0; i < entities.Count; i += batchSize)
+        {
+            var batch = entities.Skip(i).Take(batchSize).ToList();
+            if (isUpdate)
+                ratiosTtmRepository.UpdateRange(batch);
+            else
+                ratiosTtmRepository.AddRange(batch);
 
-        // Efficiency / turnover
-        entity.ReceivablesTurnover = data.ReceivablesTurnover;
-        entity.PayablesTurnover = data.PayablesTurnover;
-        entity.InventoryTurnover = data.InventoryTurnover;
-        entity.FixedAssetTurnover = data.FixedAssetTurnover;
-        entity.AssetTurnover = data.AssetTurnover;
-
-        // Liquidity
-        entity.CurrentRatio = data.CurrentRatio;
-        entity.QuickRatio = data.QuickRatio;
-        entity.SolvencyRatio = data.SolvencyRatio;
-        entity.CashRatio = data.CashRatio;
-
-        // Valuation
-        entity.PriceToEarningsRatio = data.PriceToEarningsRatio;
-        entity.PriceToEarningsGrowthRatio = data.PriceToEarningsGrowthRatio;
-        entity.ForwardPriceToEarningsGrowthRatio = data.ForwardPriceToEarningsGrowthRatio;
-        entity.PriceToBookRatio = data.PriceToBookRatio;
-        entity.PriceToSalesRatio = data.PriceToSalesRatio;
-        entity.PriceToFreeCashFlowRatio = data.PriceToFreeCashFlowRatio;
-        entity.PriceToOperatingCashFlowRatio = data.PriceToOperatingCashFlowRatio;
-
-        // Leverage
-        entity.DebtToAssetsRatio = data.DebtToAssetsRatio;
-        entity.DebtToEquityRatio = data.DebtToEquityRatio;
-        entity.DebtToCapitalRatio = data.DebtToCapitalRatio;
-        entity.LongTermDebtToCapitalRatio = data.LongTermDebtToCapitalRatio;
-        entity.FinancialLeverageRatio = data.FinancialLeverageRatio;
-
-        // Cash flow
-        entity.WorkingCapitalTurnoverRatio = data.WorkingCapitalTurnoverRatio;
-        entity.OperatingCashFlowRatio = data.OperatingCashFlowRatio;
-        entity.OperatingCashFlowSalesRatio = data.OperatingCashFlowSalesRatio;
-        entity.FreeCashFlowOperatingCashFlowRatio = data.FreeCashFlowOperatingCashFlowRatio;
-        entity.DebtServiceCoverageRatio = data.DebtServiceCoverageRatio;
-        entity.InterestCoverageRatio = data.InterestCoverageRatio;
-        entity.ShortTermOperatingCashFlowCoverageRatio = data.ShortTermOperatingCashFlowCoverageRatio;
-        entity.OperatingCashFlowCoverageRatio = data.OperatingCashFlowCoverageRatio;
-        entity.CapitalExpenditureCoverageRatio = data.CapitalExpenditureCoverageRatio;
-
-        // Dividend
-        entity.DividendPaidAndCapexCoverageRatio = data.DividendPaidAndCapexCoverageRatio;
-        entity.DividendPayoutRatio = data.DividendPayoutRatio;
-        entity.DividendYield = data.DividendYield;
-        entity.DividendPerShare = data.DividendPerShare;
-
-        // Per-share metrics
-        entity.EnterpriseValue = data.EnterpriseValue;
-        entity.RevenuePerShare = data.RevenuePerShare;
-        entity.NetIncomePerShare = data.NetIncomePerShare;
-        entity.InterestDebtPerShare = data.InterestDebtPerShare;
-        entity.CashPerShare = data.CashPerShare;
-        entity.BookValuePerShare = data.BookValuePerShare;
-        entity.TangibleBookValuePerShare = data.TangibleBookValuePerShare;
-        entity.ShareholdersEquityPerShare = data.ShareholdersEquityPerShare;
-        entity.OperatingCashFlowPerShare = data.OperatingCashFlowPerShare;
-        entity.CapexPerShare = data.CapexPerShare;
-        entity.FreeCashFlowPerShare = data.FreeCashFlowPerShare;
-
-        // Other
-        entity.NetIncomePerEbt = data.NetIncomePerEbt;
-        entity.EbtPerEbit = data.EbtPerEbit;
-        entity.PriceToFairValue = data.PriceToFairValue;
-        entity.DebtToMarketCap = data.DebtToMarketCap;
-        entity.EffectiveTaxRate = data.EffectiveTaxRate;
-        entity.EnterpriseValueMultiple = data.EnterpriseValueMultiple;
+            await ratiosTtmRepository.SaveChangesAsync(ct);
+            ratiosTtmRepository.ClearChangeTracker();
+        }
     }
 
     private static RatiosTtm CreateEntity(FmpRatiosTtmData data, Guid stockId, DateTime now) => new()
