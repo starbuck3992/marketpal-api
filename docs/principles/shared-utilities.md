@@ -96,10 +96,10 @@ Deep prose on each Common helper lives in [Common/CLAUDE.md](../../src/MarketPal
 - **Note**: Translates PROSE ONLY (`summary`/`highlights`/`pros`/`cons`); code fields (`outlook`/`sentiment` = Bullish/Bearish/Neutral) are copied verbatim so the FE keeps keying on them. **Fail-open**: on translation error, return the English text — never fail the request.
 
 ### `ITranslationService`
-- **What**: `TranslateToCzechAsync(text, ct)` — a plain-text (non-summary) English→Czech translator. Implemented by `OpenAiTranslationService` (OpenAI `gpt-4o-mini`, key `OpenAi:ApiKey`) — a DIFFERENT provider from the summary path (`ISummaryLocalizer` → `IAnthropicClient`, tier `Cheap` = Claude Haiku).
+- **What**: `TranslateToCzechAsync(text, ct)` — a plain-text (non-summary) English→Czech translator. Implemented by `AnthropicTranslationService` (Claude at `AiModelTier.Cheap` = `Anthropic:TranslationModel`) — the SAME provider as the summary path (`ISummaryLocalizer` → `IAnthropicClient`), so there is one translation vendor + prompt style.
 - **When**: Translating standalone prose that is NOT an `AiSummary` JSON payload (e.g. company `Description` → `DescriptionCs`). For summary JSON use `ISummaryLocalizer` instead.
-- **Path**: `src/MarketPal.Application/Common/Interfaces/ITranslationService.cs` (impl `src/MarketPal.Infrastructure/ExternalApis/OpenAi/OpenAiTranslationService.cs`, DI singleton).
-- **Note**: The service itself is NOT fail-open — the caller owns fail-open + lazy `DescriptionCs` caching (see the `GetStockByTicker` handler's `ResolveDescriptionAsync`). Company descriptions (OpenAI) and AI summaries (Claude Haiku) use different providers — a deliberate split; consolidating descriptions onto the Anthropic `Cheap` tier is an open option.
+- **Path**: `src/MarketPal.Application/Common/Interfaces/ITranslationService.cs` (impl `src/MarketPal.Infrastructure/ExternalApis/Anthropic/AnthropicTranslationService.cs`, DI singleton).
+- **Note**: The service itself is NOT fail-open — the caller owns fail-open + lazy `DescriptionCs` caching (see the `GetStockByTicker` handler's `ResolveDescriptionAsync`). Both company descriptions and AI summaries translate via Claude Haiku (consolidated from a former OpenAI split — one vendor, one `Anthropic:*` config).
 
 ---
 
