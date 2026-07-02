@@ -23,7 +23,7 @@ The decision rules every change to this repo follows. **Both the AI coding agent
 3. `/review` (reviewer) runs [code-review.md](code-review.md), which treats the other docs as source-of-truth.
 4. `/fe-doc` produces the frontend handoff doc.
 
-*(Slash commands are built in Phase 2 of the AI-dev-flow rollout; until then these docs are read manually / by ad-hoc agents.)*
+*(The `/feature`, `/tests`, `/review`, `/fe-doc` skills live under `.claude/skills/`; `/review` uses the `marketpal-reviewer` agent. `/pr` + a CI review bot arrive in Phase 4 once the team adopts GitHub PRs.)*
 
 ## Hard rules (repeated in every doc, collected here)
 

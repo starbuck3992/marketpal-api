@@ -117,7 +117,7 @@ Two human gates only: **architecture approval** (before any code) and **merge** 
 - **NEVER add a Claude signature or a `Co-Authored-By` line.** No trailer, no body noise. (This overrides any global git-commit default.) See [root CLAUDE.md](../../CLAUDE.md).
 - **One migration per logical change.** Do not batch two unrelated schema changes into one migration; do not leave two migrations for one change. Review the generated `.cs` before committing (see [database](database.md)).
 - **Never push — the human pushes/merges** — unless the human explicitly asks. Agent write-access tops out at: commit locally, and open the PR. No force-push, no push to `development`/`main`, no merge.
-- **Branch off `development`, target `development`.** `main` is release-only.
+- **Branch off `development`, target `development`.** `main` is release-only. **Always `git checkout development && git pull` before branching** — never branch off a stale local `development`.
 - **Human gates are blocking:** architecture approval (Stage 3) and merge (Stage 12). Never skip either.
 
 ---
@@ -152,15 +152,17 @@ docs/frontend/<feature>.md
 
 ## 4. Slash commands driving the loop
 
-Each stage is (or will be) driven by a slash command. Commands to be built under `.claude/commands/`:
+Each stage is driven by a slash command (skill) under `.claude/skills/`:
 
-| Command | Stage(s) | Does |
-|---|---|---|
-| `/feature` | 1, 2, 5 | Intake the Asana card, parse the template, run clarify, then build after the architecture gate |
-| `/tests` | 6 | Generate + run unit tests per [testing.md](testing.md) |
-| `/pr` | 7, 8 | Enforce the 0/0 build gate, then open the PR with the structured body |
-| `/review` | 9 | Self-review per [code-review.md](code-review.md) and post it on the PR |
-| `/fe-doc` | 10 | Generate `docs/frontend/<feature>.md` from the dashboard-portfolio-ai precedent |
+| Command | Stage(s) | Does | Status |
+|---|---|---|---|
+| `/feature` | 1, 2, 5 | Intake the Asana card, parse the template, run clarify, then build after the architecture gate | built |
+| `/tests` | 6 | Generate + run unit tests per [testing.md](testing.md) | built |
+| `/review` | 9 | Review the branch diff per [code-review.md](code-review.md) via the `marketpal-reviewer` agent | built |
+| `/fe-doc` | 10 | Generate `docs/frontend/<feature>.md` from the dashboard-portfolio-ai precedent + post to the Asana card | built |
+| `/pr` | 7, 8 | Push + open a GitHub PR with the structured body | Phase 4 (needs `gh` + PR adoption; team merges locally today) |
+
+Today the team merges branches into `development` locally, so `/review` runs on the local branch diff (`git diff development...HEAD`) before the merge; the GitHub-PR + CI-review-bot flow is Phase 4.
 
 > Until a command exists, run its stage manually to the same checklist. The commands are convenience wrappers over this SOP — the SOP is the source of truth.
 
