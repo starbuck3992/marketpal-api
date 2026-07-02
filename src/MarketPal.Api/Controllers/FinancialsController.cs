@@ -29,7 +29,9 @@ namespace MarketPal.Api.Controllers;
 public class FinancialsController(ISender sender) : ControllerBase
 {
     private const int DefaultFiscalYearFrom = 2022;
-    
+    private const int MaxBatchItems = 100; // cap batch bodies — /key-metrics & /ratios trigger a per-item FMP import
+
+
     [HttpGet("income-statements")]
     [ProducesResponseType(typeof(List<IncomeStatementDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -158,6 +160,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     {
         if (items is null || items.Count == 0)
             return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        if (items.Count > MaxBatchItems)
+            return BadRequest($"Provide at most {MaxBatchItems} items per request.");
         return Ok(await sender.Send(new GetIncomeStatementsBatchQuery(items, properties), ct));
     }
 
@@ -169,6 +173,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     {
         if (items is null || items.Count == 0)
             return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        if (items.Count > MaxBatchItems)
+            return BadRequest($"Provide at most {MaxBatchItems} items per request.");
         return Ok(await sender.Send(new GetBalanceSheetsBatchQuery(items, properties), ct));
     }
 
@@ -180,6 +186,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     {
         if (items is null || items.Count == 0)
             return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        if (items.Count > MaxBatchItems)
+            return BadRequest($"Provide at most {MaxBatchItems} items per request.");
         return Ok(await sender.Send(new GetCashFlowStatementsBatchQuery(items, properties), ct));
     }
 
@@ -191,6 +199,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     {
         if (items is null || items.Count == 0)
             return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        if (items.Count > MaxBatchItems)
+            return BadRequest($"Provide at most {MaxBatchItems} items per request.");
         return Ok(await sender.Send(new GetKeyMetricsBatchQuery(items, properties), ct));
     }
 
@@ -202,6 +212,8 @@ public class FinancialsController(ISender sender) : ControllerBase
     {
         if (items is null || items.Count == 0)
             return BadRequest("Provide at least one { ticker, fiscalYear, period } item.");
+        if (items.Count > MaxBatchItems)
+            return BadRequest($"Provide at most {MaxBatchItems} items per request.");
         return Ok(await sender.Send(new GetRatiosBatchQuery(items, properties), ct));
     }
 

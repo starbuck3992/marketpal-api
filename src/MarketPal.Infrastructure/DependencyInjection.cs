@@ -4,7 +4,6 @@ using MarketPal.Infrastructure.Auth;
 using MarketPal.Infrastructure.ExternalApis.Anthropic;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
-using MarketPal.Infrastructure.ExternalApis.OpenAi;
 using MarketPal.Infrastructure.ExternalApis.Stripe;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
@@ -91,7 +90,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IJwtService, JwtService>();
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
-        services.AddSingleton<ITranslationService, OpenAiTranslationService>();
+        services.AddSingleton<ITranslationService, AnthropicTranslationService>();
         services.AddSingleton<IAnthropicClient, AnthropicClientWrapper>();
 
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
