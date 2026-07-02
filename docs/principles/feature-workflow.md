@@ -41,7 +41,7 @@ Two human gates only: **architecture approval** (before any code) and **merge** 
 ## 1. Stage-by-stage
 
 ### Stage 1 — Intake  (`/feature`)
-- Read the Asana card via the Asana MCP tools (`get_task` / `get_tasks`). MUST read the card before touching code.
+- Read the Asana card via the Asana MCP tools (`get_task` / `get_tasks`). MUST read the card before touching code. Board layout + the card template it parses: [asana-setup.md](asana-setup.md).
 - Parse the card template into these five sections:
 
   | Section | What it feeds |

@@ -15,6 +15,7 @@ The decision rules every change to this repo follows. **Both the AI coding agent
 | [testing.md](testing.md) | Writing unit tests (framework, what to test, conventions) |
 | [code-review.md](code-review.md) | Reviewing a diff/PR — the reviewer's playbook + checklist |
 | [feature-workflow.md](feature-workflow.md) | The end-to-end loop: Asana intake → build → tests → PR → review → FE-doc handoff |
+| [asana-setup.md](asana-setup.md) | Setting up the MP Projects board (sections, fields) + the card template the pipeline reads |
 
 ## How the pipeline uses these
 
