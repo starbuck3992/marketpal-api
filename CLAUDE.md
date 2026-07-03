@@ -125,9 +125,9 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
-| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance |
+| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series for the vs-S&P charts; `filings`: detected 13F filing events powering the "X just filed" dashboard strip + auto-resync) |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
-| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`, `ItemId` = the row's id) |
+| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`/`Filing`, `ItemId` = the row's id) |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -167,6 +167,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/investors/{slug}/holdings/{ticker}` | JWT. Single-holding detail (per-quarter trades incl. `reportedPrice`, avg buy price, unrealized gain) |
 | GET | `/investors/{slug}/transactions?page=&pageSize=&orderBy=` | JWT. Portfolio-wide transaction feed — every changed holding across all stocks/quarters (Gridify: `year`, `quarter`, `valueUsd`, `changeInWeightPct`; default sort `year desc,quarter desc,valueUsd desc`) |
 | GET | `/investors/{slug}/performance` | JWT. Performance scalars (1Y/3Y/5Y/inception, vs S&P 500, turnover, avg holding period) |
+| GET | `/investors/{slug}/performance/series` | JWT. Cumulative quarterly return series vs S&P 500 — `{ points: [{ year, quarter, label, cumulativeReturnPct, spyCumulativeReturnPct }] }`, oldest first. Compounded from FMP's per-quarter `performancePercentage`; SPY derived as return − relativeToSP500. Empty until filers are resynced |
+| GET | `/investors/performance/series` | JWT. Aggregate "our investors vs S&P 500" — equal-weighted mean of featured filers' quarterly returns, compounded. Same shape |
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
 | POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
@@ -185,6 +187,9 @@ dotnet ef migrations add MigrationName \
 | GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`). Each item carries `isRead`. |
 | POST | `/dashboard/insider/read` | JWT. Mark insider trades as read `{ ids: [insiderTradeId,…] }` (idempotent; ≤500 ids/call). Returns `{ count }` (newly marked). Each `/dashboard/insider` item carries `isRead`. |
 | DELETE | `/dashboard/insider/read` | JWT. Clear the read marker on insider trades (mark-as-unread) `{ ids }` (≤500 ids/call). Returns `{ count }` (removed). |
+| GET | `/dashboard/filings/highlights?limit=` | JWT. Recent 13F filings by the curated investors ("X just filed") — global, not portfolio-scoped; each item carries `isRead` + `isAmendment` and links via `slug` |
+| POST | `/dashboard/filings/read` | JWT. Mark filings as read `{ ids }` (idempotent; ≤500). Returns `{ count }` |
+| DELETE | `/dashboard/filings/read` | JWT. Clear filing read markers `{ ids }`. Returns `{ count }` |
 | POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
 | GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
 | GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
@@ -193,6 +198,7 @@ dotnet ef migrations add MigrationName \
 | POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
 | POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8 |
 | POST | `/admin/investors/seed-featured-persons` | Upsert the curated persons/managers + mark their filers featured (idempotent) |
+| POST | `/admin/investors/check-filings?lookbackDays=&maxPages=&sync=` | Scan FMP's latest-13F feed for curated-filer filings; records `investors.filings` and auto-resyncs affected filers (also a worker job: `check-13f-filings`) |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
@@ -260,7 +266,7 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
 - Automated tests (test projects exist but contain only placeholders; team conventions TBD)
-- Investors module: performance time-series (P2-6 in `docs/frontend/investors-module.md` — per-quarter portfolio returns + SPY benchmark + 2 endpoints); everything else from that guide has shipped
+- Investors module: all items from `docs/frontend/investors-module.md` have shipped (P2-6 series endpoints exist; FE charts for them are not built yet — deliberately deferred on the FE side)
 
 ---
 

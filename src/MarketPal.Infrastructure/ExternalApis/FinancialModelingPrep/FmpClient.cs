@@ -728,6 +728,47 @@ public class FmpClient : IFmpClient
         }
     }
 
+    public async Task<List<FmpInstitutional13FLatestFilingData>> GetInstitutional13FLatestFilingsAsync(
+        int page, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/latest?page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FLatestFilingResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Cik))
+                .Select(r => DateOnly.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var period)
+                    ? new FmpInstitutional13FLatestFilingData(
+                        Cik: r.Cik!,
+                        Name: r.Name ?? string.Empty,
+                        PeriodDate: period,
+                        FilingDate: ParseUtc(r.FilingDate),
+                        AcceptedDate: ParseUtc(r.AcceptedDate),
+                        FormType: r.FormType ?? "13F-HR")
+                    : null)
+                .Where(r => r is not null)
+                .Select(r => r!)
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    // Feed timestamps arrive as "2026-01-08 15:23:04" with no offset; they're SEC EDGAR
+    // times treated as UTC for ordering purposes (per-second precision doesn't matter here).
+    private static DateTime? ParseUtc(string? value) =>
+        DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
+            : null;
+
     public async Task<FmpInstitutional13FPerformanceData?> GetInstitutional13FPerformanceAsync(
         string cik, CancellationToken ct = default)
     {
@@ -740,6 +781,20 @@ public class FmpClient : IFmpClient
 
             var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FPerformanceResponseDto>>(ct);
             if (items is null || items.Count == 0) return null;
+
+            // One row per reported quarter, newest first; the scalar summary fields
+            // are read off the latest row, the per-quarter series keeps every row.
+            var points = items
+                .Select(p => DateOnly.TryParse(p.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var pd)
+                    ? new FmpInstitutional13FPerformancePointData(
+                        Date: pd,
+                        ReturnPct: ClampNullable(p.PerformancePercentage, 18, 6),
+                        VsSpyPct: ClampNullable(p.PerformanceRelativeToSP500Percentage, 18, 6),
+                        MarketValue: ClampNullable(p.MarketValue, 24, 2))
+                    : null)
+                .Where(p => p is not null)
+                .Select(p => p!)
+                .ToList();
 
             var r = items[0];
             return new FmpInstitutional13FPerformanceData(
@@ -756,7 +811,8 @@ public class FmpClient : IFmpClient
                 PerfVsSpy3Year: ClampNullable(r.Performance3yearRelativeToSP500Percentage, 18, 6),
                 PerfVsSpy5Year: ClampNullable(r.Performance5yearRelativeToSP500Percentage, 18, 6),
                 PerfVsSpySinceInception: ClampNullable(r.PerformanceSinceInceptionRelativeToSP500Percentage, 18, 6),
-                LastFilingDate: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
+                LastFilingDate: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null,
+                Points: points
             );
         }
         catch
@@ -1966,6 +2022,16 @@ internal class FmpInstitutional13FDatesResponseDto
     public string? Date { get; set; }
 }
 
+internal class FmpInstitutional13FLatestFilingResponseDto
+{
+    public string? Cik { get; set; }
+    public string? Name { get; set; }
+    public string? Date { get; set; }          // period of report (quarter end), "2025-12-31"
+    public string? FilingDate { get; set; }    // "2026-01-08 00:00:00"
+    public string? AcceptedDate { get; set; }  // "2026-01-08 15:23:04"
+    public string? FormType { get; set; }      // "13F-HR" | "13F-HR/A"
+}
+
 internal class FmpInstitutional13FPerformanceResponseDto
 {
     public string? Date { get; set; }
@@ -1976,6 +2042,9 @@ internal class FmpInstitutional13FPerformanceResponseDto
     public decimal? AverageHoldingPeriod { get; set; }
     public decimal? Turnover { get; set; }
     // The percentage versions of performance (the absolute USD versions exist on FMP but we don't store them).
+    // performancePercentage (no suffix) is THIS quarter's return; performanceRelativeToSP500Percentage its SPY-relative twin.
+    public decimal? PerformancePercentage { get; set; }
+    public decimal? PerformanceRelativeToSP500Percentage { get; set; }
     public decimal? PerformancePercentage1year { get; set; }
     public decimal? PerformancePercentage3year { get; set; }
     public decimal? PerformancePercentage5year { get; set; }

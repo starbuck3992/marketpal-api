@@ -5,6 +5,7 @@ using MarketPal.Application.Dashboard.Commands.UnmarkDashboardItemsRead;
 using MarketPal.Application.Dashboard.Dtos;
 using MarketPal.Application.Dashboard.Queries.GetDashboardEarnings;
 using MarketPal.Application.Dashboard.Queries.GetDashboardEarningsHighlights;
+using MarketPal.Application.Dashboard.Queries.GetDashboardFilingsHighlights;
 using MarketPal.Application.Dashboard.Queries.GetDashboardInsider;
 using MarketPal.Application.Dashboard.Queries.GetDashboardInsiderHighlights;
 using MediatR;
@@ -176,6 +177,54 @@ public class DashboardController(ISender sender) : ControllerBase
 
         var result = await sender.Send(
             new UnmarkDashboardItemsReadCommand(userId, DashboardItemTypes.Insider, body.Ids ?? []), ct);
+
+        return Ok(new DashboardReadResponse(result.UnmarkedCount));
+    }
+
+    /// <summary>
+    /// Recent 13F filings by the curated investors ("X just filed"). Global — not scoped to a
+    /// portfolio/watchlist; only the read markers are per-user.
+    /// </summary>
+    [HttpGet("filings/highlights")]
+    [ProducesResponseType(typeof(List<DashboardFilingItemDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetFilingsHighlights([FromQuery] int? limit, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        var items = await sender.Send(new GetDashboardFilingsHighlightsQuery(userId, limit ?? 5), ct);
+        return Ok(items);
+    }
+
+    /// <summary>Mark filings as read for the current user (idempotent). Body: the filing row ids.</summary>
+    [HttpPost("filings/read")]
+    [ProducesResponseType(typeof(DashboardReadResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> MarkFilingsRead([FromBody] DashboardReadRequest body, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        if (body.Ids is { Count: > MaxReadIds })
+            return BadRequest($"'ids' must contain at most {MaxReadIds} items.");
+
+        var result = await sender.Send(
+            new MarkDashboardItemsReadCommand(userId, DashboardItemTypes.Filing, body.Ids ?? []), ct);
+
+        return Ok(new DashboardReadResponse(result.MarkedCount));
+    }
+
+    /// <summary>Clear the read marker on filings (mark-as-unread). Body: the filing row ids.</summary>
+    [HttpDelete("filings/read")]
+    [ProducesResponseType(typeof(DashboardReadResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UnmarkFilingsRead([FromBody] DashboardReadRequest body, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        if (body.Ids is { Count: > MaxReadIds })
+            return BadRequest($"'ids' must contain at most {MaxReadIds} items.");
+
+        var result = await sender.Send(
+            new UnmarkDashboardItemsReadCommand(userId, DashboardItemTypes.Filing, body.Ids ?? []), ct);
 
         return Ok(new DashboardReadResponse(result.UnmarkedCount));
     }

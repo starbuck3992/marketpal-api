@@ -58,6 +58,17 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
         return rows.ToDictionary(r => r.Cik, r => r.Id);
     }
 
+    public async Task<Dictionary<string, Guid>> GetFeaturedCikIdMapAsync(CancellationToken ct = default)
+    {
+        var rows = await _context.Filers
+            .AsNoTracking()
+            .Where(f => f.IsActive && f.IsFeatured)
+            .Select(f => new { f.Cik, f.Id })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.Cik, r => r.Id);
+    }
+
     public async Task<List<string>> GetAllSlugsAsync(CancellationToken ct = default)
     {
         return await _context.Filers

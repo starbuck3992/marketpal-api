@@ -14,5 +14,15 @@ public record FmpInstitutional13FPerformanceData(
     decimal? PerfVsSpy3Year,
     decimal? PerfVsSpy5Year,
     decimal? PerfVsSpySinceInception,
-    DateTime? LastFilingDate
+    DateTime? LastFilingDate,
+    // One entry per reported quarter (FMP returns the full history; the scalars
+    // above come from the latest row). Date is the quarter-end date.
+    List<FmpInstitutional13FPerformancePointData> Points
+);
+
+public record FmpInstitutional13FPerformancePointData(
+    DateOnly Date,
+    decimal? ReturnPct,
+    decimal? VsSpyPct,
+    decimal? MarketValue
 );
