@@ -10,7 +10,6 @@ using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
-using MarketPal.Application.DataImport.Commands.ImportNotableInvestors;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MediatR;
@@ -133,15 +132,6 @@ public class AdminImportController(ISender sender) : ControllerBase
         [FromQuery] string symbol, [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
         await sender.Send(new ImportInsiderTradingSearchCommand(symbol, page ?? 0, limit ?? 100), ct);
-        return Ok();
-    }
-
-    [HttpPost("notable-investors")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportNotableInvestors(
-        [FromQuery] string? cik, [FromQuery] int? maxQuarters, CancellationToken ct)
-    {
-        await sender.Send(new ImportNotableInvestorsCommand(cik, maxQuarters ?? 8), ct);
         return Ok();
     }
 

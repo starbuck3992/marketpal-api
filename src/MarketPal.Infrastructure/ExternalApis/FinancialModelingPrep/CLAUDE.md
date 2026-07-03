@@ -132,11 +132,8 @@ Every public method in `FmpClient.cs` must also be declared on `IFmpClient` in `
 
 The `/institutional-ownership/*` endpoints have the most field-naming inconsistencies in the FMP API. **Hit the endpoint with curl before writing the internal DTO** — assumptions about naming are wrong more often than not.
 
-Known gotchas (caught during the notable-investors feature):
-- `/extract` calls the CUSIP field `securityCusip` (not `cusip` like every other endpoint).
-- `/extract` `value` is in **whole USD**, not thousands. The official blueprint documentation was wrong about this — verify against a known holding (e.g. Berkshire's CVX position ≈ $17.5B).
-- `/extract` does **not** return derived metrics (`weight`, `lastWeight`, `changeInWeight`, `isNew`, `isSoldOut`, `firstAdded`) on free/standard tier — these come from `/extract-analytics/holder`. Keep them as nullable on the internal DTO and accept null/0 in the output.
-- `/extract` can return the **same CUSIP twice** in one filing when a holder has both common stock and options on the same security (e.g. Burry on United Therapeutics). The composite unique key `(InvestorId, Year, Quarter, Cusip)` collides. The handler must dedupe before insert (current strategy: collapse by `Cusip`, keep largest by `ValueUsd`).
+Known gotchas (caught while building the 13F features):
+- A 13F filing can list the **same CUSIP twice** when a holder has both common stock and options on the same security (e.g. Burry on United Therapeutics) — that's why the holdings unique key includes `PutCallShare`. Any import touching 13F positions must handle CUSIP collisions.
 - `/holder-performance-summary` confuses two field names: `portfolioSize` is the **count of positions** (e.g. 29 for Berkshire), not the dollar value; the dollar value lives in `marketValue` ($263B).
 - `/holder-performance-summary` returns absolute USD performance (`performance1year`) and percentage performance (`performancePercentage1year`) as **separate fields** — the user-facing percentage is the `*Percentage*` variant.
 - `/holder-performance-summary` field order is `performance{N}yearRelativeToSP500Percentage`, NOT `performanceRelativeToSP500Percentage{N}Year` — don't trust intuition.

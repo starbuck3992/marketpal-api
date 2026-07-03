@@ -6,7 +6,6 @@ using MarketPal.Domain.Financials;
 using MarketPal.Domain.Investors;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
-using MarketPal.Domain.Notable;
 using MarketPal.Domain.Portfolio;
 using MarketPal.Domain.Reports;
 using MarketPal.Domain.Usage;
@@ -51,12 +50,6 @@ public class AppDbContext : DbContext
     // Watchlist schema
     public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
     public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
-
-    // Notable schema
-    public DbSet<NotableInvestor> NotableInvestors => Set<NotableInvestor>();
-    public DbSet<InvestorPortfolio> InvestorPortfolios => Set<InvestorPortfolio>();
-    public DbSet<InvestorPerformance> InvestorPerformance => Set<InvestorPerformance>();
-    public DbSet<InvestorSector> InvestorSectors => Set<InvestorSector>();
 
     // Investors schema
     public DbSet<Filer> Filers => Set<Filer>();

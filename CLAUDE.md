@@ -125,7 +125,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
-| `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
+| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
 | `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`, `ItemId` = the row's id) |
 
@@ -158,11 +158,14 @@ dotnet ef migrations add MigrationName \
 | GET | `/health` | Health check |
 | GET | `/stocks/{ticker}` | JWT. Single stock — full detail (Stock + Quote + Profile). `description` is localized to the caller's language (English canonical; Czech lazily translated + cached on first request). The old `descriptionCs` field is gone — read `description`. |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
-| GET | `/stocks/{ticker}/notable-investors` | JWT. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
-| GET | `/notable-investors` | JWT. Curated 13F filers list with portfolio size + 1Y performance |
-| GET | `/notable-investors/{slug}` | JWT. Detail with performance + latest snapshot (positions + sectors) |
-| GET | `/notable-investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
-| GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | JWT. Snapshot for a specific quarter |
+| GET | `/stocks/{ticker}/investors` | JWT. Tracked investors currently holding this stock (latest quarter, sold-out filtered out) |
+| GET | `/investors?page=&pageSize=&orderBy=&filter=` | JWT. Curated 13F investors list (Gridify paging/sorting: `aum`, `positionsCount`, `perf1y`, `name`) |
+| GET | `/investors/{slug}` | JWT. Investor detail — person or filer slug (AUM, style, bio, related managers) |
+| GET | `/investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
+| GET | `/investors/{slug}/holdings?year=&quarter=&page=&pageSize=&orderBy=` | JWT. Holdings snapshot for a quarter (Gridify: `valueUsd`, `weightPct`, `changeInWeightPct`, `sharesDelta`) + sector allocation |
+| GET | `/investors/{slug}/holdings/{ticker}` | JWT. Single-holding detail (per-quarter trades, avg buy price, unrealized gain) |
+| GET | `/investors/{slug}/transactions?page=&pageSize=&orderBy=` | JWT. Portfolio-wide transaction feed — every changed holding across all stocks/quarters (Gridify: `year`, `quarter`, `valueUsd`, `changeInWeightPct`; default sort `year desc,quarter desc,valueUsd desc`) |
+| GET | `/investors/{slug}/performance` | JWT. Performance scalars (1Y/3Y/5Y/inception, vs S&P 500, turnover, avg holding period) |
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
 | POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
@@ -186,8 +189,9 @@ dotnet ef migrations add MigrationName \
 | GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
 | PUT | `/auth/language` | JWT. Set the user's UI/AI language `{ language }` (`"en"` or `"cs"`); `400` on unsupported. `204` on success. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
-| POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
-| POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
+| POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
+| POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8 |
+| POST | `/admin/investors/seed-featured-persons` | Upsert the curated persons/managers + mark their filers featured (idempotent) |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
@@ -250,13 +254,12 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - ASP.NET Core Identity + JWT authentication
 - Financials, News, Portfolio, Watchlist domain entities and endpoints
 - Scheduled import via Cloud Run Jobs (currently manual trigger)
-- Scheduled notable-investors sync (manual admin trigger only for now; sync command exists)
+- Scheduled investors 13F sync (manual admin trigger only for now; sync command exists)
 - GitHub Actions CI/CD with Workload Identity Federation
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
 - Automated tests (test projects exist but contain only placeholders; team conventions TBD)
-- Notable investors: derived 13F metrics (`weight`, `lastWeight`, `isNew`, `isSoldOut`, `changeInWeight`) — FMP's `/extract` doesn't supply these on the free tier; would come from `/extract-analytics/holder` or be computed handler-side
-- Notable investors: put/call line items — currently dedupe-collapsed by CUSIP in import (keep largest by value)
+- Investors module BE items from `docs/frontend/investors-module.md`: stock ownership history endpoint, list-item enrichment (top positions, QoQ), ownership percentages (needs shares outstanding), reported price per trade, performance time-series
 
 ---
 
