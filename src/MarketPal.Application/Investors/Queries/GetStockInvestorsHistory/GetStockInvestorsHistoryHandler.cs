@@ -43,10 +43,6 @@ public class GetStockInvestorsHistoryHandler(
         return new StockInvestorsHistoryDto(ticker, points);
     }
 
-    private async Task<decimal?> GetSharesOutstandingAsync(Guid? stockId, CancellationToken ct)
-    {
-        if (stockId is null) return null;
-        var quotes = await quoteRepo.GetByStockIdsAsync([stockId.Value], ct);
-        return quotes.FirstOrDefault()?.SharesOutstanding;
-    }
+    private async Task<decimal?> GetSharesOutstandingAsync(Guid? stockId, CancellationToken ct) =>
+        stockId is null ? null : await quoteRepo.GetSharesOutstandingAsync(stockId.Value, ct);
 }
