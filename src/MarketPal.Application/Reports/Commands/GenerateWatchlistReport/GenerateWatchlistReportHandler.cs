@@ -3,7 +3,9 @@ using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Financials.Helpers;
 using MarketPal.Application.Reports.Dtos;
+using MarketPal.Domain.Auth;
 using MarketPal.Domain.Reports;
+using MarketPal.Domain.Watchlist;
 using MediatR;
 
 namespace MarketPal.Application.Reports.Commands.GenerateWatchlistReport;
@@ -62,10 +64,18 @@ public class GenerateWatchlistReportHandler(
             return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.AlreadyExists, existing.Id, existingDto);
         }
 
-        // 4. Get watchlist tickers
-        var tickers = await watchlistRepository.GetStockTickersAsync(request.WatchlistId, ct);
-        if (tickers.Count == 0)
+        // 4. Get watchlist stocks + the user's per-stock metadata (targets, note, reason).
+        var watchlistStocks = await watchlistRepository.GetStocksWithDetailsAsync(request.WatchlistId, ct);
+        if (watchlistStocks.Count == 0)
             return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.EmptyWatchlist, null, null);
+
+        var tickers = watchlistStocks.Select(ws => ws.Stock.Ticker).ToList();
+        var metadataByStockId = watchlistStocks.ToDictionary(ws => ws.StockId);
+
+        // The report is generated once per (user, watchlist, week) and belongs to a single user, so it's
+        // written directly in that user's language — the English-canonical + lazy-translate model only pays
+        // off for the shared AI summaries (one row served to many users). Here there's one owner.
+        var language = await userRepository.GetLanguageAsync(request.UserId, ct) ?? UserLanguages.Default;
 
         // ── Token gate — atomic conditional UPDATE prevents double-spend ──────
 
@@ -110,7 +120,9 @@ public class GenerateWatchlistReportHandler(
             {
                 var stub = new WatchlistWeeklyReportDto(
                     weekStart, weekEnd,
-                    "No price or event data was available for this watchlist's stocks this week.",
+                    language == UserLanguages.Czech
+                        ? "Pro akcie v tomto watchlistu nebyla tento týden k dispozici žádná cenová data ani události."
+                        : "No price or event data was available for this watchlist's stocks this week.",
                     [], tickers);
                 var saved = await PersistReport(request, weekStart, weekEnd, stub, ct);
                 return new GenerateWatchlistReportResult(GenerateWatchlistReportOutcome.Generated, saved.Id, stub);
@@ -122,7 +134,7 @@ public class GenerateWatchlistReportHandler(
                 .Select(d => d.Ticker)
                 .ToList();
 
-            var claudeOutput = await CallClaude(weekStart, weekEnd, candidates, quietTickers, ct);
+            var claudeOutput = await CallClaude(weekStart, weekEnd, candidates, quietTickers, metadataByStockId, language, ct);
 
             // 9. Compose final DTO (server-set fields + Claude's output)
             var finalReport = new WatchlistWeeklyReportDto(
@@ -273,8 +285,12 @@ public class GenerateWatchlistReportHandler(
         DateOnly weekEnd,
         List<StockData> candidates,
         List<string> quietTickers,
+        Dictionary<Guid, WatchlistStock> metadataByStockId,
+        string language,
         CancellationToken ct)
     {
+        var languageName = language == UserLanguages.Czech ? "Czech" : "English";
+
         var systemPrompt =
             "You are a financial analyst writing concise weekly stock reports for retail investors. " +
             "You receive 7-day data per stock: price movement, news headlines, insider trades, and earnings events. " +
@@ -286,6 +302,15 @@ public class GenerateWatchlistReportHandler(
             "   - drivers: bullet list of the specific events explaining the price movement.\n" +
             "   - outlook: \"Bullish\" | \"Bearish\" | \"Neutral\" based on the week's signals.\n" +
             "   - watchPoints: upcoming things to watch (earnings dates, executive moves).\n" +
+            "   - positioningNote: ONLY when the stock includes a `userTargets` object (the user's own " +
+            "watchlist entry). Write 1-2 sentences stating factually how the week's price sits relative to " +
+            "their buyTarget/sellTarget and reason (Buy = watching for an entry, Sell = watching for an exit, " +
+            "Hold = owns it, Watch = general interest) — e.g. the current price and its distance/percentage " +
+            "from the target, or its movement toward/away from it this week; reflect their note if relevant. " +
+            "This is PURE DATA AND OBSERVATION: NEVER give advice, NEVER say whether to buy/sell/hold, NEVER " +
+            "call it a good/bad time or entry/exit. If the stock has no `userTargets`, OMIT positioningNote.\n" +
+            $"Write all prose fields (summary, headline, drivers, watchPoints, positioningNote) in {languageName}. " +
+            "Keep `outlook` as the exact English enum value (Bullish/Bearish/Neutral) — never translate it. " +
             "Tone: factual, no boilerplate, no disclaimers. Output via the submit_report tool.";
 
         var userPayload = new
@@ -302,7 +327,8 @@ public class GenerateWatchlistReportHandler(
                 news = c.News,
                 pressReleases = c.PressReleases,
                 insiderTrades = c.InsiderTrades,
-                earnings = c.Earnings
+                earnings = c.Earnings,
+                userTargets = BuildUserTargets(metadataByStockId.GetValueOrDefault(c.StockId))
             })
         };
 
@@ -327,7 +353,8 @@ public class GenerateWatchlistReportHandler(
                             headline = new { type = "string" },
                             drivers = new { type = "array", items = new { type = "string" } },
                             outlook = new { type = "string", @enum = new[] { "Bullish", "Bearish", "Neutral" } },
-                            watchPoints = new { type = "array", items = new { type = "string" } }
+                            watchPoints = new { type = "array", items = new { type = "string" } },
+                            positioningNote = new { type = "string" }
                         },
                         required = new[] { "ticker", "priceChangePct", "headline", "drivers", "outlook", "watchPoints" }
                     }
@@ -345,6 +372,23 @@ public class GenerateWatchlistReportHandler(
             ct: ct);
         
         return structuredOutput;
+    }
+
+    /// <summary>The user's watchlist metadata for a stock as an anonymous object, or null when they set
+    /// none — so it serializes as `userTargets: null` and Claude omits the positioning note.</summary>
+    private static object? BuildUserTargets(WatchlistStock? ws)
+    {
+        if (ws is null ||
+            (ws.BuyTarget is null && ws.SellTarget is null && ws.Reason is null && string.IsNullOrWhiteSpace(ws.Note)))
+            return null;
+
+        return new
+        {
+            buyTarget = ws.BuyTarget,
+            sellTarget = ws.SellTarget,
+            reason = ws.Reason?.ToString(),
+            note = ws.Note
+        };
     }
 
     private async Task<Report> PersistReport(
