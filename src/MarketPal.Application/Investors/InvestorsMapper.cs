@@ -67,6 +67,9 @@ internal static class InvestorsMapper
             ChangeInWeightPct: h.ChangeInWeightPct,
             AvgPricePaid: h.AvgPricePaid,
             PerformanceVsAvgBuy: performanceVsAvg,
+            ReportedPrice: h.QuarterEndPrice,
+            YearLow: h.Stock?.Quote?.YearLow,
+            YearHigh: h.Stock?.Quote?.YearHigh,
             OwnershipPct: h.OwnershipPct,
             ChangeInOwnershipPct: h.ChangeInOwnershipPct,
             SharesDelta: h.SharesDelta,
@@ -79,7 +82,27 @@ internal static class InvestorsMapper
     }
 
     public static FilerHoldingTransactionDto ToTransactionDto(FilerHolding h) =>
-        new(h.Year, h.Quarter, h.Shares, h.SharesDelta, h.Action, h.ValueUsd, h.WeightPct);
+        new(h.Year, h.Quarter, h.Shares, h.SharesDelta, h.Action, h.ValueUsd, h.WeightPct, h.QuarterEndPrice);
+
+    public static InvestorTransactionDto ToTransactionFeedDto(FilerHolding h) =>
+        new(
+            StockId: h.StockId,
+            Ticker: h.Stock?.Ticker ?? h.Symbol,
+            Symbol: h.Symbol,
+            NameOfIssuer: h.NameOfIssuer,
+            LogoUrl: h.Stock?.LogoUrl,
+            Year: h.Year,
+            Quarter: h.Quarter,
+            Label: FormatQuarterLabel(h.Year, h.Quarter),
+            Action: h.Action,
+            SharesDelta: h.SharesDelta,
+            Shares: h.Shares,
+            WeightPct: h.WeightPct,
+            ChangeInWeightPct: h.ChangeInWeightPct,
+            ValueUsd: h.ValueUsd,
+            IsNew: h.IsNew,
+            IsSoldOut: h.IsSoldOut,
+            PutCallShare: h.PutCallShare);
 
     public static FilerHoldingPositionDto ToPositionDto(FilerHolding h, decimal? currentPrice)
     {

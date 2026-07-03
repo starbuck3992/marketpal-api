@@ -29,5 +29,14 @@ public class StockQuoteConfiguration : IEntityTypeConfiguration<StockQuote>
 
         builder.Property(q => q.MarketCap)
             .HasPrecision(24, 2);
+
+        builder.Property(q => q.YearLow)
+            .HasPrecision(18, 4);
+
+        builder.Property(q => q.YearHigh)
+            .HasPrecision(18, 4);
+
+        builder.Property(q => q.SharesOutstanding)
+            .HasPrecision(18, 4);
     }
 }

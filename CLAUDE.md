@@ -125,9 +125,9 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
-| `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
+| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series; `filings`: 13F filing events for the "just filed" strip + auto-resync; `stock_holders` + `stock_positions_summaries`: ALL-institutions reverse view per stock, lazily imported per quarter) |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
-| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`, `ItemId` = the row's id) |
+| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`/`Filing`, `ItemId` = the row's id) |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -158,11 +158,18 @@ dotnet ef migrations add MigrationName \
 | GET | `/health` | Health check |
 | GET | `/stocks/{ticker}` | JWT. Single stock — full detail (Stock + Quote + Profile). `description` is localized to the caller's language (English canonical; Czech lazily translated + cached on first request). The old `descriptionCs` field is gone — read `description`. |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
-| GET | `/stocks/{ticker}/notable-investors` | JWT. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
-| GET | `/notable-investors` | JWT. Curated 13F filers list with portfolio size + 1Y performance |
-| GET | `/notable-investors/{slug}` | JWT. Detail with performance + latest snapshot (positions + sectors) |
-| GET | `/notable-investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
-| GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | JWT. Snapshot for a specific quarter |
+| GET | `/stocks/{ticker}/investors` | JWT. Tracked investors currently holding this stock (latest quarter, sold-out filtered out). Carries `pctHeldByInstitutions` + per-holder `ownershipPct` (both null when the stock has no quote/shares-outstanding; computed from `StockQuote.SharesOutstanding`, itself approximated as MarketCap/Price during import) |
+| GET | `/stocks/{ticker}/investors/all?page=&pageSize=` | JWT. ALL institutional holders (reverse 13F, latest quarter), paged by position value desc. First request per (stock, quarter) lazily imports from FMP (~1 call/100 holders, capped 30 pages); curated investors carry `isTracked` + `slug`/`kind`/`displayName`. Top-level `summary` = FMP's all-institutions aggregate (true `ownershipPercent`, holder counts, put/call ratio). `404` unknown ticker |
+| GET | `/stocks/{ticker}/investors/history` | JWT. Institutional ownership trend — per-quarter `holdersCount`/`totalShares`/`totalValueUsd`/`pctHeldByInstitutions` over tracked filers, chronological. `404` unknown ticker; known-but-never-held → `200` with empty `points`. Pct uses *current* shares outstanding for all quarters (splits skew older points) |
+| GET | `/investors?page=&pageSize=&orderBy=&filter=` | JWT. Curated 13F investors list (Gridify paging/sorting: `aum`, `positionsCount`, `perf1y`, `name`). Items enriched with `topPositions` (top-5 chips), `portfolioValueUsd`, `changeQoQPct`/`changeYoYPct` (portfolio value vs 1/4 quarters back), `perfVsSpySinceInception`, `trackRecordYears` — computed per page via two batched holdings queries |
+| GET | `/investors/{slug}` | JWT. Investor detail — person or filer slug (AUM, style, bio, related managers) |
+| GET | `/investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
+| GET | `/investors/{slug}/holdings?year=&quarter=&page=&pageSize=&orderBy=` | JWT. Holdings snapshot for a quarter (Gridify: `valueUsd`, `weightPct`, `changeInWeightPct`, `sharesDelta`) + sector allocation. Rows carry `reportedPrice` (FMP quarter-end price; null until the filer is resynced) + `yearLow`/`yearHigh` (from the stock's quote) |
+| GET | `/investors/{slug}/holdings/{ticker}` | JWT. Single-holding detail (per-quarter trades incl. `reportedPrice`, avg buy price, unrealized gain) |
+| GET | `/investors/{slug}/transactions?page=&pageSize=&orderBy=` | JWT. Portfolio-wide transaction feed — every changed holding across all stocks/quarters (Gridify: `year`, `quarter`, `valueUsd`, `changeInWeightPct`; default sort `year desc,quarter desc,valueUsd desc`) |
+| GET | `/investors/{slug}/performance` | JWT. Performance scalars (1Y/3Y/5Y/inception, vs S&P 500, turnover, avg holding period) |
+| GET | `/investors/{slug}/performance/series` | JWT. Cumulative quarterly return series vs S&P 500 — `{ points: [{ year, quarter, label, cumulativeReturnPct, spyCumulativeReturnPct }] }`, oldest first. Compounded from FMP's per-quarter `performancePercentage`; SPY derived as return − relativeToSP500. Empty until filers are resynced |
+| GET | `/investors/performance/series` | JWT. Aggregate "our investors vs S&P 500" — equal-weighted mean of featured filers' quarterly returns, compounded. Same shape |
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
 | POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
@@ -181,13 +188,19 @@ dotnet ef migrations add MigrationName \
 | GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`). Each item carries `isRead`. |
 | POST | `/dashboard/insider/read` | JWT. Mark insider trades as read `{ ids: [insiderTradeId,…] }` (idempotent; ≤500 ids/call). Returns `{ count }` (newly marked). Each `/dashboard/insider` item carries `isRead`. |
 | DELETE | `/dashboard/insider/read` | JWT. Clear the read marker on insider trades (mark-as-unread) `{ ids }` (≤500 ids/call). Returns `{ count }` (removed). |
+| GET | `/dashboard/filings/highlights?limit=` | JWT. Recent 13F filings by the curated investors ("X just filed") — global, not portfolio-scoped; each item carries `isRead` + `isAmendment` and links via `slug` |
+| POST | `/dashboard/filings/read` | JWT. Mark filings as read `{ ids }` (idempotent; ≤500). Returns `{ count }` |
+| DELETE | `/dashboard/filings/read` | JWT. Clear filing read markers `{ ids }`. Returns `{ count }` |
 | POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
 | GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
 | GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
 | PUT | `/auth/language` | JWT. Set the user's UI/AI language `{ language }` (`"en"` or `"cs"`); `400` on unsupported. `204` on success. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
-| POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
-| POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
+| POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
+| POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8 |
+| POST | `/admin/investors/seed-featured-persons` | Upsert the curated persons/managers + mark their filers featured (idempotent) |
+| POST | `/admin/investors/check-filings?lookbackDays=&maxPages=&sync=` | Scan FMP's latest-13F feed for curated-filer filings; records `investors.filings` and auto-resyncs affected filers (also a worker job: `check-13f-filings`) |
+| POST | `/admin/import/stock-holders?symbol=&year=&quarter=&maxPages=` | Pre-warm/refresh the all-holders cache for one stock+quarter (`maxPages=1` for cheap smoke tests) |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
@@ -250,13 +263,12 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - ASP.NET Core Identity + JWT authentication
 - Financials, News, Portfolio, Watchlist domain entities and endpoints
 - Scheduled import via Cloud Run Jobs (currently manual trigger)
-- Scheduled notable-investors sync (manual admin trigger only for now; sync command exists)
+- Scheduled investors 13F sync (manual admin trigger only for now; sync command exists)
 - GitHub Actions CI/CD with Workload Identity Federation
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
 - Automated tests (test projects exist but contain only placeholders; team conventions TBD)
-- Notable investors: derived 13F metrics (`weight`, `lastWeight`, `isNew`, `isSoldOut`, `changeInWeight`) — FMP's `/extract` doesn't supply these on the free tier; would come from `/extract-analytics/holder` or be computed handler-side
-- Notable investors: put/call line items — currently dedupe-collapsed by CUSIP in import (keep largest by value)
+- Investors module: all items from `docs/frontend/investors-module.md` have shipped (P2-6 series endpoints exist; FE charts for them are not built yet — deliberately deferred on the FE side)
 
 ---
 

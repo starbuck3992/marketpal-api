@@ -62,18 +62,38 @@ public class FmpClient : IFmpClient
 
             return records.Count == 0
                 ? []
-                : records.Select(r => new FmpStockQuoteData(
-                    Symbol: r.Symbol,
-                    Price: ParseDecimal(r.Price, 18, 4),
-                    Change: ParseDecimal(r.Change, 18, 4),
-                    ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
-                    MarketCap: ParseDecimal(r.MarketCap)
-                )).ToList();
+                : records.Select(r =>
+                {
+                    var (yearLow, yearHigh) = ParseRange(r.Range);
+                    return new FmpStockQuoteData(
+                        Symbol: r.Symbol,
+                        Price: ParseDecimal(r.Price, 18, 4),
+                        Change: ParseDecimal(r.Change, 18, 4),
+                        ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
+                        MarketCap: ParseDecimal(r.MarketCap),
+                        YearLow: yearLow,
+                        YearHigh: yearHigh
+                    );
+                }).ToList();
         }
         catch
         {
             return [];
         }
+    }
+
+    // The profile-bulk CSV carries the 52-week range as a single "low-high" string
+    // (e.g. "169.21-277.32"). Prices are never negative, so splitting on '-' is safe.
+    private static (decimal? Low, decimal? High) ParseRange(string? range)
+    {
+        if (string.IsNullOrWhiteSpace(range)) return (null, null);
+
+        var parts = range.Split('-', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2) return (null, null);
+
+        decimal? low = decimal.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var l) ? Clamp(l, 18, 4) : null;
+        decimal? high = decimal.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var h) ? Clamp(h, 18, 4) : null;
+        return (low, high);
     }
 
     public async Task<List<FmpIncomeStatementData>> GetBulkIncomeStatementsAsync(int year, string period, CancellationToken ct = default)
@@ -708,50 +728,114 @@ public class FmpClient : IFmpClient
         }
     }
 
-    public async Task<FmpInstitutional13FPortfolioData?> GetInstitutional13FPortfolioAsync(
-        string cik, int year, int quarter, CancellationToken ct = default)
+    public async Task<List<FmpInstitutional13FLatestFilingData>> GetInstitutional13FLatestFilingsAsync(
+        int page, int limit = 100, CancellationToken ct = default)
     {
-        var url = $"/stable/institutional-ownership/extract?cik={cik}&year={year}&quarter={quarter}&apikey={_apiKey}";
+        var url = $"/stable/institutional-ownership/latest?page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FLatestFilingResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Cik))
+                .Select(r => DateOnly.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var period)
+                    ? new FmpInstitutional13FLatestFilingData(
+                        Cik: r.Cik!,
+                        Name: r.Name ?? string.Empty,
+                        PeriodDate: period,
+                        FilingDate: ParseUtc(r.FilingDate),
+                        AcceptedDate: ParseUtc(r.AcceptedDate),
+                        FormType: r.FormType ?? "13F-HR")
+                    : null)
+                .Where(r => r is not null)
+                .Select(r => r!)
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    // Feed timestamps arrive as "2026-01-08 15:23:04" with no offset; they're SEC EDGAR
+    // times treated as UTC for ordering purposes (per-second precision doesn't matter here).
+    private static DateTime? ParseUtc(string? value) =>
+        DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
+            : null;
+
+    public async Task<List<FmpStockInstitutionalHolderData>> GetStockInstitutionalHoldersAsync(
+        string symbol, int year, int quarter, int page, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/extract-analytics/holder?symbol={symbol}&year={year}&quarter={quarter}&page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockInstitutionalHolderResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Cik) && !string.IsNullOrWhiteSpace(r.SecurityCusip))
+                .Select(r => new FmpStockInstitutionalHolderData(
+                    Cik: r.Cik!,
+                    InvestorName: r.InvestorName ?? string.Empty,
+                    Cusip: r.SecurityCusip!,
+                    PutCallShare: NormalizePutCallShare(r.PutCallShare),
+                    Shares: Clamp(r.SharesNumber, 24, 4),
+                    SharesDelta: ClampNullable(r.ChangeInSharesNumber, 24, 4),
+                    ValueUsd: Clamp(r.MarketValue, 24, 2),
+                    WeightPct: ClampNullable(r.Weight, 18, 6),
+                    ChangeInWeightPct: ClampNullable(r.ChangeInWeight, 18, 6),
+                    IsNew: r.IsNew,
+                    IsSoldOut: r.IsSoldOut,
+                    OwnershipPct: ClampNullable(r.Ownership, 18, 6),
+                    AvgPricePaid: ClampNullable(r.AvgPricePaid, 18, 4),
+                    QuarterEndPrice: ClampNullable(r.QuarterEndPrice, 18, 4)
+                ))
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<FmpStockPositionsSummaryData?> GetStockPositionsSummaryAsync(
+        string symbol, int year, int quarter, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/symbol-positions-summary?symbol={symbol}&year={year}&quarter={quarter}&apikey={_apiKey}";
 
         try
         {
             var response = await _httpClient.GetAsync(url, ct);
             if (!response.IsSuccessStatusCode) return null;
 
-            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FExtractResponseDto>>(ct);
-            if (items is null || items.Count == 0) return null;
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockPositionsSummaryResponseDto>>(ct);
+            var r = items?.FirstOrDefault();
+            if (r is null) return null;
 
-            var rawPositions = items
-                .Where(r => !string.IsNullOrWhiteSpace(r.SecurityCusip))
-                .Select(r => new FmpInstitutional13FPortfolioPositionData(
-                    Cusip: r.SecurityCusip!,
-                    Symbol: NullIfEmpty(r.Symbol),
-                    NameOfIssuer: r.NameOfIssuer ?? string.Empty,
-                    Shares: r.Shares ?? 0,
-                    ValueUsd: r.Value ?? 0,
-                    PutCallShare: NormalizePutCallShare(r.PutCallShare),
-                    WeightPct: 0m,                // computed below
-                    ChangeQoQPct: null,           // computed handler-side
-                    IsNew: false,                 // computed handler-side
-                    IsSoldOut: false,             // detection deferred
-                    FirstAddedQuarter: null       // computed handler-side
-                ))
-                .ToList();
-
-            // FMP's /extract endpoint doesn't return per-position weight. Compute it from the
-            // total filing value so the UI has something meaningful to render.
-            var totalValueUsd = rawPositions.Sum(p => p.ValueUsd);
-            var positions = totalValueUsd > 0
-                ? rawPositions
-                    .Select(p => p with { WeightPct = Math.Round((decimal)p.ValueUsd / totalValueUsd * 100m, 6) })
-                    .ToList()
-                : rawPositions;
-
-            return new FmpInstitutional13FPortfolioData(
-                Cik: cik,
-                Year: year,
-                Quarter: quarter,
-                Positions: positions
+            return new FmpStockPositionsSummaryData(
+                Symbol: r.Symbol ?? symbol,
+                InvestorsHolding: r.InvestorsHolding,
+                InvestorsHoldingChange: r.InvestorsHoldingChange,
+                NumberOf13FShares: ClampNullable(r.NumberOf13Fshares, 24, 4),
+                TotalInvested: ClampNullable(r.TotalInvested, 24, 2),
+                OwnershipPercent: ClampNullable(r.OwnershipPercent, 18, 6),
+                NewPositions: r.NewPositions,
+                IncreasedPositions: r.IncreasedPositions,
+                ClosedPositions: r.ClosedPositions,
+                ReducedPositions: r.ReducedPositions,
+                TotalCalls: ClampNullable(r.TotalCalls, 24, 4),
+                TotalPuts: ClampNullable(r.TotalPuts, 24, 4),
+                PutCallRatio: ClampNullable(r.PutCallRatio, 18, 6)
             );
         }
         catch
@@ -773,6 +857,20 @@ public class FmpClient : IFmpClient
             var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FPerformanceResponseDto>>(ct);
             if (items is null || items.Count == 0) return null;
 
+            // One row per reported quarter, newest first; the scalar summary fields
+            // are read off the latest row, the per-quarter series keeps every row.
+            var points = items
+                .Select(p => DateOnly.TryParse(p.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var pd)
+                    ? new FmpInstitutional13FPerformancePointData(
+                        Date: pd,
+                        ReturnPct: ClampNullable(p.PerformancePercentage, 18, 6),
+                        VsSpyPct: ClampNullable(p.PerformanceRelativeToSP500Percentage, 18, 6),
+                        MarketValue: ClampNullable(p.MarketValue, 24, 2))
+                    : null)
+                .Where(p => p is not null)
+                .Select(p => p!)
+                .ToList();
+
             var r = items[0];
             return new FmpInstitutional13FPerformanceData(
                 Cik: cik,
@@ -788,7 +886,8 @@ public class FmpClient : IFmpClient
                 PerfVsSpy3Year: ClampNullable(r.Performance3yearRelativeToSP500Percentage, 18, 6),
                 PerfVsSpy5Year: ClampNullable(r.Performance5yearRelativeToSP500Percentage, 18, 6),
                 PerfVsSpySinceInception: ClampNullable(r.PerformanceSinceInceptionRelativeToSP500Percentage, 18, 6),
-                LastFilingDate: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null
+                LastFilingDate: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null,
+                Points: points
             );
         }
         catch
@@ -1418,6 +1517,8 @@ internal class FmpStockQuoteResponseDto
     public string? Change { get; set; }
     public string? ChangePercentage { get; set; }
     public string? MarketCap { get; set; }
+    // 52-week range as a single "low-high" string, e.g. "169.21-277.32"
+    public string? Range { get; set; }
 }
 
 internal class FmpCompanyProfileResponseDto
@@ -1996,27 +2097,51 @@ internal class FmpInstitutional13FDatesResponseDto
     public string? Date { get; set; }
 }
 
-internal class FmpInstitutional13FExtractResponseDto
+internal class FmpStockInstitutionalHolderResponseDto
 {
-    // FMP names the CUSIP field "securityCusip" on this endpoint.
+    public string? Cik { get; set; }
+    public string? InvestorName { get; set; }
+    // Same "securityCusip"/"sharesNumber"/"marketValue" naming family as portfolio-holdings.
     public string? SecurityCusip { get; set; }
-    public string? Symbol { get; set; }
-    public string? NameOfIssuer { get; set; }
-    public long? Shares { get; set; }
-    // FMP returns value in whole USD on this endpoint (NOT thousands as the blueprint document claimed).
-    public long? Value { get; set; }
     public string? PutCallShare { get; set; }
-    // The fields below are not returned by /extract — they live on /extract-analytics/holder.
-    // Kept here for forward-compat if FMP enriches /extract later.
+    public decimal? SharesNumber { get; set; }
+    public decimal? ChangeInSharesNumber { get; set; }
+    public decimal? MarketValue { get; set; }
     public decimal? Weight { get; set; }
-    public decimal? LastWeight { get; set; }
     public decimal? ChangeInWeight { get; set; }
     public bool? IsNew { get; set; }
     public bool? IsSoldOut { get; set; }
-    public string? FirstAdded { get; set; }
-    public decimal? HoldingPeriod { get; set; }
     public decimal? Ownership { get; set; }
-    public decimal? ChangeInOwnership { get; set; }
+    public decimal? AvgPricePaid { get; set; }
+    public decimal? QuarterEndPrice { get; set; }
+}
+
+internal class FmpStockPositionsSummaryResponseDto
+{
+    public string? Symbol { get; set; }
+    public int? InvestorsHolding { get; set; }
+    public int? InvestorsHoldingChange { get; set; }
+    // FMP spells it "numberOf13Fshares" (lowercase s in "shares").
+    public decimal? NumberOf13Fshares { get; set; }
+    public decimal? TotalInvested { get; set; }
+    public decimal? OwnershipPercent { get; set; }
+    public int? NewPositions { get; set; }
+    public int? IncreasedPositions { get; set; }
+    public int? ClosedPositions { get; set; }
+    public int? ReducedPositions { get; set; }
+    public decimal? TotalCalls { get; set; }
+    public decimal? TotalPuts { get; set; }
+    public decimal? PutCallRatio { get; set; }
+}
+
+internal class FmpInstitutional13FLatestFilingResponseDto
+{
+    public string? Cik { get; set; }
+    public string? Name { get; set; }
+    public string? Date { get; set; }          // period of report (quarter end), "2025-12-31"
+    public string? FilingDate { get; set; }    // "2026-01-08 00:00:00"
+    public string? AcceptedDate { get; set; }  // "2026-01-08 15:23:04"
+    public string? FormType { get; set; }      // "13F-HR" | "13F-HR/A"
 }
 
 internal class FmpInstitutional13FPerformanceResponseDto
@@ -2029,6 +2154,9 @@ internal class FmpInstitutional13FPerformanceResponseDto
     public decimal? AverageHoldingPeriod { get; set; }
     public decimal? Turnover { get; set; }
     // The percentage versions of performance (the absolute USD versions exist on FMP but we don't store them).
+    // performancePercentage (no suffix) is THIS quarter's return; performanceRelativeToSP500Percentage its SPY-relative twin.
+    public decimal? PerformancePercentage { get; set; }
+    public decimal? PerformanceRelativeToSP500Percentage { get; set; }
     public decimal? PerformancePercentage1year { get; set; }
     public decimal? PerformancePercentage3year { get; set; }
     public decimal? PerformancePercentage5year { get; set; }

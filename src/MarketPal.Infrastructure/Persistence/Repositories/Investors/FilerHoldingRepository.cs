@@ -80,6 +80,29 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
         return (paging.Data.ToList(), paging.Count);
     }
 
+    public async Task<(List<FilerHolding> Items, int Total)> GetTransactionsAsync(
+        Guid filerId,
+        GridifyQuery query,
+        IGridifyMapper<FilerHolding> mapper,
+        CancellationToken ct = default)
+    {
+        // A "transaction" is any quarter in which the holding actually moved:
+        // a buy/trim (SharesDelta != 0), a brand-new position, or a full exit.
+        var baseQuery = _context.FilerHoldings
+            .AsNoTracking()
+            .Include(h => h.Stock)
+            .Where(h => h.FilerId == filerId
+                && ((h.SharesDelta != null && h.SharesDelta != 0m)
+                    || h.IsNew == true
+                    || h.IsSoldOut == true));
+
+        if (string.IsNullOrWhiteSpace(query.OrderBy))
+            query.OrderBy = "year desc,quarter desc,valueUsd desc";
+
+        var paging = await baseQuery.GridifyAsync(query, ct, mapper);
+        return (paging.Data.ToList(), paging.Count);
+    }
+
     public async Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(
         Guid filerId, CancellationToken ct = default)
     {
@@ -161,7 +184,9 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
             .AsNoTracking()
             .Include(h => h.Filer)
             .Where(h => h.Year == year && h.Quarter == quarter)
-            .Where(h => h.Filer!.IsActive && (h.IsSoldOut == null || !h.IsSoldOut.Value));
+            // Featured-only to stay consistent with the ownership-history aggregate —
+            // both feed the same stock Investors tab and must count the same filer set.
+            .Where(h => h.Filer!.IsActive && h.Filer.IsFeatured && (h.IsSoldOut == null || !h.IsSoldOut.Value));
 
         query = stockId.HasValue
             ? query.Where(h => h.StockId == stockId.Value || h.Symbol == ticker)
@@ -170,6 +195,101 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
         return await query
             .OrderByDescending(h => h.ValueUsd)
             .ToListAsync(ct);
+    }
+
+    public async Task<List<(int Year, int Quarter, int HoldersCount, decimal TotalShares, decimal TotalValueUsd)>> GetOwnershipHistoryAsync(
+        Guid? stockId, string ticker, CancellationToken ct = default)
+    {
+        var query = _context.FilerHoldings
+            .AsNoTracking()
+            .Where(h => h.Filer!.IsActive && h.Filer.IsFeatured)
+            .Where(h => h.IsSoldOut == null || !h.IsSoldOut.Value);
+
+        query = stockId.HasValue
+            ? query.Where(h => h.StockId == stockId.Value || h.Symbol == ticker)
+            : query.Where(h => h.Symbol == ticker);
+
+        var rows = await query
+            .GroupBy(h => new { h.Year, h.Quarter })
+            .Select(g => new
+            {
+                g.Key.Year,
+                g.Key.Quarter,
+                HoldersCount = g.Select(x => x.FilerId).Distinct().Count(),
+                TotalShares = g.Sum(x => x.Shares),
+                TotalValueUsd = g.Sum(x => x.ValueUsd)
+            })
+            .OrderBy(r => r.Year)
+            .ThenBy(r => r.Quarter)
+            .ToListAsync(ct);
+
+        return rows
+            .Select(r => (r.Year, r.Quarter, r.HoldersCount, r.TotalShares, r.TotalValueUsd))
+            .ToList();
+    }
+
+    public async Task<List<(Guid FilerId, int Year, int Quarter, decimal TotalValueUsd)>> GetQuarterValueSumsAsync(
+        IReadOnlyCollection<Guid> filerIds, CancellationToken ct = default)
+    {
+        var rows = await _context.FilerHoldings
+            .AsNoTracking()
+            .Where(h => filerIds.Contains(h.FilerId)
+                && (h.IsSoldOut == null || !h.IsSoldOut.Value))
+            .GroupBy(h => new { h.FilerId, h.Year, h.Quarter })
+            .Select(g => new
+            {
+                g.Key.FilerId,
+                g.Key.Year,
+                g.Key.Quarter,
+                TotalValueUsd = g.Sum(x => x.ValueUsd)
+            })
+            .ToListAsync(ct);
+
+        return rows
+            .Select(r => (r.FilerId, r.Year, r.Quarter, r.TotalValueUsd))
+            .ToList();
+    }
+
+    public async Task<List<FilerTopPositionRow>> GetTopPositionsAsync(
+        IReadOnlyCollection<Guid> filerIds, int topN, CancellationToken ct = default)
+    {
+        // The Take(topN) inside the collection projection translates to a lateral
+        // join, so this stays one round trip for the whole page of filers.
+        var rows = await _context.Filers
+            .AsNoTracking()
+            .Where(f => filerIds.Contains(f.Id))
+            .Select(f => new
+            {
+                FilerId = f.Id,
+                Positions = _context.FilerHoldings
+                    .Where(h => h.FilerId == f.Id
+                        && (h.IsSoldOut == null || !h.IsSoldOut.Value)
+                        // ORDER BY DESC LIMIT 1 rides the (FilerId, Year, Quarter, …) index;
+                        // a MAX(Year*N+Quarter) aggregate would scan the filer's whole history.
+                        && h.Year * 10 + h.Quarter == _context.FilerHoldings
+                            .Where(x => x.FilerId == f.Id)
+                            .OrderByDescending(x => x.Year)
+                            .ThenByDescending(x => x.Quarter)
+                            .Select(x => x.Year * 10 + x.Quarter)
+                            .FirstOrDefault())
+                    .Where(h => h.Stock!.Ticker != null || h.Symbol != null)
+                    .OrderByDescending(h => h.WeightPct)
+                    .Take(topN)
+                    .Select(h => new
+                    {
+                        Ticker = h.Stock != null ? h.Stock.Ticker : h.Symbol,
+                        h.NameOfIssuer,
+                        LogoUrl = h.Stock != null ? h.Stock.LogoUrl : null,
+                        h.WeightPct
+                    })
+                    .ToList()
+            })
+            .ToListAsync(ct);
+
+        return rows
+            .SelectMany(r => r.Positions.Select(p =>
+                new FilerTopPositionRow(r.FilerId, p.Ticker, p.NameOfIssuer, p.LogoUrl, p.WeightPct)))
+            .ToList();
     }
 
     public async Task<int> CountByFilerAndTypeAsync(

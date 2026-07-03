@@ -18,6 +18,12 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
         Gridify.IGridifyMapper<FilerHolding> mapper,
         CancellationToken ct = default);
 
+    Task<(List<FilerHolding> Items, int Total)> GetTransactionsAsync(
+        Guid filerId,
+        Gridify.GridifyQuery query,
+        Gridify.IGridifyMapper<FilerHolding> mapper,
+        CancellationToken ct = default);
+
     Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(
         Guid filerId, CancellationToken ct = default);
 
@@ -35,6 +41,24 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
     Task<List<FilerHolding>> GetForStockAsync(
         Guid? stockId, string ticker, int year, int quarter, CancellationToken ct = default);
 
+    Task<List<(int Year, int Quarter, int HoldersCount, decimal TotalShares, decimal TotalValueUsd)>> GetOwnershipHistoryAsync(
+        Guid? stockId, string ticker, CancellationToken ct = default);
+
     Task<int> CountByFilerAndTypeAsync(
         Guid filerId, int year, int quarter, string type, CancellationToken ct = default);
+
+    /// <summary>Portfolio total value per (filer, quarter), sold-out rows excluded. One batched query for a page of filers.</summary>
+    Task<List<(Guid FilerId, int Year, int Quarter, decimal TotalValueUsd)>> GetQuarterValueSumsAsync(
+        IReadOnlyCollection<Guid> filerIds, CancellationToken ct = default);
+
+    /// <summary>Top-N holdings by weight in each filer's latest quarter. One batched query for a page of filers.</summary>
+    Task<List<FilerTopPositionRow>> GetTopPositionsAsync(
+        IReadOnlyCollection<Guid> filerIds, int topN, CancellationToken ct = default);
 }
+
+public record FilerTopPositionRow(
+    Guid FilerId,
+    string? Ticker,
+    string NameOfIssuer,
+    string? LogoUrl,
+    decimal WeightPct);

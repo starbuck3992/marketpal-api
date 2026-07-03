@@ -19,4 +19,13 @@ public class StockQuoteRepository : RepositoryBase<StockQuote>, IStockQuoteRepos
             .Where(q => stockIds.Contains(q.StockId))
             .ToListAsync(ct);
     }
+
+    public async Task<decimal?> GetSharesOutstandingAsync(Guid stockId, CancellationToken ct = default)
+    {
+        return await _context.StockQuotes
+            .AsNoTracking()
+            .Where(q => q.StockId == stockId)
+            .Select(q => q.SharesOutstanding)
+            .FirstOrDefaultAsync(ct);
+    }
 }

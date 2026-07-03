@@ -7,12 +7,12 @@ Thin HTTP-to-MediatR translation layer. **No business logic** — controllers re
 One controller per top-level domain:
 | Controller | Route | Domain |
 |---|---|---|
-| `StocksController` | `/stocks` | Stock detail + search (incl. `/stocks/{ticker}/notable-investors`); JWT-protected |
+| `StocksController` | `/stocks` | Stock detail + search (incl. `/stocks/{ticker}/investors`); JWT-protected |
 | `FinancialsController` | `/stocks/{ticker}` | Income/balance/cashflow/ratios/etc. |
 | `WatchlistController` | `/watchlist` | Watchlists + favorites |
-| `NotableInvestorsController` | `/notable-investors` | Read endpoints for curated 13F filers; JWT-protected |
-| `AdminImportController` | `/admin/import` | Manual FMP import triggers (incl. `notable-investors` sync) |
-| `AdminNotableController` | `/admin/notable-investors` | Notable-domain admin ops not tied to FMP imports (currently just `seed`) |
+| `InvestorsController` | `/investors` | Read endpoints for curated 13F investors (list, detail, quarters, holdings, transactions, performance); JWT-protected |
+| `AdminImportController` | `/admin/import` | Manual FMP import triggers |
+| `AdminInvestorsController` | `/admin/investors` | Investors-domain admin ops (filer-list sync, per-filer 13F sync, featured-persons seed) |
 | `AuthController` | `/auth` | Login, refresh, OAuth callbacks |
 
 Inline request DTOs (`record`) at the bottom of the controller file when they're only used by that controller — no need for a separate file.

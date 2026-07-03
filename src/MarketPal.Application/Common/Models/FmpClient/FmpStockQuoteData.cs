@@ -5,4 +5,6 @@ public record FmpStockQuoteData(
     decimal Price,
     decimal Change,
     decimal ChangePct,
-    decimal MarketCap);
+    decimal MarketCap,
+    decimal? YearLow,
+    decimal? YearHigh);

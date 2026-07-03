@@ -1,4 +1,5 @@
 using MarketPal.Api.Filters;
+using MarketPal.Application.DataImport.Commands.CheckNewFilings;
 using MarketPal.Application.DataImport.Commands.ImportFilerSnapshots;
 using MarketPal.Application.DataImport.Commands.SyncFilersList;
 using MarketPal.Application.Investors.Commands.SeedFeaturedPersons;
@@ -36,6 +37,22 @@ public class AdminInvestorsController(ISender sender) : ControllerBase
     public async Task<IActionResult> SeedFeaturedPersons(CancellationToken ct)
     {
         var result = await sender.Send(new SeedFeaturedPersonsCommand(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Scan FMP's latest-13F feed for new filings by the curated filers; records them and
+    /// (unless <paramref name="sync"/> is false) resyncs each affected filer's newest quarters.
+    /// </summary>
+    [HttpPost("check-filings")]
+    public async Task<IActionResult> CheckFilings(
+        [FromQuery] int? lookbackDays,
+        [FromQuery] int? maxPages,
+        [FromQuery] bool? sync,
+        CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new CheckNewFilingsCommand(lookbackDays ?? 7, maxPages ?? 20, sync ?? true), ct);
         return Ok(result);
     }
 }
