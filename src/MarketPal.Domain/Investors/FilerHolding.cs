@@ -34,6 +34,9 @@ public class FilerHolding : BaseEntity
     public decimal? OwnershipPct { get; set; }
     public decimal? ChangeInOwnershipPct { get; set; }
     public decimal? AvgPricePaid { get; set; }
+    // Security price at the quarter-end date, straight from FMP (13F filings don't
+    // carry prices themselves). Exposed to the FE as "reportedPrice".
+    public decimal? QuarterEndPrice { get; set; }
 
     public decimal? SharesDelta { get; set; }
     public string? Action { get; set; }

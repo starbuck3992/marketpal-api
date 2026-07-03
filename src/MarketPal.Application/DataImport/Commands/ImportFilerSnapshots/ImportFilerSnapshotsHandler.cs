@@ -352,6 +352,7 @@ public class ImportFilerSnapshotsHandler(
         target.OwnershipPct = src.OwnershipPct;
         target.ChangeInOwnershipPct = src.ChangeInOwnershipPct;
         target.AvgPricePaid = src.AvgPricePaid;
+        target.QuarterEndPrice = src.QuarterEndPrice;
         target.SharesDelta = src.SharesDelta;
         target.Action = ClassifyAction(src.IsNew, src.IsSoldOut, src.SharesDelta);
         target.UpdatedAt = now;
