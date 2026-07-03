@@ -57,6 +57,8 @@ public class AppDbContext : DbContext
     public DbSet<FilerHolding> FilerHoldings => Set<FilerHolding>();
     public DbSet<FilerSector> FilerSectors => Set<FilerSector>();
     public DbSet<FilerPerformance> FilerPerformances => Set<FilerPerformance>();
+    public DbSet<FilerPerformancePoint> FilerPerformancePoints => Set<FilerPerformancePoint>();
+    public DbSet<FilerFiling> FilerFilings => Set<FilerFiling>();
 
     // Portfolio schema
     public DbSet<PortfolioHolding> PortfolioHoldings => Set<PortfolioHolding>();

@@ -55,6 +55,8 @@ private static async Task SendInNewScope<TRequest>(IServiceScopeFactory scopeFac
 
 When a job calls multiple commands in a loop (e.g., `ImportFinancialsForYear` runs all 5 periods × 3 statements = 15 commands), each one gets its own scope.
 
+For commands that return a result (e.g. `CheckNewFilingsCommand` → `CheckNewFilingsResult`), use the two-generic overload `SendInNewScope<TRequest, TResponse>(...)` — the job discards the result (the handler logs its own summary), but the constraint `IRequest<TResponse>` needs the second type parameter.
+
 ## Adding a new job
 
 See `docs/recipes/add-worker-job.md`. Quick checklist:

@@ -2301,6 +2301,48 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("filers", "investors");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Investors.FilerFiling", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AcceptedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FilerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("FilingDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FormType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Quarter")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FilingDate");
+
+                    b.HasIndex("FilerId", "Year", "Quarter")
+                        .IsUnique();
+
+                    b.ToTable("filings", "investors");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Investors.FilerHolding", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2494,6 +2536,47 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("performance", "investors");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Investors.FilerPerformancePoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FilerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("MarketValue")
+                        .HasPrecision(24, 2)
+                        .HasColumnType("numeric(24,2)");
+
+                    b.Property<int>("Quarter")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("ReturnPct")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("VsSpyPct")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FilerId", "Year", "Quarter")
+                        .IsUnique();
+
+                    b.ToTable("performance_points", "investors");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Investors.FilerSector", b =>
@@ -3286,6 +3369,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Investors.FilerFiling", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Investors.Filer", "Filer")
+                        .WithMany()
+                        .HasForeignKey("FilerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Filer");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Investors.FilerHolding", b =>
                 {
                     b.HasOne("MarketPal.Domain.Investors.Filer", "Filer")
@@ -3309,6 +3403,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.HasOne("MarketPal.Domain.Investors.Filer", "Filer")
                         .WithOne("Performance")
                         .HasForeignKey("MarketPal.Domain.Investors.FilerPerformance", "FilerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Filer");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Investors.FilerPerformancePoint", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Investors.Filer", "Filer")
+                        .WithMany()
+                        .HasForeignKey("FilerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

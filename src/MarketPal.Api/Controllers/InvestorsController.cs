@@ -3,6 +3,8 @@ using MarketPal.Application.Investors.Queries.GetInvestor;
 using MarketPal.Application.Investors.Queries.GetInvestorHoldingDetail;
 using MarketPal.Application.Investors.Queries.GetInvestorHoldings;
 using MarketPal.Application.Investors.Queries.GetInvestorPerformance;
+using MarketPal.Application.Investors.Queries.GetInvestorPerformanceSeries;
+using MarketPal.Application.Investors.Queries.GetInvestorsPerformanceSeries;
 using MarketPal.Application.Investors.Queries.GetInvestorQuarters;
 using MarketPal.Application.Investors.Queries.GetInvestors;
 using MarketPal.Application.Investors.Queries.GetInvestorTransactions;
@@ -82,5 +84,22 @@ public class InvestorsController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(new GetInvestorPerformanceQuery(slug), ct);
         return result is null ? NotFound() : Ok(result);
+    }
+
+    // Literal segment outranks {slug} in route matching, so this never collides
+    // with an investor whose slug is "performance".
+    [HttpGet("performance/series")]
+    public async Task<IActionResult> AggregatePerformanceSeries(CancellationToken ct)
+    {
+        var result = await sender.Send(new GetInvestorsPerformanceSeriesQuery(), ct);
+        return Ok(result);
+    }
+
+    [HttpGet("{slug}/performance/series")]
+    public async Task<IActionResult> PerformanceSeries(string slug, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetInvestorPerformanceSeriesQuery(slug), ct);
+        if (!result.InvestorFound) return NotFound();
+        return Ok(result.Series);
     }
 }
