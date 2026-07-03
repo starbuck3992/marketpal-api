@@ -12,5 +12,6 @@ public record StockReportItemDto(
     decimal PriceChangePct,
     string Headline,                        // 1-line synthesis of the week for this stock
     List<string> Drivers,                   // specific events that caused the move
-    string Outlook,                         // "Bullish" | "Bearish" | "Neutral"
-    List<string> WatchPoints);              // upcoming things to watch (earnings, etc.)
+    string Outlook,                         // "Bullish" | "Bearish" | "Neutral" (code field — never translated)
+    List<string> WatchPoints,               // upcoming things to watch (earnings, etc.)
+    string? PositioningNote = null);        // 1-2 factual sentences vs the user's own buy/sell target + reason; null when the user set no metadata
