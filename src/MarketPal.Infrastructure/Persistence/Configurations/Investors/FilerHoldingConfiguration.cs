@@ -33,6 +33,9 @@ public class FilerHoldingConfiguration : IEntityTypeConfiguration<FilerHolding>
 
         builder.HasIndex(e => new { e.FilerId, e.Year, e.Quarter, e.Cusip, e.PutCallShare }).IsUnique();
         builder.HasIndex(e => new { e.StockId, e.Year, e.Quarter });
+        // Mirrors the StockId index — stock-scoped queries filter (StockId == x || Symbol == t),
+        // and Postgres needs both branches indexed to BitmapOr instead of seq-scanning.
+        builder.HasIndex(e => new { e.Symbol, e.Year, e.Quarter });
         builder.HasIndex(e => new { e.Cusip, e.Year, e.Quarter });
         builder.HasIndex(e => new { e.FilerId, e.StockId, e.Year, e.Quarter });
 

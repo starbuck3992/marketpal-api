@@ -2409,6 +2409,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StockId", "Year", "Quarter");
 
+                    b.HasIndex("Symbol", "Year", "Quarter");
+
                     b.HasIndex("FilerId", "StockId", "Year", "Quarter");
 
                     b.HasIndex("FilerId", "Year", "Quarter", "Cusip", "PutCallShare")

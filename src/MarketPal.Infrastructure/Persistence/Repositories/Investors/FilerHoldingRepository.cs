@@ -184,7 +184,9 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
             .AsNoTracking()
             .Include(h => h.Filer)
             .Where(h => h.Year == year && h.Quarter == quarter)
-            .Where(h => h.Filer!.IsActive && (h.IsSoldOut == null || !h.IsSoldOut.Value));
+            // Featured-only to stay consistent with the ownership-history aggregate —
+            // both feed the same stock Investors tab and must count the same filer set.
+            .Where(h => h.Filer!.IsActive && h.Filer.IsFeatured && (h.IsSoldOut == null || !h.IsSoldOut.Value));
 
         query = stockId.HasValue
             ? query.Where(h => h.StockId == stockId.Value || h.Symbol == ticker)
@@ -262,9 +264,15 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
                 Positions = _context.FilerHoldings
                     .Where(h => h.FilerId == f.Id
                         && (h.IsSoldOut == null || !h.IsSoldOut.Value)
+                        // ORDER BY DESC LIMIT 1 rides the (FilerId, Year, Quarter, …) index;
+                        // a MAX(Year*N+Quarter) aggregate would scan the filer's whole history.
                         && h.Year * 10 + h.Quarter == _context.FilerHoldings
                             .Where(x => x.FilerId == f.Id)
-                            .Max(x => x.Year * 10 + x.Quarter))
+                            .OrderByDescending(x => x.Year)
+                            .ThenByDescending(x => x.Quarter)
+                            .Select(x => x.Year * 10 + x.Quarter)
+                            .FirstOrDefault())
+                    .Where(h => h.Stock!.Ticker != null || h.Symbol != null)
                     .OrderByDescending(h => h.WeightPct)
                     .Take(topN)
                     .Select(h => new

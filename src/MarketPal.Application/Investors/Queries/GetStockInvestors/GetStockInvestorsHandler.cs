@@ -73,10 +73,6 @@ public class GetStockInvestorsHandler(
         return map.TryGetValue(ticker, out var id) ? id : null;
     }
 
-    private async Task<decimal?> GetSharesOutstandingAsync(Guid? stockId, CancellationToken ct)
-    {
-        if (stockId is null) return null;
-        var quotes = await quoteRepo.GetByStockIdsAsync([stockId.Value], ct);
-        return quotes.FirstOrDefault()?.SharesOutstanding;
-    }
+    private async Task<decimal?> GetSharesOutstandingAsync(Guid? stockId, CancellationToken ct) =>
+        stockId is null ? null : await quoteRepo.GetSharesOutstandingAsync(stockId.Value, ct);
 }
