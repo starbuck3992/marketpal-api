@@ -41,6 +41,9 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
     Task<List<FilerHolding>> GetForStockAsync(
         Guid? stockId, string ticker, int year, int quarter, CancellationToken ct = default);
 
+    Task<List<(int Year, int Quarter, int HoldersCount, decimal TotalShares, decimal TotalValueUsd)>> GetOwnershipHistoryAsync(
+        Guid? stockId, string ticker, CancellationToken ct = default);
+
     Task<int> CountByFilerAndTypeAsync(
         Guid filerId, int year, int quarter, string type, CancellationToken ct = default);
 }

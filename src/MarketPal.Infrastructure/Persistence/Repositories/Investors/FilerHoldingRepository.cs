@@ -195,6 +195,37 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
             .ToListAsync(ct);
     }
 
+    public async Task<List<(int Year, int Quarter, int HoldersCount, decimal TotalShares, decimal TotalValueUsd)>> GetOwnershipHistoryAsync(
+        Guid? stockId, string ticker, CancellationToken ct = default)
+    {
+        var query = _context.FilerHoldings
+            .AsNoTracking()
+            .Where(h => h.Filer!.IsActive && h.Filer.IsFeatured)
+            .Where(h => h.IsSoldOut == null || !h.IsSoldOut.Value);
+
+        query = stockId.HasValue
+            ? query.Where(h => h.StockId == stockId.Value || h.Symbol == ticker)
+            : query.Where(h => h.Symbol == ticker);
+
+        var rows = await query
+            .GroupBy(h => new { h.Year, h.Quarter })
+            .Select(g => new
+            {
+                g.Key.Year,
+                g.Key.Quarter,
+                HoldersCount = g.Select(x => x.FilerId).Distinct().Count(),
+                TotalShares = g.Sum(x => x.Shares),
+                TotalValueUsd = g.Sum(x => x.ValueUsd)
+            })
+            .OrderBy(r => r.Year)
+            .ThenBy(r => r.Quarter)
+            .ToListAsync(ct);
+
+        return rows
+            .Select(r => (r.Year, r.Quarter, r.HoldersCount, r.TotalShares, r.TotalValueUsd))
+            .ToList();
+    }
+
     public async Task<int> CountByFilerAndTypeAsync(
         Guid filerId, int year, int quarter, string type, CancellationToken ct = default)
     {
