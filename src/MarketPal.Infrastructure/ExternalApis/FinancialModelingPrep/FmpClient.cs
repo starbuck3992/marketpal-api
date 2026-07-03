@@ -769,6 +769,81 @@ public class FmpClient : IFmpClient
             ? DateTime.SpecifyKind(d, DateTimeKind.Utc)
             : null;
 
+    public async Task<List<FmpStockInstitutionalHolderData>> GetStockInstitutionalHoldersAsync(
+        string symbol, int year, int quarter, int page, int limit = 100, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/extract-analytics/holder?symbol={symbol}&year={year}&quarter={quarter}&page={page}&limit={limit}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return [];
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockInstitutionalHolderResponseDto>>(ct);
+            if (items is null || items.Count == 0) return [];
+
+            return items
+                .Where(r => !string.IsNullOrWhiteSpace(r.Cik) && !string.IsNullOrWhiteSpace(r.SecurityCusip))
+                .Select(r => new FmpStockInstitutionalHolderData(
+                    Cik: r.Cik!,
+                    InvestorName: r.InvestorName ?? string.Empty,
+                    Cusip: r.SecurityCusip!,
+                    PutCallShare: NormalizePutCallShare(r.PutCallShare),
+                    Shares: Clamp(r.SharesNumber, 24, 4),
+                    SharesDelta: ClampNullable(r.ChangeInSharesNumber, 24, 4),
+                    ValueUsd: Clamp(r.MarketValue, 24, 2),
+                    WeightPct: ClampNullable(r.Weight, 18, 6),
+                    ChangeInWeightPct: ClampNullable(r.ChangeInWeight, 18, 6),
+                    IsNew: r.IsNew,
+                    IsSoldOut: r.IsSoldOut,
+                    OwnershipPct: ClampNullable(r.Ownership, 18, 6),
+                    AvgPricePaid: ClampNullable(r.AvgPricePaid, 18, 4),
+                    QuarterEndPrice: ClampNullable(r.QuarterEndPrice, 18, 4)
+                ))
+                .ToList();
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    public async Task<FmpStockPositionsSummaryData?> GetStockPositionsSummaryAsync(
+        string symbol, int year, int quarter, CancellationToken ct = default)
+    {
+        var url = $"/stable/institutional-ownership/symbol-positions-summary?symbol={symbol}&year={year}&quarter={quarter}&apikey={_apiKey}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var items = await response.Content.ReadFromJsonAsync<List<FmpStockPositionsSummaryResponseDto>>(ct);
+            var r = items?.FirstOrDefault();
+            if (r is null) return null;
+
+            return new FmpStockPositionsSummaryData(
+                Symbol: r.Symbol ?? symbol,
+                InvestorsHolding: r.InvestorsHolding,
+                InvestorsHoldingChange: r.InvestorsHoldingChange,
+                NumberOf13FShares: ClampNullable(r.NumberOf13Fshares, 24, 4),
+                TotalInvested: ClampNullable(r.TotalInvested, 24, 2),
+                OwnershipPercent: ClampNullable(r.OwnershipPercent, 18, 6),
+                NewPositions: r.NewPositions,
+                IncreasedPositions: r.IncreasedPositions,
+                ClosedPositions: r.ClosedPositions,
+                ReducedPositions: r.ReducedPositions,
+                TotalCalls: ClampNullable(r.TotalCalls, 24, 4),
+                TotalPuts: ClampNullable(r.TotalPuts, 24, 4),
+                PutCallRatio: ClampNullable(r.PutCallRatio, 18, 6)
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public async Task<FmpInstitutional13FPerformanceData?> GetInstitutional13FPerformanceAsync(
         string cik, CancellationToken ct = default)
     {
@@ -2020,6 +2095,43 @@ internal class FmpInstitutional13FDatesResponseDto
     public int Year { get; set; }
     public int Quarter { get; set; }
     public string? Date { get; set; }
+}
+
+internal class FmpStockInstitutionalHolderResponseDto
+{
+    public string? Cik { get; set; }
+    public string? InvestorName { get; set; }
+    // Same "securityCusip"/"sharesNumber"/"marketValue" naming family as portfolio-holdings.
+    public string? SecurityCusip { get; set; }
+    public string? PutCallShare { get; set; }
+    public decimal? SharesNumber { get; set; }
+    public decimal? ChangeInSharesNumber { get; set; }
+    public decimal? MarketValue { get; set; }
+    public decimal? Weight { get; set; }
+    public decimal? ChangeInWeight { get; set; }
+    public bool? IsNew { get; set; }
+    public bool? IsSoldOut { get; set; }
+    public decimal? Ownership { get; set; }
+    public decimal? AvgPricePaid { get; set; }
+    public decimal? QuarterEndPrice { get; set; }
+}
+
+internal class FmpStockPositionsSummaryResponseDto
+{
+    public string? Symbol { get; set; }
+    public int? InvestorsHolding { get; set; }
+    public int? InvestorsHoldingChange { get; set; }
+    // FMP spells it "numberOf13Fshares" (lowercase s in "shares").
+    public decimal? NumberOf13Fshares { get; set; }
+    public decimal? TotalInvested { get; set; }
+    public decimal? OwnershipPercent { get; set; }
+    public int? NewPositions { get; set; }
+    public int? IncreasedPositions { get; set; }
+    public int? ClosedPositions { get; set; }
+    public int? ReducedPositions { get; set; }
+    public decimal? TotalCalls { get; set; }
+    public decimal? TotalPuts { get; set; }
+    public decimal? PutCallRatio { get; set; }
 }
 
 internal class FmpInstitutional13FLatestFilingResponseDto

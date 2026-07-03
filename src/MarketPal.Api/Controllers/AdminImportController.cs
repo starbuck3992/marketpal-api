@@ -10,6 +10,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
+using MarketPal.Application.DataImport.Commands.ImportStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MediatR;
@@ -28,6 +29,21 @@ public class AdminImportController(ISender sender) : ControllerBase
     {
         await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
         return Ok();
+    }
+
+    /// <summary>Pre-warm/refresh the all-holders cache for one stock+quarter (maxPages caps FMP calls for testing).</summary>
+    [HttpPost("stock-holders")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ImportStockHolders(
+        [FromQuery] string symbol, [FromQuery] int year, [FromQuery] int quarter,
+        [FromQuery] int? maxPages, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(symbol)) return BadRequest("symbol query param is required");
+        if (quarter is < 1 or > 4) return BadRequest("quarter must be 1-4");
+
+        var result = await sender.Send(
+            new ImportStockHoldersCommand(symbol, year, quarter, maxPages ?? 30), ct);
+        return Ok(result);
     }
 
     [HttpPost("stock-quotes")]
