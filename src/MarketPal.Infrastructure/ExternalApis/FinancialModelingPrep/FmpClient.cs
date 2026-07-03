@@ -708,58 +708,6 @@ public class FmpClient : IFmpClient
         }
     }
 
-    public async Task<FmpInstitutional13FPortfolioData?> GetInstitutional13FPortfolioAsync(
-        string cik, int year, int quarter, CancellationToken ct = default)
-    {
-        var url = $"/stable/institutional-ownership/extract?cik={cik}&year={year}&quarter={quarter}&apikey={_apiKey}";
-
-        try
-        {
-            var response = await _httpClient.GetAsync(url, ct);
-            if (!response.IsSuccessStatusCode) return null;
-
-            var items = await response.Content.ReadFromJsonAsync<List<FmpInstitutional13FExtractResponseDto>>(ct);
-            if (items is null || items.Count == 0) return null;
-
-            var rawPositions = items
-                .Where(r => !string.IsNullOrWhiteSpace(r.SecurityCusip))
-                .Select(r => new FmpInstitutional13FPortfolioPositionData(
-                    Cusip: r.SecurityCusip!,
-                    Symbol: NullIfEmpty(r.Symbol),
-                    NameOfIssuer: r.NameOfIssuer ?? string.Empty,
-                    Shares: r.Shares ?? 0,
-                    ValueUsd: r.Value ?? 0,
-                    PutCallShare: NormalizePutCallShare(r.PutCallShare),
-                    WeightPct: 0m,                // computed below
-                    ChangeQoQPct: null,           // computed handler-side
-                    IsNew: false,                 // computed handler-side
-                    IsSoldOut: false,             // detection deferred
-                    FirstAddedQuarter: null       // computed handler-side
-                ))
-                .ToList();
-
-            // FMP's /extract endpoint doesn't return per-position weight. Compute it from the
-            // total filing value so the UI has something meaningful to render.
-            var totalValueUsd = rawPositions.Sum(p => p.ValueUsd);
-            var positions = totalValueUsd > 0
-                ? rawPositions
-                    .Select(p => p with { WeightPct = Math.Round((decimal)p.ValueUsd / totalValueUsd * 100m, 6) })
-                    .ToList()
-                : rawPositions;
-
-            return new FmpInstitutional13FPortfolioData(
-                Cik: cik,
-                Year: year,
-                Quarter: quarter,
-                Positions: positions
-            );
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     public async Task<FmpInstitutional13FPerformanceData?> GetInstitutional13FPerformanceAsync(
         string cik, CancellationToken ct = default)
     {
@@ -1994,29 +1942,6 @@ internal class FmpInstitutional13FDatesResponseDto
     public int Year { get; set; }
     public int Quarter { get; set; }
     public string? Date { get; set; }
-}
-
-internal class FmpInstitutional13FExtractResponseDto
-{
-    // FMP names the CUSIP field "securityCusip" on this endpoint.
-    public string? SecurityCusip { get; set; }
-    public string? Symbol { get; set; }
-    public string? NameOfIssuer { get; set; }
-    public long? Shares { get; set; }
-    // FMP returns value in whole USD on this endpoint (NOT thousands as the blueprint document claimed).
-    public long? Value { get; set; }
-    public string? PutCallShare { get; set; }
-    // The fields below are not returned by /extract — they live on /extract-analytics/holder.
-    // Kept here for forward-compat if FMP enriches /extract later.
-    public decimal? Weight { get; set; }
-    public decimal? LastWeight { get; set; }
-    public decimal? ChangeInWeight { get; set; }
-    public bool? IsNew { get; set; }
-    public bool? IsSoldOut { get; set; }
-    public string? FirstAdded { get; set; }
-    public decimal? HoldingPeriod { get; set; }
-    public decimal? Ownership { get; set; }
-    public decimal? ChangeInOwnership { get; set; }
 }
 
 internal class FmpInstitutional13FPerformanceResponseDto
