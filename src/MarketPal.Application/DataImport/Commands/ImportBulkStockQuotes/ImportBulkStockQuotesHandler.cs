@@ -31,7 +31,7 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
         var sw = Stopwatch.StartNew();
         var part = 0;
 
-        while (true)
+        while (request.MaxParts is null || part < request.MaxParts)
         {
             var quotes = await _fmpClient.GetBulkStockQuotesAsync(part, ct);
 

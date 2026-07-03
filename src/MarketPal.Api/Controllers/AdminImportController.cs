@@ -32,9 +32,9 @@ public class AdminImportController(ISender sender) : ControllerBase
 
     [HttpPost("stock-quotes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportStockQuotes(CancellationToken ct)
+    public async Task<IActionResult> ImportStockQuotes([FromQuery] int? maxParts, CancellationToken ct)
     {
-        await sender.Send(new ImportBulkStockQuotesCommand(), ct);
+        await sender.Send(new ImportBulkStockQuotesCommand(maxParts), ct);
         return Ok();
     }
 
