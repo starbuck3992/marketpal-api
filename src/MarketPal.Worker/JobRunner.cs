@@ -1,3 +1,4 @@
+using MarketPal.Application.DataImport.Commands.CheckNewFilings;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
@@ -103,6 +104,10 @@ public class JobRunner(
                 await SendInNewScope<RenewTokenBalancesCommand>(scopeFactory, new(), ct);
                 break;
 
+            case "check-13f-filings":
+                await SendInNewScope<CheckNewFilingsCommand, CheckNewFilingsResult>(scopeFactory, new(), ct);
+                break;
+
             default:
                 throw new ArgumentException($"Unknown job: {jobName}");
         }
@@ -122,6 +127,16 @@ public class JobRunner(
 
     private static async Task SendInNewScope<TRequest>(IServiceScopeFactory scopeFactory, TRequest request, CancellationToken ct)
         where TRequest : IRequest
+    {
+        using var scope = scopeFactory.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        await sender.Send(request, ct);
+    }
+
+    // Overload for commands that return a result (the job only cares about completion; the
+    // handler logs its own summary).
+    private static async Task SendInNewScope<TRequest, TResponse>(IServiceScopeFactory scopeFactory, TRequest request, CancellationToken ct)
+        where TRequest : IRequest<TResponse>
     {
         using var scope = scopeFactory.CreateScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();

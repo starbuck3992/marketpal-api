@@ -12,6 +12,6 @@ namespace MarketPal.Domain.Dashboard;
 public class DashboardRead : BaseEntity
 {
     public Guid UserId { get; set; }
-    public required string ItemType { get; set; } // DashboardItemTypes: "Earnings" | "Insider"
+    public required string ItemType { get; set; } // DashboardItemTypes: "Earnings" | "Insider" | "Filing"
     public Guid ItemId { get; set; }
 }

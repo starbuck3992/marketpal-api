@@ -132,7 +132,7 @@ dotnet ef database update \
   --startup-project src/MarketPal.Api
 ```
 
-In production, migrations are applied **on app startup** (handled in `Program.cs`). New migrations ship with the next deployment automatically.
+**Migrations are applied manually** — nothing in `Program.cs` calls `Migrate()`. Run `dotnet ef database update` (against the target DB's connection string) yourself, *before* deploying code that depends on the new schema. Additive changes (nullable columns): DB first, then deploy. Destructive changes (dropping tables): make sure the deployed code no longer touches them first.
 
 ### Migration discipline
 - One migration per logical change. Don't bundle unrelated schema edits.

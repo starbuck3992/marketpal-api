@@ -10,7 +10,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
-using MarketPal.Application.DataImport.Commands.ImportNotableInvestors;
+using MarketPal.Application.DataImport.Commands.ImportStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MediatR;
@@ -31,11 +31,26 @@ public class AdminImportController(ISender sender) : ControllerBase
         return Ok();
     }
 
+    /// <summary>Pre-warm/refresh the all-holders cache for one stock+quarter (maxPages caps FMP calls for testing).</summary>
+    [HttpPost("stock-holders")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ImportStockHolders(
+        [FromQuery] string symbol, [FromQuery] int year, [FromQuery] int quarter,
+        [FromQuery] int? maxPages, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(symbol)) return BadRequest("symbol query param is required");
+        if (quarter is < 1 or > 4) return BadRequest("quarter must be 1-4");
+
+        var result = await sender.Send(
+            new ImportStockHoldersCommand(symbol, year, quarter, maxPages ?? 30), ct);
+        return Ok(result);
+    }
+
     [HttpPost("stock-quotes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportStockQuotes(CancellationToken ct)
+    public async Task<IActionResult> ImportStockQuotes([FromQuery] int? maxParts, CancellationToken ct)
     {
-        await sender.Send(new ImportBulkStockQuotesCommand(), ct);
+        await sender.Send(new ImportBulkStockQuotesCommand(maxParts), ct);
         return Ok();
     }
 
@@ -133,15 +148,6 @@ public class AdminImportController(ISender sender) : ControllerBase
         [FromQuery] string symbol, [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
         await sender.Send(new ImportInsiderTradingSearchCommand(symbol, page ?? 0, limit ?? 100), ct);
-        return Ok();
-    }
-
-    [HttpPost("notable-investors")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportNotableInvestors(
-        [FromQuery] string? cik, [FromQuery] int? maxQuarters, CancellationToken ct)
-    {
-        await sender.Send(new ImportNotableInvestorsCommand(cik, maxQuarters ?? 8), ct);
         return Ok();
     }
 

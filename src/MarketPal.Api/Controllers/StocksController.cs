@@ -4,9 +4,9 @@ using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.GetStocksByTickers;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MarketPal.Application.Investors.Dtos;
+using MarketPal.Application.Investors.Queries.GetStockAllInvestors;
 using MarketPal.Application.Investors.Queries.GetStockInvestors;
-using MarketPal.Application.Notable.Dtos;
-using MarketPal.Application.Notable.Queries.GetStockNotableInvestors;
+using MarketPal.Application.Investors.Queries.GetStockInvestorsHistory;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -54,17 +54,6 @@ public class StocksController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
-    [HttpGet("{ticker}/notable-investors")]
-    [ProducesResponseType(typeof(StockNotableInvestorsDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<StockNotableInvestorsDto>> GetNotableInvestors(
-        string ticker, CancellationToken ct)
-    {
-        var result = await sender.Send(new GetStockNotableInvestorsQuery(ticker), ct);
-        if (result is null) return NotFound();
-        return Ok(result);
-    }
-
     [HttpGet("{ticker}/investors")]
     [ProducesResponseType(typeof(StockInvestorsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -72,6 +61,34 @@ public class StocksController(ISender sender) : ControllerBase
         string ticker, CancellationToken ct)
     {
         var result = await sender.Send(new GetStockInvestorsQuery(ticker), ct);
+        if (result is null) return NotFound();
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// ALL institutional holders (reverse 13F view, latest quarter), paged by position value.
+    /// First request per (stock, quarter) lazily imports from FMP; curated investors carry
+    /// <c>isTracked</c> + linking fields so the FE can pin them first.
+    /// </summary>
+    [HttpGet("{ticker}/investors/all")]
+    [ProducesResponseType(typeof(StockAllInvestorsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<StockAllInvestorsDto>> GetAllInvestors(
+        string ticker, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetStockAllInvestorsQuery(ticker, page ?? 1, pageSize ?? 50), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
+    }
+
+    [HttpGet("{ticker}/investors/history")]
+    [ProducesResponseType(typeof(StockInvestorsHistoryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<StockInvestorsHistoryDto>> GetInvestorsHistory(
+        string ticker, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetStockInvestorsHistoryQuery(ticker), ct);
         if (result is null) return NotFound();
         return Ok(result);
     }

@@ -7,4 +7,5 @@ public record FilerHoldingTransactionDto(
     decimal? SharesDelta,
     string? Action,
     decimal ValueUsd,
-    decimal WeightPct);
+    decimal WeightPct,
+    decimal? ReportedPrice);

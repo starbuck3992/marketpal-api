@@ -128,19 +128,23 @@ FMP sometimes ships CSV headers like `evToEBITDA` (PascalCase mid-acronym) that 
 ### Add the `IFmpClient` method too
 Every public method in `FmpClient.cs` must also be declared on `IFmpClient` in `Application/Common/Interfaces/`. The Application layer only sees the interface.
 
+### No shares outstanding on stable quote/profile endpoints
+`/stable/quote` returns `yearHigh`/`yearLow`/`dayLow`/`dayHigh` but **no `sharesOutstanding`** (that was the legacy v3 quote — verified against FMP's own docs 2026-07). The `/stable/profile-bulk` CSV (which the quote import actually reads) has no shares outstanding either; its 52-week range arrives as a single `range` column (`"169.21-277.32"`) parsed by `ParseRange` in `FmpClient`. `StockQuote.SharesOutstanding` is therefore **approximated as `MarketCap / Price`** in `ImportBulkStockQuotesHandler`. Known skew: for **multi-class issuers** (GOOG/GOOGL, BRK.A/B) FMP's `marketCap` spans all classes while `price` is one class, so the approximation overstates shares and *understates* ownership percentages for those names. If exact figures ever matter, `/stable/shares-float` (per symbol) carries `outstandingShares`.
+
 ### Institutional-ownership (13F) endpoints — field-naming pitfalls
 
 The `/institutional-ownership/*` endpoints have the most field-naming inconsistencies in the FMP API. **Hit the endpoint with curl before writing the internal DTO** — assumptions about naming are wrong more often than not.
 
-Known gotchas (caught during the notable-investors feature):
-- `/extract` calls the CUSIP field `securityCusip` (not `cusip` like every other endpoint).
-- `/extract` `value` is in **whole USD**, not thousands. The official blueprint documentation was wrong about this — verify against a known holding (e.g. Berkshire's CVX position ≈ $17.5B).
-- `/extract` does **not** return derived metrics (`weight`, `lastWeight`, `changeInWeight`, `isNew`, `isSoldOut`, `firstAdded`) on free/standard tier — these come from `/extract-analytics/holder`. Keep them as nullable on the internal DTO and accept null/0 in the output.
-- `/extract` can return the **same CUSIP twice** in one filing when a holder has both common stock and options on the same security (e.g. Burry on United Therapeutics). The composite unique key `(InvestorId, Year, Quarter, Cusip)` collides. The handler must dedupe before insert (current strategy: collapse by `Cusip`, keep largest by `ValueUsd`).
+Known gotchas (caught while building the 13F features):
+- A 13F filing can list the **same CUSIP twice** when a holder has both common stock and options on the same security (e.g. Burry on United Therapeutics) — that's why the holdings unique key includes `PutCallShare`. Any import touching 13F positions must handle CUSIP collisions.
 - `/holder-performance-summary` confuses two field names: `portfolioSize` is the **count of positions** (e.g. 29 for Berkshire), not the dollar value; the dollar value lives in `marketValue` ($263B).
 - `/holder-performance-summary` returns absolute USD performance (`performance1year`) and percentage performance (`performancePercentage1year`) as **separate fields** — the user-facing percentage is the `*Percentage*` variant.
 - `/holder-performance-summary` field order is `performance{N}yearRelativeToSP500Percentage`, NOT `performanceRelativeToSP500Percentage{N}Year` — don't trust intuition.
 - `/holder-performance-summary` has no `lastFilingDate` or `lastQuarter` field — derive both from `date` (which is the quarter-end date, not the actual filing date).
+- `/stable/institutional-ownership/extract-analytics/holder?symbol=&year=&quarter=&page=&limit=` is the **reverse view** — all institutional holders of one stock, ~100/page, sorted by market value desc (verified: Vanguard first for AAPL). Same field family as portfolio-holdings (`securityCusip`, `sharesNumber`, `marketValue`, `changeInSharesNumber`). Feeds the lazy `investors.stock_holders` import.
+- `/stable/institutional-ownership/symbol-positions-summary?symbol=&year=&quarter=` — one row: `investorsHolding`, `numberOf13Fshares` (note lowercase `s`), `totalInvested`, `ownershipPercent` (the true all-institutions figure), `putCallRatio`, new/increased/closed/reduced position counts.
+- `/stable/institutional-ownership/latest?page=&limit=` is the rolling feed of new 13F submissions, newest first — fields `cik, name, date, filingDate, acceptedDate, formType, link, finalLink`. `date` is the **period of report** (quarter end), not when it was filed; `filingDate`/`acceptedDate` arrive as `"2026-01-08 15:23:04"` with no offset (treated as UTC). Amendments show `formType: "13F-HR/A"`. Used by `CheckNewFilingsCommand` (job `check-13f-filings`).
+- `/holder-performance-summary` returns **one row per reported quarter** (newest first), not just a summary — each row carries that quarter's `performancePercentage` and `performanceRelativeToSP500Percentage` (verified against FMP's own how-to sample 2026-07). The client reads the scalars off row 0 and maps the whole list into `Points` (persisted as `investors.performance_points` for the cumulative vs-SPY series; SPY's quarterly return = `performancePercentage − performanceRelativeToSP500Percentage`).
 - 13F filings are due ~45 days after quarter end (mid-Feb / mid-May / mid-Aug / mid-Nov). FMP populates a quarter only after deadline + processing.
 - Some CIKs aren't in the performance-summary dataset even though `/extract` returns positions for them — the handler should log and continue, not fail. Smaller / less-tracked funds are most likely to fall in this gap.
 

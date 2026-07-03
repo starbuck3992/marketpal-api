@@ -66,6 +66,15 @@ if (existing.TryGetValue(key, out var info) && info.Hash == newHash) continue; /
 - Properties are sorted alphabetically (Ordinal) before hashing — declaration order changes don't break stability.
 - Field delimiter `|` and null sentinel `<NULL>` are visible characters; both are absent from any FMP-sourced value (Cik is digits, currency is letters, periods are `Q1`/`FY`).
 
+### `OwnershipCalculator`
+Shares → percent-of-company math for the stock-investors endpoints (`ownershipPct`, `pctHeldByInstitutions`).
+
+**Use when**: A DTO needs "% of the company" from a share count.
+
+**Convention**: `OwnershipCalculator.Pct(shares, sharesOutstanding)` returns 0–100 rounded to 4 decimals, or `null` when shares outstanding is unknown/non-positive (FE hides the stat on null). `StockQuote.SharesOutstanding` is an *approximation* (`MarketCap / Price`, computed during the quote import) because FMP's stable quote/profile endpoints don't supply the real figure.
+
+**Note**: `FilerHolding.OwnershipPct` (FMP-sourced) exists and is populated, but its scale is unverified against FMP's docs — the endpoints deliberately compute ownership from shares instead. Don't mix the two.
+
 ### `InsiderTradeClassifier`
 Maps raw FMP insider-trade fields to FE-friendly category, sentiment, and form-type-base labels.
 

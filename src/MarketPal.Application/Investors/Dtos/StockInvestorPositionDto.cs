@@ -14,4 +14,5 @@ public record StockInvestorPositionDto(
     string? Action,
     bool? IsNew,
     bool? IsSoldOut,
-    string? FirstAddedQuarter);
+    string? FirstAddedQuarter,
+    decimal? OwnershipPct);

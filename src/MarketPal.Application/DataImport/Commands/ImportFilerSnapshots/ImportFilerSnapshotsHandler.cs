@@ -15,6 +15,7 @@ public class ImportFilerSnapshotsHandler(
     IFilerHoldingRepository holdingRepo,
     IFilerSectorRepository sectorRepo,
     IFilerPerformanceRepository performanceRepo,
+    IFilerPerformancePointRepository performancePointRepo,
     IStockRepository stockRepo,
     SymbolChangeResolver symbolChangeResolver,
     ILogger<ImportFilerSnapshotsHandler> logger)
@@ -291,8 +292,56 @@ public class ImportFilerSnapshotsHandler(
         trackedFiler.LastQuarter = lastQuarter;
         trackedFiler.UpdatedAt = now;
 
+        UpsertPerformancePoints(trackedFiler.Id, perf.Points, await performancePointRepo.GetByFilerIdAsync(trackedFiler.Id, ct), now);
+
         await performanceRepo.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Mirrors FMP's per-quarter performance history onto investors.performance_points.
+    /// ~30 filers × ~60 quarters keeps this small enough for entity-level upserts.
+    /// </summary>
+    private void UpsertPerformancePoints(
+        Guid filerId,
+        List<FmpInstitutional13FPerformancePointData> points,
+        List<FilerPerformancePoint> existing,
+        DateTime now)
+    {
+        var existingByQuarter = existing.ToDictionary(p => (p.Year, p.Quarter));
+
+        foreach (var point in points)
+        {
+            var year = point.Date.Year;
+            var quarter = (point.Date.Month + 2) / 3;
+
+            if (existingByQuarter.TryGetValue((year, quarter), out var entity))
+            {
+                if (entity.ReturnPct == point.ReturnPct
+                    && entity.VsSpyPct == point.VsSpyPct
+                    && entity.MarketValue == point.MarketValue) continue;
+                entity.ReturnPct = point.ReturnPct;
+                entity.VsSpyPct = point.VsSpyPct;
+                entity.MarketValue = point.MarketValue;
+                entity.UpdatedAt = now;
+                performancePointRepo.Update(entity);
+            }
+            else
+            {
+                performancePointRepo.Add(new FilerPerformancePoint
+                {
+                    Id = Guid.NewGuid(),
+                    FilerId = filerId,
+                    Year = year,
+                    Quarter = quarter,
+                    ReturnPct = point.ReturnPct,
+                    VsSpyPct = point.VsSpyPct,
+                    MarketValue = point.MarketValue,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                });
+            }
+        }
     }
 
     private async Task MarkSyncStatusAsync(Filer filer, string status, CancellationToken ct)
@@ -352,6 +401,7 @@ public class ImportFilerSnapshotsHandler(
         target.OwnershipPct = src.OwnershipPct;
         target.ChangeInOwnershipPct = src.ChangeInOwnershipPct;
         target.AvgPricePaid = src.AvgPricePaid;
+        target.QuarterEndPrice = src.QuarterEndPrice;
         target.SharesDelta = src.SharesDelta;
         target.Action = ClassifyAction(src.IsNew, src.IsSoldOut, src.SharesDelta);
         target.UpdatedAt = now;

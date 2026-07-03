@@ -6,7 +6,6 @@ using MarketPal.Domain.Financials;
 using MarketPal.Domain.Investors;
 using MarketPal.Domain.Market;
 using MarketPal.Domain.News;
-using MarketPal.Domain.Notable;
 using MarketPal.Domain.Portfolio;
 using MarketPal.Domain.Reports;
 using MarketPal.Domain.Usage;
@@ -52,18 +51,16 @@ public class AppDbContext : DbContext
     public DbSet<Domain.Watchlist.Watchlist> Watchlists => Set<Domain.Watchlist.Watchlist>();
     public DbSet<WatchlistStock> WatchlistStocks => Set<WatchlistStock>();
 
-    // Notable schema
-    public DbSet<NotableInvestor> NotableInvestors => Set<NotableInvestor>();
-    public DbSet<InvestorPortfolio> InvestorPortfolios => Set<InvestorPortfolio>();
-    public DbSet<InvestorPerformance> InvestorPerformance => Set<InvestorPerformance>();
-    public DbSet<InvestorSector> InvestorSectors => Set<InvestorSector>();
-
     // Investors schema
     public DbSet<Filer> Filers => Set<Filer>();
     public DbSet<Person> Persons => Set<Person>();
     public DbSet<FilerHolding> FilerHoldings => Set<FilerHolding>();
     public DbSet<FilerSector> FilerSectors => Set<FilerSector>();
     public DbSet<FilerPerformance> FilerPerformances => Set<FilerPerformance>();
+    public DbSet<FilerPerformancePoint> FilerPerformancePoints => Set<FilerPerformancePoint>();
+    public DbSet<FilerFiling> FilerFilings => Set<FilerFiling>();
+    public DbSet<StockHolder> StockHolders => Set<StockHolder>();
+    public DbSet<StockPositionsSummary> StockPositionsSummaries => Set<StockPositionsSummary>();
 
     // Portfolio schema
     public DbSet<PortfolioHolding> PortfolioHoldings => Set<PortfolioHolding>();
