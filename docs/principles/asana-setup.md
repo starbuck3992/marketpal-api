@@ -23,18 +23,18 @@ These exist on the board (the MCP can't create sections — they were set up onc
 
 Keep it lean — six or seven columns max. "Blocked / Needs decision" is what keeps the human-approval gates visible.
 
-## 2. Custom fields
+## 2. Card attributes (no custom fields)
 
-Add these once in the UI (the MCP can't create custom fields, but it can set them on a card once they exist):
+**Asana custom fields are NOT available** — the workspace is on the free tier, which can't create them (and the MCP can't create them either). So these attributes live as **plain text at the top of the card description** instead of as structured fields:
 
-| Field | Type | Values / use |
+| Attribute | Where it goes | Values / use |
 |---|---|---|
-| **Type** | single-select | `Feature` · `Bug` · `Chore` · `Spike` |
-| **Layer** | single-select | `API` · `FE` · `Both` — tells `/feature` whether an FE doc is needed |
-| **Branch** | text | `feature/<slug>` — the agent fills this after branching |
-| **PR** | text/url | PR link (Phase 4, once GitHub PRs are adopted) |
+| **Type** | first line of description, e.g. `Type: Feature` | `Feature` · `Bug` · `Chore` · `Spike` |
+| **Layer** | first line of description, e.g. `Layer: Both` | `API` · `FE` · `Both` — tells `/feature` whether an FE doc is needed |
+| **Branch** | a card comment once branched | `feature/<slug>` — the agent posts this after branching |
+| **PR** | a card comment | PR link |
 
-Status is the **section**, so no separate status field is needed.
+Convention: open the description with a `Type: … · Layer: …` line (see the alerting cards for the pattern). Status is the **section**, so no separate status field is needed.
 
 ---
 
