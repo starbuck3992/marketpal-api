@@ -1,3 +1,4 @@
+using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Investors.Dtos;
 using MediatR;
@@ -6,6 +7,7 @@ namespace MarketPal.Application.Investors.Queries.GetStockInvestorsHistory;
 
 public class GetStockInvestorsHistoryHandler(
     IStockRepository stockRepo,
+    IStockQuoteRepository quoteRepo,
     IFilerHoldingRepository holdingRepo)
     : IRequestHandler<GetStockInvestorsHistoryQuery, StockInvestorsHistoryDto?>
 {
@@ -23,6 +25,10 @@ public class GetStockInvestorsHistoryHandler(
         // A known ticker that was simply never held returns 200 with empty points.
         if (stockId is null && rows.Count == 0) return null;
 
+        // Current shares outstanding applied to every quarter — a split in the
+        // window skews older points, acceptable for a trend display.
+        var sharesOutstanding = await GetSharesOutstandingAsync(stockId, ct);
+
         var points = rows
             .Select(r => new StockInvestorsHistoryPointDto(
                 Year: r.Year,
@@ -31,9 +37,16 @@ public class GetStockInvestorsHistoryHandler(
                 HoldersCount: r.HoldersCount,
                 TotalShares: r.TotalShares,
                 TotalValueUsd: r.TotalValueUsd,
-                PctHeldByInstitutions: null))
+                PctHeldByInstitutions: OwnershipCalculator.Pct(r.TotalShares, sharesOutstanding)))
             .ToList();
 
         return new StockInvestorsHistoryDto(ticker, points);
+    }
+
+    private async Task<decimal?> GetSharesOutstandingAsync(Guid? stockId, CancellationToken ct)
+    {
+        if (stockId is null) return null;
+        var quotes = await quoteRepo.GetByStockIdsAsync([stockId.Value], ct);
+        return quotes.FirstOrDefault()?.SharesOutstanding;
     }
 }

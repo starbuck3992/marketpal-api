@@ -70,6 +70,13 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
             quote.Change = data.Change;
             quote.ChangePct = data.ChangePct;
             quote.MarketCap = data.MarketCap;
+            quote.YearLow = data.YearLow;
+            quote.YearHigh = data.YearHigh;
+            // FMP's stable quote/profile endpoints don't return shares outstanding;
+            // MarketCap / Price is exact enough for percentage displays.
+            quote.SharesOutstanding = data.Price > 0 && data.MarketCap > 0
+                ? decimal.Round(data.MarketCap / data.Price)
+                : null;
             quote.UpdatedAt = now;
             updated++;
         }

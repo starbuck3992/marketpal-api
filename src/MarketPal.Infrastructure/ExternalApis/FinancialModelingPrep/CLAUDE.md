@@ -128,6 +128,9 @@ FMP sometimes ships CSV headers like `evToEBITDA` (PascalCase mid-acronym) that 
 ### Add the `IFmpClient` method too
 Every public method in `FmpClient.cs` must also be declared on `IFmpClient` in `Application/Common/Interfaces/`. The Application layer only sees the interface.
 
+### No shares outstanding on stable quote/profile endpoints
+`/stable/quote` returns `yearHigh`/`yearLow`/`dayLow`/`dayHigh` but **no `sharesOutstanding`** (that was the legacy v3 quote — verified against FMP's own docs 2026-07). The `/stable/profile-bulk` CSV (which the quote import actually reads) has no shares outstanding either; its 52-week range arrives as a single `range` column (`"169.21-277.32"`) parsed by `ParseRange` in `FmpClient`. `StockQuote.SharesOutstanding` is therefore **approximated as `MarketCap / Price`** in `ImportBulkStockQuotesHandler`. If exact figures ever matter, `/stable/shares-float` (per symbol) carries `outstandingShares`.
+
 ### Institutional-ownership (13F) endpoints — field-naming pitfalls
 
 The `/institutional-ownership/*` endpoints have the most field-naming inconsistencies in the FMP API. **Hit the endpoint with curl before writing the internal DTO** — assumptions about naming are wrong more often than not.
