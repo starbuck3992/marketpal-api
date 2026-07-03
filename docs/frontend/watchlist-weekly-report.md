@@ -1,6 +1,25 @@
 # Watchlist Weekly Report — localization + per-stock positioning (FE integration)
 
-What changed for the frontend in the watchlist weekly report. **No endpoints, routes, request shapes, or status codes changed.** Two things changed inside the report **content**:
+## What the FE needs to do
+
+**Required — 1 change:**
+- **Render the new `StockReportItem.positioningNote` (`string | null`)** on each stock in the weekly report. Show it **only when non-null** (e.g. a "For you" line); hide the element when `null`. It's per-stock personalization text — how the week's price sits vs the user's own buy/sell target. Until it's rendered, the API returns it but users won't see it.
+
+**No action needed (works automatically):**
+- **Language** — report prose (`summary`, `headline`, `drivers`, `watchPoints`, `positioningNote`) now comes back in the user's language (`en`/`cs`). You already render these strings as-is, so nothing to change.
+- **Endpoints, routes, request bodies, status codes** — unchanged.
+- **Old reports** — `positioningNote` is absent → deserializes as `null`. No migration.
+
+**Optional:**
+- `outlook` stays the English code (`Bullish`/`Bearish`/`Neutral`) by design. If you display it as text, map it to a localized label/icon for `cs` users.
+
+Everything below is reference detail — field types, exact scenarios, and gotchas.
+
+---
+
+## Context: what changed
+
+**No endpoints, routes, request shapes, or status codes changed.** Two things changed inside the report **content**:
 
 1. The report prose is now returned in **the user's language** (`en` / `cs`), not always English.
 2. Each stock item may now carry a new optional field **`positioningNote`**.
