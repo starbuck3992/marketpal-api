@@ -18,6 +18,12 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
         Gridify.IGridifyMapper<FilerHolding> mapper,
         CancellationToken ct = default);
 
+    Task<(List<FilerHolding> Items, int Total)> GetTransactionsAsync(
+        Guid filerId,
+        Gridify.GridifyQuery query,
+        Gridify.IGridifyMapper<FilerHolding> mapper,
+        CancellationToken ct = default);
+
     Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(
         Guid filerId, CancellationToken ct = default);
 
