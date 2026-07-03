@@ -80,6 +80,29 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
         return (paging.Data.ToList(), paging.Count);
     }
 
+    public async Task<(List<FilerHolding> Items, int Total)> GetTransactionsAsync(
+        Guid filerId,
+        GridifyQuery query,
+        IGridifyMapper<FilerHolding> mapper,
+        CancellationToken ct = default)
+    {
+        // A "transaction" is any quarter in which the holding actually moved:
+        // a buy/trim (SharesDelta != 0), a brand-new position, or a full exit.
+        var baseQuery = _context.FilerHoldings
+            .AsNoTracking()
+            .Include(h => h.Stock)
+            .Where(h => h.FilerId == filerId
+                && ((h.SharesDelta != null && h.SharesDelta != 0m)
+                    || h.IsNew == true
+                    || h.IsSoldOut == true));
+
+        if (string.IsNullOrWhiteSpace(query.OrderBy))
+            query.OrderBy = "year desc,quarter desc,valueUsd desc";
+
+        var paging = await baseQuery.GridifyAsync(query, ct, mapper);
+        return (paging.Data.ToList(), paging.Count);
+    }
+
     public async Task<List<(int Year, int Quarter)>> GetAvailableQuartersAsync(
         Guid filerId, CancellationToken ct = default)
     {
