@@ -72,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<IFilerPerformanceRepository, FilerPerformanceRepository>();
         services.AddScoped<IFilerPerformancePointRepository, FilerPerformancePointRepository>();
         services.AddScoped<IFilerFilingRepository, FilerFilingRepository>();
+        services.AddScoped<IStockHolderRepository, StockHolderRepository>();
+        services.AddScoped<IStockPositionsSummaryRepository, StockPositionsSummaryRepository>();
 
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {

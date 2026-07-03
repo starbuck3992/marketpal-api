@@ -4,6 +4,7 @@ using MarketPal.Application.Market.Queries.GetStockByTicker;
 using MarketPal.Application.Market.Queries.GetStocksByTickers;
 using MarketPal.Application.Market.Queries.SearchStocks;
 using MarketPal.Application.Investors.Dtos;
+using MarketPal.Application.Investors.Queries.GetStockAllInvestors;
 using MarketPal.Application.Investors.Queries.GetStockInvestors;
 using MarketPal.Application.Investors.Queries.GetStockInvestorsHistory;
 using MediatR;
@@ -62,6 +63,23 @@ public class StocksController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetStockInvestorsQuery(ticker), ct);
         if (result is null) return NotFound();
         return Ok(result);
+    }
+
+    /// <summary>
+    /// ALL institutional holders (reverse 13F view, latest quarter), paged by position value.
+    /// First request per (stock, quarter) lazily imports from FMP; curated investors carry
+    /// <c>isTracked</c> + linking fields so the FE can pin them first.
+    /// </summary>
+    [HttpGet("{ticker}/investors/all")]
+    [ProducesResponseType(typeof(StockAllInvestorsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<StockAllInvestorsDto>> GetAllInvestors(
+        string ticker, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken ct)
+    {
+        var result = await sender.Send(
+            new GetStockAllInvestorsQuery(ticker, page ?? 1, pageSize ?? 50), ct);
+        if (!result.StockFound) return NotFound();
+        return Ok(result.Data);
     }
 
     [HttpGet("{ticker}/investors/history")]

@@ -82,6 +82,12 @@ public interface IFmpClient
     Task<List<FmpInstitutional13FLatestFilingData>> GetInstitutional13FLatestFilingsAsync(
         int page, int limit = 100, CancellationToken ct = default);
 
+    Task<List<FmpStockInstitutionalHolderData>> GetStockInstitutionalHoldersAsync(
+        string symbol, int year, int quarter, int page, int limit = 100, CancellationToken ct = default);
+
+    Task<FmpStockPositionsSummaryData?> GetStockPositionsSummaryAsync(
+        string symbol, int year, int quarter, CancellationToken ct = default);
+
     Task<List<FmpSymbolChangeItemData>> GetSymbolChangeListAsync(
         CancellationToken ct = default);
 }

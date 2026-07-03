@@ -125,7 +125,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
-| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series for the vs-S&P charts; `filings`: detected 13F filing events powering the "X just filed" dashboard strip + auto-resync) |
+| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series; `filings`: 13F filing events for the "just filed" strip + auto-resync; `stock_holders` + `stock_positions_summaries`: ALL-institutions reverse view per stock, lazily imported per quarter) |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
 | `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`/`Filing`, `ItemId` = the row's id) |
 
@@ -159,6 +159,7 @@ dotnet ef migrations add MigrationName \
 | GET | `/stocks/{ticker}` | JWT. Single stock — full detail (Stock + Quote + Profile). `description` is localized to the caller's language (English canonical; Czech lazily translated + cached on first request). The old `descriptionCs` field is gone — read `description`. |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
 | GET | `/stocks/{ticker}/investors` | JWT. Tracked investors currently holding this stock (latest quarter, sold-out filtered out). Carries `pctHeldByInstitutions` + per-holder `ownershipPct` (both null when the stock has no quote/shares-outstanding; computed from `StockQuote.SharesOutstanding`, itself approximated as MarketCap/Price during import) |
+| GET | `/stocks/{ticker}/investors/all?page=&pageSize=` | JWT. ALL institutional holders (reverse 13F, latest quarter), paged by position value desc. First request per (stock, quarter) lazily imports from FMP (~1 call/100 holders, capped 30 pages); curated investors carry `isTracked` + `slug`/`kind`/`displayName`. Top-level `summary` = FMP's all-institutions aggregate (true `ownershipPercent`, holder counts, put/call ratio). `404` unknown ticker |
 | GET | `/stocks/{ticker}/investors/history` | JWT. Institutional ownership trend — per-quarter `holdersCount`/`totalShares`/`totalValueUsd`/`pctHeldByInstitutions` over tracked filers, chronological. `404` unknown ticker; known-but-never-held → `200` with empty `points`. Pct uses *current* shares outstanding for all quarters (splits skew older points) |
 | GET | `/investors?page=&pageSize=&orderBy=&filter=` | JWT. Curated 13F investors list (Gridify paging/sorting: `aum`, `positionsCount`, `perf1y`, `name`). Items enriched with `topPositions` (top-5 chips), `portfolioValueUsd`, `changeQoQPct`/`changeYoYPct` (portfolio value vs 1/4 quarters back), `perfVsSpySinceInception`, `trackRecordYears` — computed per page via two batched holdings queries |
 | GET | `/investors/{slug}` | JWT. Investor detail — person or filer slug (AUM, style, bio, related managers) |
@@ -199,6 +200,7 @@ dotnet ef migrations add MigrationName \
 | POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8 |
 | POST | `/admin/investors/seed-featured-persons` | Upsert the curated persons/managers + mark their filers featured (idempotent) |
 | POST | `/admin/investors/check-filings?lookbackDays=&maxPages=&sync=` | Scan FMP's latest-13F feed for curated-filer filings; records `investors.filings` and auto-resyncs affected filers (also a worker job: `check-13f-filings`) |
+| POST | `/admin/import/stock-holders?symbol=&year=&quarter=&maxPages=` | Pre-warm/refresh the all-holders cache for one stock+quarter (`maxPages=1` for cheap smoke tests) |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
