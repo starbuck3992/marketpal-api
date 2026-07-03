@@ -62,18 +62,38 @@ public class FmpClient : IFmpClient
 
             return records.Count == 0
                 ? []
-                : records.Select(r => new FmpStockQuoteData(
-                    Symbol: r.Symbol,
-                    Price: ParseDecimal(r.Price, 18, 4),
-                    Change: ParseDecimal(r.Change, 18, 4),
-                    ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
-                    MarketCap: ParseDecimal(r.MarketCap)
-                )).ToList();
+                : records.Select(r =>
+                {
+                    var (yearLow, yearHigh) = ParseRange(r.Range);
+                    return new FmpStockQuoteData(
+                        Symbol: r.Symbol,
+                        Price: ParseDecimal(r.Price, 18, 4),
+                        Change: ParseDecimal(r.Change, 18, 4),
+                        ChangePct: ParseDecimal(r.ChangePercentage, 8, 4),
+                        MarketCap: ParseDecimal(r.MarketCap),
+                        YearLow: yearLow,
+                        YearHigh: yearHigh
+                    );
+                }).ToList();
         }
         catch
         {
             return [];
         }
+    }
+
+    // The profile-bulk CSV carries the 52-week range as a single "low-high" string
+    // (e.g. "169.21-277.32"). Prices are never negative, so splitting on '-' is safe.
+    private static (decimal? Low, decimal? High) ParseRange(string? range)
+    {
+        if (string.IsNullOrWhiteSpace(range)) return (null, null);
+
+        var parts = range.Split('-', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2) return (null, null);
+
+        decimal? low = decimal.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var l) ? Clamp(l, 18, 4) : null;
+        decimal? high = decimal.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var h) ? Clamp(h, 18, 4) : null;
+        return (low, high);
     }
 
     public async Task<List<FmpIncomeStatementData>> GetBulkIncomeStatementsAsync(int year, string period, CancellationToken ct = default)
@@ -1366,6 +1386,8 @@ internal class FmpStockQuoteResponseDto
     public string? Change { get; set; }
     public string? ChangePercentage { get; set; }
     public string? MarketCap { get; set; }
+    // 52-week range as a single "low-high" string, e.g. "169.21-277.32"
+    public string? Range { get; set; }
 }
 
 internal class FmpCompanyProfileResponseDto
