@@ -163,8 +163,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/investors?page=&pageSize=&orderBy=&filter=` | JWT. Curated 13F investors list (Gridify paging/sorting: `aum`, `positionsCount`, `perf1y`, `name`). Items enriched with `topPositions` (top-5 chips), `portfolioValueUsd`, `changeQoQPct`/`changeYoYPct` (portfolio value vs 1/4 quarters back), `perfVsSpySinceInception`, `trackRecordYears` — computed per page via two batched holdings queries |
 | GET | `/investors/{slug}` | JWT. Investor detail — person or filer slug (AUM, style, bio, related managers) |
 | GET | `/investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
-| GET | `/investors/{slug}/holdings?year=&quarter=&page=&pageSize=&orderBy=` | JWT. Holdings snapshot for a quarter (Gridify: `valueUsd`, `weightPct`, `changeInWeightPct`, `sharesDelta`) + sector allocation |
-| GET | `/investors/{slug}/holdings/{ticker}` | JWT. Single-holding detail (per-quarter trades, avg buy price, unrealized gain) |
+| GET | `/investors/{slug}/holdings?year=&quarter=&page=&pageSize=&orderBy=` | JWT. Holdings snapshot for a quarter (Gridify: `valueUsd`, `weightPct`, `changeInWeightPct`, `sharesDelta`) + sector allocation. Rows carry `reportedPrice` (FMP quarter-end price; null until the filer is resynced) + `yearLow`/`yearHigh` (from the stock's quote) |
+| GET | `/investors/{slug}/holdings/{ticker}` | JWT. Single-holding detail (per-quarter trades incl. `reportedPrice`, avg buy price, unrealized gain) |
 | GET | `/investors/{slug}/transactions?page=&pageSize=&orderBy=` | JWT. Portfolio-wide transaction feed — every changed holding across all stocks/quarters (Gridify: `year`, `quarter`, `valueUsd`, `changeInWeightPct`; default sort `year desc,quarter desc,valueUsd desc`) |
 | GET | `/investors/{slug}/performance` | JWT. Performance scalars (1Y/3Y/5Y/inception, vs S&P 500, turnover, avg holding period) |
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
@@ -260,7 +260,7 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
 - Automated tests (test projects exist but contain only placeholders; team conventions TBD)
-- Investors module BE items from `docs/frontend/investors-module.md`: stock ownership history endpoint, list-item enrichment (top positions, QoQ), ownership percentages (needs shares outstanding), reported price per trade, performance time-series
+- Investors module: performance time-series (P2-6 in `docs/frontend/investors-module.md` — per-quarter portfolio returns + SPY benchmark + 2 endpoints); everything else from that guide has shipped
 
 ---
 

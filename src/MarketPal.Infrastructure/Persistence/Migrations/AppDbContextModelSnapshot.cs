@@ -2370,6 +2370,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<int>("Quarter")
                         .HasColumnType("integer");
 
+                    b.Property<decimal?>("QuarterEndPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<decimal>("Shares")
                         .HasPrecision(24, 4)
                         .HasColumnType("numeric(24,4)");

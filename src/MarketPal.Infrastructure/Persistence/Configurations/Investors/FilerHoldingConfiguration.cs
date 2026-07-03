@@ -23,6 +23,7 @@ public class FilerHoldingConfiguration : IEntityTypeConfiguration<FilerHolding>
         builder.Property(e => e.ValueUsd).HasPrecision(24, 2);
         builder.Property(e => e.SharesDelta).HasPrecision(24, 4);
         builder.Property(e => e.AvgPricePaid).HasPrecision(18, 4);
+        builder.Property(e => e.QuarterEndPrice).HasPrecision(18, 4);
 
         builder.Property(e => e.WeightPct).HasPrecision(18, 6);
         builder.Property(e => e.LastWeightPct).HasPrecision(18, 6);
