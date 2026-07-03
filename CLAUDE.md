@@ -158,8 +158,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/health` | Health check |
 | GET | `/stocks/{ticker}` | JWT. Single stock — full detail (Stock + Quote + Profile). `description` is localized to the caller's language (English canonical; Czech lazily translated + cached on first request). The old `descriptionCs` field is gone — read `description`. |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
-| GET | `/stocks/{ticker}/investors` | JWT. Tracked investors currently holding this stock (latest quarter, sold-out filtered out) |
-| GET | `/stocks/{ticker}/investors/history` | JWT. Institutional ownership trend — per-quarter `holdersCount`/`totalShares`/`totalValueUsd` over tracked filers, chronological. `404` unknown ticker; known-but-never-held → `200` with empty `points`. `pctHeldByInstitutions` null until shares-outstanding lands |
+| GET | `/stocks/{ticker}/investors` | JWT. Tracked investors currently holding this stock (latest quarter, sold-out filtered out). Carries `pctHeldByInstitutions` + per-holder `ownershipPct` (both null when the stock has no quote/shares-outstanding; computed from `StockQuote.SharesOutstanding`, itself approximated as MarketCap/Price during import) |
+| GET | `/stocks/{ticker}/investors/history` | JWT. Institutional ownership trend — per-quarter `holdersCount`/`totalShares`/`totalValueUsd`/`pctHeldByInstitutions` over tracked filers, chronological. `404` unknown ticker; known-but-never-held → `200` with empty `points`. Pct uses *current* shares outstanding for all quarters (splits skew older points) |
 | GET | `/investors?page=&pageSize=&orderBy=&filter=` | JWT. Curated 13F investors list (Gridify paging/sorting: `aum`, `positionsCount`, `perf1y`, `name`) |
 | GET | `/investors/{slug}` | JWT. Investor detail — person or filer slug (AUM, style, bio, related managers) |
 | GET | `/investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
