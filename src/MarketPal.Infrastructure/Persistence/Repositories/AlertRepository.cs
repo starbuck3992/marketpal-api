@@ -1,6 +1,7 @@
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace MarketPal.Infrastructure.Persistence.Repositories;
 
@@ -23,13 +24,32 @@ public class AlertRepository : RepositoryBase<Alert>, IAlertRepository
             .ToListAsync(ct);
     }
 
-    public async Task<Alert?> GetByIdForUserAsync(Guid alertId, Guid userId, CancellationToken ct = default)
+    public async Task<Alert?> GetByIdForUserAsync(Guid alertId, Guid userId, bool track, CancellationToken ct = default)
     {
-        // Tracked (no AsNoTracking) — the update handler mutates this and calls SaveChanges.
-        // Stock is included so handlers can return the ticker in the response DTO.
-        return await _context.Alerts
-            .Include(a => a.Stock)
+        // Stock is included so handlers can return the ticker in the response DTO. The update handler
+        // needs it tracked (track: true) to mutate + SaveChanges; read paths pass track: false.
+        var query = _context.Alerts.Include(a => a.Stock);
+        return await (track ? query : query.AsNoTracking())
             .SingleOrDefaultAsync(a => a.Id == alertId && a.UserId == userId, ct);
+    }
+
+    public async Task<bool> TryInsertAsync(Alert alert, CancellationToken ct = default)
+    {
+        _context.Alerts.Add(alert);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Concurrent create race: another request inserted a row that collides on the (UserId, Name)
+            // index or one of the partial rule indexes between our pre-check and this write. The unique
+            // index preserves integrity (no duplicate row); drop the rejected tracked insert so the caller
+            // can re-check and return the right 409 outcome.
+            _context.ChangeTracker.Clear();
+            return false;
+        }
     }
 
     public async Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default)
