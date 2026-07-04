@@ -24,9 +24,14 @@ public static class AlertMetricCatalog
     private static readonly Lazy<IReadOnlyList<AlertMetricGroup>> GroupsCache = new(BuildGroups);
 
     private static readonly Lazy<Dictionary<string, string>> CanonicalByNameCache = new(() =>
-        GroupsCache.Value
-            .SelectMany(g => g.Metrics)
-            .ToDictionary(name => name, name => name, StringComparer.OrdinalIgnoreCase));
+    {
+        // A metric name can appear under more than one source (e.g. CurrentRatio is on both
+        // KeyMetricsDto and RatiosDto), so dedupe with TryAdd rather than ToDictionary.
+        var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in GroupsCache.Value.SelectMany(g => g.Metrics))
+            byName.TryAdd(name, name);
+        return byName;
+    });
 
     /// <summary>The catalog grouped by source, for GET /alerts/metrics.</summary>
     public static IReadOnlyList<AlertMetricGroup> GetGroups() => GroupsCache.Value;
