@@ -28,6 +28,7 @@ public class CreateMetricAlertHandlerTests
         _alerts.Setup(a => a.MetricAlertExistsAsync(_userId, _stockId, It.IsAny<string>(),
                    It.IsAny<AlertOperator>(), It.IsAny<decimal>(), It.IsAny<AlertFrequency>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync(false);
+        _alerts.Setup(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
     }
 
     [Fact]
@@ -39,15 +40,14 @@ public class CreateMetricAlertHandlerTests
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.Created);
         result.AlertId.Should().NotBeNull();
-        _alerts.Verify(a => a.Add(It.Is<Alert>(x =>
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x =>
             x.UserId == _userId
             && x.StockId == _stockId
             && x.Type == AlertType.MetricThreshold
             && x.MetricName == "Revenue"
             && x.Operator == AlertOperator.GreaterThan
             && x.Frequency == AlertFrequency.Annual
-            && x.DeliveryChannels == "Email")), Times.Once);
-        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+            && x.DeliveryChannels == "Email"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -58,7 +58,7 @@ public class CreateMetricAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand(name), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.InvalidInput);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class CreateMetricAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand() with { Operator = "AtLeast" }, CancellationToken.None);
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.InvalidInput);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class CreateMetricAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.InvalidInput);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class CreateMetricAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.LimitReached);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class CreateMetricAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.DuplicateName);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -142,6 +142,19 @@ public class CreateMetricAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateMetricAlertOutcome.DuplicateRule);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_LosesInsertRace_ReturnsConflict()
+    {
+        // Pre-checks pass, but a concurrent create won and the unique index rejected our insert.
+        SetupHappyPath();
+        _alerts.Setup(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        // Re-check name is false (happy-path), so the lost race is attributed to the rule index → 409.
+        result.Outcome.Should().Be(CreateMetricAlertOutcome.DuplicateRule);
     }
 }

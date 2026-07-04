@@ -49,4 +49,16 @@ public class AlertMetricCatalogTests
         income.Metrics.Should().NotContain(m => m.EndsWith("YoyGrowth"));
         income.Metrics.Should().NotContain("Period").And.NotContain("FiscalYear").And.NotContain("ReportedCurrency");
     }
+
+    [Fact]
+    public void Canonicalize_MetricOnMultipleSources_ResolvesOnceWithoutThrowing()
+    {
+        // CurrentRatio is a decimal? on both KeyMetricsDto and RatiosDto. The TryAdd dedupe must not throw
+        // and must still resolve the name to its single canonical form; both groups still list it.
+        AlertMetricCatalog.Canonicalize("currentratio").Should().Be("CurrentRatio");
+
+        var groups = AlertMetricCatalog.GetGroups();
+        groups.Single(g => g.Source == "KeyMetrics").Metrics.Should().Contain("CurrentRatio");
+        groups.Single(g => g.Source == "Ratios").Metrics.Should().Contain("CurrentRatio");
+    }
 }

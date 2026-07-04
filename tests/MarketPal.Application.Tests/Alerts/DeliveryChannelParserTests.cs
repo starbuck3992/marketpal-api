@@ -64,9 +64,20 @@ public class DeliveryChannelParserTests
     [Fact]
     public void TryNormalize_Duplicates_AreDeduped()
     {
-        var ok = DeliveryChannelParser.TryNormalize(["Email", "email", "Email"], out var csv, out _);
+        // Two tokens (within the cap) that collapse to one channel case-insensitively.
+        var ok = DeliveryChannelParser.TryNormalize(["Email", "email"], out var csv, out _);
 
         ok.Should().BeTrue();
         csv.Should().Be("Email");
+    }
+
+    [Fact]
+    public void TryNormalize_MoreTokensThanChannels_FailsWithError()
+    {
+        // Guards the uncapped-collection vector: reject before iterating an oversized array.
+        var ok = DeliveryChannelParser.TryNormalize(["Email", "Discord", "Email"], out _, out var error);
+
+        ok.Should().BeFalse();
+        error.Should().NotBeNullOrEmpty();
     }
 }
