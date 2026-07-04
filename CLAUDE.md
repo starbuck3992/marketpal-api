@@ -128,6 +128,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 | `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series; `filings`: 13F filing events for the "just filed" strip + auto-resync; `stock_holders` + `stock_positions_summaries`: ALL-institutions reverse view per stock, lazily imported per quarter) |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
 | `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`/`Filing`, `ItemId` = the row's id) |
+| `alerts` | user-defined alerts on stocks — `alerts`: one row per alert, `Type` discriminator (`MetricThreshold` = MetricName/Operator/ThresholdValue/Frequency; `ReportEvent` = EventType), FK to `market.stocks` + `auth.users`. Definitions/CRUD only so far — evaluation + delivery are later cards |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -195,6 +196,13 @@ dotnet ef migrations add MigrationName \
 | GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
 | GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
 | PUT | `/auth/language` | JWT. Set the user's UI/AI language `{ language }` (`"en"` or `"cs"`); `400` on unsupported. `204` on success. |
+| GET | `/alerts` | JWT. List the caller's alerts (both kinds; each carries a `type` discriminator). |
+| GET | `/alerts/metrics` | JWT. Catalog of alertable metric names, grouped by source (income/balance/cashflow/key-metrics/ratios, period-based, no TTM) — powers the metric-alert picker. |
+| GET | `/alerts/{id}` | JWT. Single alert; `404` if not the caller's. |
+| POST | `/alerts/metric` | JWT. Create a metric-threshold alert `{ ticker, metricName, operator, thresholdValue, frequency, deliveryChannels[], name }`. `201 { id }` · `400` invalid · `409` duplicate name/rule or alert limit. |
+| POST | `/alerts/report` | JWT. Create a report-event alert `{ ticker, eventType (Earnings\|Insider), deliveryChannels[], name }`. Same status codes as `/alerts/metric`. |
+| PATCH | `/alerts/{id}` | JWT. Update editable fields `{ name?, isEnabled?, deliveryChannels?[] }` (the rule is immutable). `200` returns the updated alert · `404` · `409` duplicate name. |
+| DELETE | `/alerts/{id}` | JWT. Delete the caller's alert. `204` · `404` if not the caller's. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
 | POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8 |

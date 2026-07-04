@@ -14,6 +14,7 @@ One controller per top-level domain:
 | `AdminImportController` | `/admin/import` | Manual FMP import triggers |
 | `AdminInvestorsController` | `/admin/investors` | Investors-domain admin ops (filer-list sync, per-filer 13F sync, featured-persons seed) |
 | `AuthController` | `/auth` | Login, refresh, OAuth callbacks |
+| `AlertsController` | `/alerts` | User-defined alerts (metric-threshold + report-event) CRUD + metric catalog; JWT-protected |
 
 Inline request DTOs (`record`) at the bottom of the controller file when they're only used by that controller — no need for a separate file.
 

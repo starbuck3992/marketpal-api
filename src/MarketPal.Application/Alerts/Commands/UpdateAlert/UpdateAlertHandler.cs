@@ -1,0 +1,47 @@
+using MarketPal.Application.Common.Interfaces;
+using MediatR;
+
+namespace MarketPal.Application.Alerts.Commands.UpdateAlert;
+
+public class UpdateAlertHandler(IAlertRepository alertRepository)
+    : IRequestHandler<UpdateAlertCommand, UpdateAlertResult>
+{
+    private const int MaxNameLength = 100;
+
+    public async Task<UpdateAlertResult> Handle(UpdateAlertCommand request, CancellationToken ct)
+    {
+        // Ownership — 404 (not 403) so we don't leak existence to non-owners.
+        // track: true — we mutate this entity and SaveChanges below.
+        var alert = await alertRepository.GetByIdForUserAsync(request.AlertId, request.UserId, track: true, ct);
+        if (alert is null)
+            return new UpdateAlertResult(UpdateAlertOutcome.NotFound);
+
+        if (request.Name is not null)
+        {
+            var name = request.Name.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > MaxNameLength)
+                return new UpdateAlertResult(UpdateAlertOutcome.InvalidInput, Error: "Name must be 1-100 characters.");
+
+            if (!string.Equals(name, alert.Name, StringComparison.Ordinal)
+                && await alertRepository.ExistsByNameAsync(request.UserId, name, request.AlertId, ct))
+                return new UpdateAlertResult(UpdateAlertOutcome.DuplicateName, Error: "You already have an alert with this name.");
+
+            alert.Name = name;
+        }
+
+        if (request.IsEnabled is not null)
+            alert.IsEnabled = request.IsEnabled.Value;
+
+        if (request.DeliveryChannels is not null)
+        {
+            if (!DeliveryChannelParser.TryNormalize(request.DeliveryChannels, out var channels, out var channelError))
+                return new UpdateAlertResult(UpdateAlertOutcome.InvalidInput, Error: channelError);
+            alert.DeliveryChannels = channels;
+        }
+
+        alert.UpdatedAt = DateTime.UtcNow;
+        await alertRepository.SaveChangesAsync(ct);
+
+        return new UpdateAlertResult(UpdateAlertOutcome.Updated, AlertMapper.ToDto(alert));
+    }
+}
