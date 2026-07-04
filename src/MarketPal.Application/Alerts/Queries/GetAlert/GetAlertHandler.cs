@@ -9,7 +9,7 @@ public class GetAlertHandler(IAlertRepository alertRepository)
 {
     public async Task<AlertDto?> Handle(GetAlertQuery request, CancellationToken ct)
     {
-        var alert = await alertRepository.GetByIdForUserAsync(request.AlertId, request.UserId, ct);
+        var alert = await alertRepository.GetByIdForUserAsync(request.AlertId, request.UserId, track: false, ct);
         return alert is null ? null : AlertMapper.ToDto(alert);
     }
 }

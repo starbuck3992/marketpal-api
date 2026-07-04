@@ -8,6 +8,9 @@ namespace MarketPal.Application.Alerts;
 /// </summary>
 public static class DeliveryChannelParser
 {
+    // Only the DeliveryChannel enum values are ever valid, so a legitimate request can't exceed that count.
+    private static readonly int MaxChannels = Enum.GetValues<DeliveryChannel>().Length;
+
     /// <summary>
     /// Validates and normalizes the channel tokens. On success, <paramref name="csv"/> holds
     /// the de-duplicated canonical CSV (e.g. "Email,Discord"). On failure, <paramref name="error"/>
@@ -21,6 +24,12 @@ public static class DeliveryChannelParser
         if (tokens is null || tokens.Count == 0)
         {
             error = "Select at least one delivery channel (Email, Discord).";
+            return false;
+        }
+
+        if (tokens.Count > MaxChannels)
+        {
+            error = "Too many delivery channels.";
             return false;
         }
 

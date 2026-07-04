@@ -27,6 +27,8 @@ public class CreateReportAlertHandler(IStockRepository stockRepository, IAlertRe
         if (!tickerToId.TryGetValue(ticker, out var stockId))
             return Invalid($"Unknown ticker '{request.Ticker}'.");
 
+        // Best-effort per-user cap: under a rare concurrent-create race two requests can both pass this
+        // read and overshoot by a row or two. A soft limit doesn't warrant a serializable transaction here.
         if (await alertRepository.CountByUserIdAsync(request.UserId, ct) >= MaxAlertsPerUser)
             return new CreateReportAlertResult(CreateReportAlertOutcome.LimitReached,
                 Error: $"You have reached the maximum of {MaxAlertsPerUser} alerts.");
@@ -54,8 +56,16 @@ public class CreateReportAlertHandler(IStockRepository stockRepository, IAlertRe
             UpdatedAt = now
         };
 
-        alertRepository.Add(alert);
-        await alertRepository.SaveChangesAsync(ct);
+        // The pre-checks above are the fast path; the unique indexes are the concurrency backstop.
+        // If a racing create won between the checks and here, re-check to return the right 409 (not a 500).
+        if (!await alertRepository.TryInsertAsync(alert, ct))
+        {
+            return await alertRepository.ExistsByNameAsync(request.UserId, name, null, ct)
+                ? new CreateReportAlertResult(CreateReportAlertOutcome.DuplicateName,
+                    Error: "You already have an alert with this name.")
+                : new CreateReportAlertResult(CreateReportAlertOutcome.DuplicateRule,
+                    Error: "You already have this report alert.");
+        }
 
         return new CreateReportAlertResult(CreateReportAlertOutcome.Created, alert.Id);
 

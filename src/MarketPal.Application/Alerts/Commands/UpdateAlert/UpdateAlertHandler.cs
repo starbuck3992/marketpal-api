@@ -11,7 +11,8 @@ public class UpdateAlertHandler(IAlertRepository alertRepository)
     public async Task<UpdateAlertResult> Handle(UpdateAlertCommand request, CancellationToken ct)
     {
         // Ownership — 404 (not 403) so we don't leak existence to non-owners.
-        var alert = await alertRepository.GetByIdForUserAsync(request.AlertId, request.UserId, ct);
+        // track: true — we mutate this entity and SaveChanges below.
+        var alert = await alertRepository.GetByIdForUserAsync(request.AlertId, request.UserId, track: true, ct);
         if (alert is null)
             return new UpdateAlertResult(UpdateAlertOutcome.NotFound);
 
