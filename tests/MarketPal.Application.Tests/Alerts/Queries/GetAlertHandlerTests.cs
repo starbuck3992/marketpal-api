@@ -14,7 +14,7 @@ public class GetAlertHandlerTests
     [Fact]
     public async Task Handle_NotFoundOrNotOwner_ReturnsNull()
     {
-        _alerts.Setup(a => a.GetByIdForUserAsync(It.IsAny<Guid>(), _userId, It.IsAny<CancellationToken>()))
+        _alerts.Setup(a => a.GetByIdForUserAsync(It.IsAny<Guid>(), _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync((Alert?)null);
 
         var result = await new GetAlertHandler(_alerts.Object)
@@ -27,7 +27,7 @@ public class GetAlertHandlerTests
     public async Task Handle_Found_ReturnsMappedDto()
     {
         var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"), "AAPL revenue");
-        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
 
         var result = await new GetAlertHandler(_alerts.Object)
             .Handle(new GetAlertQuery(_userId, alert.Id), CancellationToken.None);

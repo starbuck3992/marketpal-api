@@ -27,6 +27,7 @@ public class CreateReportAlertHandlerTests
                .ReturnsAsync(false);
         _alerts.Setup(a => a.ReportAlertExistsAsync(_userId, _stockId, It.IsAny<ReportEventType>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync(false);
+        _alerts.Setup(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
     }
 
     [Fact]
@@ -38,12 +39,11 @@ public class CreateReportAlertHandlerTests
 
         result.Outcome.Should().Be(CreateReportAlertOutcome.Created);
         result.AlertId.Should().NotBeNull();
-        _alerts.Verify(a => a.Add(It.Is<Alert>(x =>
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x =>
             x.Type == AlertType.ReportEvent
             && x.EventType == ReportEventType.Earnings
             && x.MetricName == null
-            && x.DeliveryChannels == "Email")), Times.Once);
-        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+            && x.DeliveryChannels == "Email"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -53,13 +53,13 @@ public class CreateReportAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand() with { EventType = "Filing13F" }, CancellationToken.None);
 
         result.Outcome.Should().Be(CreateReportAlertOutcome.InvalidInput);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Handle_InvalidName_ReturnsInvalidInput()
     {
-        var result = await CreateHandler().Handle(ValidCommand("") , CancellationToken.None);
+        var result = await CreateHandler().Handle(ValidCommand(""), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateReportAlertOutcome.InvalidInput);
     }
@@ -92,7 +92,20 @@ public class CreateReportAlertHandlerTests
         var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 
         result.Outcome.Should().Be(CreateReportAlertOutcome.LimitReached);
-        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_DuplicateName_ReturnsDuplicateName()
+    {
+        SetupHappyPath();
+        _alerts.Setup(a => a.ExistsByNameAsync(_userId, It.IsAny<string>(), null, It.IsAny<CancellationToken>()))
+               .ReturnsAsync(true);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.DuplicateName);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -101,6 +114,18 @@ public class CreateReportAlertHandlerTests
         SetupHappyPath();
         _alerts.Setup(a => a.ReportAlertExistsAsync(_userId, _stockId, It.IsAny<ReportEventType>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync(true);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.DuplicateRule);
+        _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_LosesInsertRace_ReturnsConflict()
+    {
+        SetupHappyPath();
+        _alerts.Setup(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
 

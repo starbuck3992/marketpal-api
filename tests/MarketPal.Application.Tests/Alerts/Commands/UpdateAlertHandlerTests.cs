@@ -16,7 +16,7 @@ public class UpdateAlertHandlerTests
     [Fact]
     public async Task Handle_AlertNotFound_ReturnsNotFound()
     {
-        _alerts.Setup(a => a.GetByIdForUserAsync(It.IsAny<Guid>(), _userId, It.IsAny<CancellationToken>()))
+        _alerts.Setup(a => a.GetByIdForUserAsync(It.IsAny<Guid>(), _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                .ReturnsAsync((Alert?)null);
 
         var result = await CreateHandler().Handle(
@@ -31,7 +31,7 @@ public class UpdateAlertHandlerTests
     {
         var stock = AlertTestFactory.StockWith("AAPL");
         var alert = AlertTestFactory.MetricAlert(_userId, stock, "Old name");
-        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
         _alerts.Setup(a => a.ExistsByNameAsync(_userId, "New name", alert.Id, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         var result = await CreateHandler().Handle(
@@ -48,7 +48,7 @@ public class UpdateAlertHandlerTests
     {
         var stock = AlertTestFactory.StockWith("AAPL");
         var alert = AlertTestFactory.MetricAlert(_userId, stock, "Old name");
-        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
         _alerts.Setup(a => a.ExistsByNameAsync(_userId, "Taken", alert.Id, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         var result = await CreateHandler().Handle(
@@ -63,7 +63,7 @@ public class UpdateAlertHandlerTests
     {
         var stock = AlertTestFactory.StockWith("AAPL");
         var alert = AlertTestFactory.MetricAlert(_userId, stock, "Same name");
-        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
 
         var result = await CreateHandler().Handle(
             new UpdateAlertCommand(_userId, alert.Id, "Same name", null, null), CancellationToken.None);
@@ -73,12 +73,40 @@ public class UpdateAlertHandlerTests
             Times.Never);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_EmptyName_ReturnsInvalidInput(string name)
+    {
+        var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, name, null, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.InvalidInput);
+        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_NameTooLong_ReturnsInvalidInput()
+    {
+        var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, new string('x', 101), null, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.InvalidInput);
+        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task Handle_InvalidChannel_ReturnsInvalidInput()
     {
         var stock = AlertTestFactory.StockWith("AAPL");
         var alert = AlertTestFactory.MetricAlert(_userId, stock);
-        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
 
         var result = await CreateHandler().Handle(
             new UpdateAlertCommand(_userId, alert.Id, null, null, ["Sms"]), CancellationToken.None);
@@ -93,7 +121,7 @@ public class UpdateAlertHandlerTests
         var stock = AlertTestFactory.StockWith("AAPL");
         var alert = AlertTestFactory.MetricAlert(_userId, stock);
         alert.IsEnabled = true;
-        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
 
         var result = await CreateHandler().Handle(
             new UpdateAlertCommand(_userId, alert.Id, null, false, null), CancellationToken.None);
