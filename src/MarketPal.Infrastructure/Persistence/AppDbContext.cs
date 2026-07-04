@@ -1,4 +1,5 @@
 using MarketPal.Domain.Ai;
+using MarketPal.Domain.Alerts;
 using MarketPal.Domain.Auth;
 using MarketPal.Domain.Billing;
 using MarketPal.Domain.Dashboard;
@@ -81,6 +82,9 @@ public class AppDbContext : DbContext
     // Billing schema
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<StripeWebhookEvent> StripeWebhookEvents => Set<StripeWebhookEvent>();
+
+    // Alerts schema
+    public DbSet<Alert> Alerts => Set<Alert>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
