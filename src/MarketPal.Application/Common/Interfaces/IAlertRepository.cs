@@ -1,0 +1,35 @@
+using MarketPal.Domain.Alerts;
+
+namespace MarketPal.Application.Common.Interfaces;
+
+public interface IAlertRepository : IRepository<Alert>
+{
+    /// <summary>All of a user's alerts, newest-created last, with the Stock included (for the ticker).</summary>
+    Task<List<Alert>> GetByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// A single alert scoped to its owner (Stock included). Pass <paramref name="track"/> = true to load
+    /// it tracked for a subsequent update; false for a read-only path. Null if not the user's.
+    /// </summary>
+    Task<Alert?> GetByIdForUserAsync(Guid alertId, Guid userId, bool track, CancellationToken ct = default);
+
+    /// <summary>
+    /// Inserts the alert, letting the DB's unique indexes enforce name/rule uniqueness under concurrency.
+    /// Returns false when a concurrent create won the race and the unique index rejected this row
+    /// (nothing written); true on success. The handler's pre-checks are the fast path; this is the backstop.
+    /// </summary>
+    Task<bool> TryInsertAsync(Alert alert, CancellationToken ct = default);
+
+    Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    Task<bool> ExistsByNameAsync(Guid userId, string name, Guid? excludeAlertId = null, CancellationToken ct = default);
+
+    Task<bool> MetricAlertExistsAsync(
+        Guid userId, Guid stockId, string metricName, AlertOperator op, decimal threshold, AlertFrequency frequency,
+        CancellationToken ct = default);
+
+    Task<bool> ReportAlertExistsAsync(Guid userId, Guid stockId, ReportEventType eventType, CancellationToken ct = default);
+
+    /// <summary>Deletes the alert only if it belongs to the user. Returns rows deleted (0 = not found/not owner).</summary>
+    Task<int> DeleteForUserAsync(Guid alertId, Guid userId, CancellationToken ct = default);
+}
