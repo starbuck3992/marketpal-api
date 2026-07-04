@@ -59,6 +59,8 @@ public static class DependencyInjection
 
         services.AddScoped<IReportRepository, ReportRepository>();
 
+        services.AddScoped<IAlertRepository, AlertRepository>();
+
         services.AddScoped<IUsageEventRepository, UsageEventRepository>();
 
         services.AddScoped<ISubscriptionRepository, SubscriptionRepository>();
