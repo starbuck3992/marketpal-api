@@ -25,6 +25,7 @@ Existing schemas (from [`AppDbContext.cs`](../../src/MarketPal.Infrastructure/Pe
 | `portfolio` | Per-user holdings: `PortfolioHolding`. |
 | `ai` | Shared AI summaries + per-user unlocks: `AiSummary`, `AiSummaryUnlock`. |
 | `dashboard` | Per-user dashboard state: `DashboardRead` (read markers). |
+| `alerts` | User-defined alerts on stocks: `Alert` (single table, `Type` discriminator for metric-threshold vs report-event). |
 | `reports` | Generated `Report` documents. |
 | `usage` | Cross-cutting request telemetry: `UsageEvent`. |
 | `billing` | Stripe subscription state: `Subscription`, `StripeWebhookEvent`. |
