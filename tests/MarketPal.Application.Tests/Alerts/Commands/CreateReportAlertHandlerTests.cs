@@ -1,0 +1,109 @@
+using FluentAssertions;
+using MarketPal.Application.Alerts.Commands.CreateReportAlert;
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Alerts;
+using Moq;
+
+namespace MarketPal.Application.Tests.Alerts.Commands;
+
+public class CreateReportAlertHandlerTests
+{
+    private readonly Mock<IStockRepository> _stocks = new();
+    private readonly Mock<IAlertRepository> _alerts = new();
+    private readonly Guid _userId = Guid.NewGuid();
+    private readonly Guid _stockId = Guid.NewGuid();
+
+    private CreateReportAlertHandler CreateHandler() => new(_stocks.Object, _alerts.Object);
+
+    private CreateReportAlertCommand ValidCommand(string? name = "AAPL earnings") =>
+        new(_userId, "AAPL", "Earnings", ["Email"], name);
+
+    private void SetupHappyPath()
+    {
+        _stocks.Setup(s => s.GetTickerIdMapAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(new Dictionary<string, Guid> { ["AAPL"] = _stockId });
+        _alerts.Setup(a => a.CountByUserIdAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+        _alerts.Setup(a => a.ExistsByNameAsync(_userId, It.IsAny<string>(), null, It.IsAny<CancellationToken>()))
+               .ReturnsAsync(false);
+        _alerts.Setup(a => a.ReportAlertExistsAsync(_userId, _stockId, It.IsAny<ReportEventType>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(false);
+    }
+
+    [Fact]
+    public async Task Handle_ValidRequest_CreatesAlert()
+    {
+        SetupHappyPath();
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.Created);
+        result.AlertId.Should().NotBeNull();
+        _alerts.Verify(a => a.Add(It.Is<Alert>(x =>
+            x.Type == AlertType.ReportEvent
+            && x.EventType == ReportEventType.Earnings
+            && x.MetricName == null
+            && x.DeliveryChannels == "Email")), Times.Once);
+        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownEventType_ReturnsInvalidInput()
+    {
+        // "Filing13F" is reserved / not selectable yet — not a valid ReportEventType.
+        var result = await CreateHandler().Handle(ValidCommand() with { EventType = "Filing13F" }, CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.InvalidInput);
+        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_InvalidName_ReturnsInvalidInput()
+    {
+        var result = await CreateHandler().Handle(ValidCommand("") , CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.InvalidInput);
+    }
+
+    [Fact]
+    public async Task Handle_NoDeliveryChannel_ReturnsInvalidInput()
+    {
+        var result = await CreateHandler().Handle(ValidCommand() with { DeliveryChannels = null }, CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.InvalidInput);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownTicker_ReturnsInvalidInput()
+    {
+        _stocks.Setup(s => s.GetTickerIdMapAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(new Dictionary<string, Guid>());
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.InvalidInput);
+    }
+
+    [Fact]
+    public async Task Handle_AlertLimitReached_ReturnsLimitReached()
+    {
+        SetupHappyPath();
+        _alerts.Setup(a => a.CountByUserIdAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(100);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.LimitReached);
+        _alerts.Verify(a => a.Add(It.IsAny<Alert>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_DuplicateRule_ReturnsDuplicateRule()
+    {
+        SetupHappyPath();
+        _alerts.Setup(a => a.ReportAlertExistsAsync(_userId, _stockId, It.IsAny<ReportEventType>(), It.IsAny<CancellationToken>()))
+               .ReturnsAsync(true);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.DuplicateRule);
+    }
+}
