@@ -5,6 +5,7 @@ using MarketPal.Application.Investors.Queries.GetInvestorHoldings;
 using MarketPal.Application.Investors.Queries.GetInvestorPerformance;
 using MarketPal.Application.Investors.Queries.GetInvestorPerformanceSeries;
 using MarketPal.Application.Investors.Queries.GetInvestorsPerformanceSeries;
+using MarketPal.Application.Investors.Queries.GetInvestorsPerformanceStats;
 using MarketPal.Application.Investors.Queries.GetInvestorQuarters;
 using MarketPal.Application.Investors.Queries.GetInvestors;
 using MarketPal.Application.Investors.Queries.GetInvestorTransactions;
@@ -92,6 +93,14 @@ public class InvestorsController(ISender sender) : ControllerBase
     public async Task<IActionResult> AggregatePerformanceSeries(CancellationToken ct)
     {
         var result = await sender.Send(new GetInvestorsPerformanceSeriesQuery(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>"X of N curated investors beat the S&amp;P 500" per horizon — list-page headline stat.</summary>
+    [HttpGet("performance/stats")]
+    public async Task<IActionResult> PerformanceStats(CancellationToken ct)
+    {
+        var result = await sender.Send(new GetInvestorsPerformanceStatsQuery(), ct);
         return Ok(result);
     }
 

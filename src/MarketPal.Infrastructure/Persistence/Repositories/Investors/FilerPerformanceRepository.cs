@@ -27,4 +27,12 @@ public class FilerPerformanceRepository : RepositoryBase<FilerPerformance>, IFil
             .AsNoTracking()
             .SingleOrDefaultAsync(p => p.FilerId == filerId, ct);
     }
+
+    public async Task<List<FilerPerformance>> GetForFeaturedFilersAsync(CancellationToken ct = default)
+    {
+        return await _context.FilerPerformances
+            .AsNoTracking()
+            .Where(p => p.Filer!.IsActive && p.Filer.IsFeatured)
+            .ToListAsync(ct);
+    }
 }

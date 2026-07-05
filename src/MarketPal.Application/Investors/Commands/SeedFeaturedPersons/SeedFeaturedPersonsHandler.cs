@@ -68,6 +68,7 @@ public class SeedFeaturedPersonsHandler(
 
         var insertedPersons = 0;
         var updatedPersons = 0;
+        var repointedFilerIds = new HashSet<Guid>();
 
         foreach (var record in records)
         {
@@ -75,6 +76,11 @@ public class SeedFeaturedPersonsHandler(
 
             if (trackedPersons.TryGetValue(record.Slug, out var existing))
             {
+                // A changed CIK repoints the person; the old filer is un-featured
+                // by the reconciliation below unless another record still uses it.
+                if (existing.PrimaryFilerId != filerId)
+                    repointedFilerIds.Add(existing.PrimaryFilerId);
+
                 existing.Name = record.Name;
                 existing.PrimaryFilerId = filerId;
                 existing.Role = record.Role;
@@ -126,14 +132,17 @@ public class SeedFeaturedPersonsHandler(
         foreach (var obsolete in obsoletePersons)
         {
             personRepo.Remove(obsolete);
-            if (!seededFilerIds.Contains(obsolete.PrimaryFilerId))
+            repointedFilerIds.Add(obsolete.PrimaryFilerId);
+        }
+
+        // Un-feature filers that lost their person (removed or repointed to a new CIK).
+        foreach (var orphanedFilerId in repointedFilerIds.Where(id => !seededFilerIds.Contains(id)))
+        {
+            var filer = await filerRepo.GetByIdAsync(orphanedFilerId, ct);
+            if (filer is not null && filer.IsFeatured)
             {
-                var filer = await filerRepo.GetByIdAsync(obsolete.PrimaryFilerId, ct);
-                if (filer is not null && filer.IsFeatured)
-                {
-                    filer.IsFeatured = false;
-                    filer.UpdatedAt = now;
-                }
+                filer.IsFeatured = false;
+                filer.UpdatedAt = now;
             }
         }
 

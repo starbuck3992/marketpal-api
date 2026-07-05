@@ -52,7 +52,9 @@ internal static class FeaturedPersonSeed
         new(
             Slug: "mohnish-pabrai",
             Name: "Mohnish Pabrai",
-            PrimaryFilerCik: "0001173334",
+            // Dalal Street, LLC — his firm's active filer. The personal CIK
+            // 0001173334 stopped filing 13Fs in 2012.
+            PrimaryFilerCik: "0001549575",
             Role: null,
             Style: "value",
             StyleLabel: "Heads-I-win value",

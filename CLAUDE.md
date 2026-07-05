@@ -170,7 +170,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/investors/{slug}/transactions?page=&pageSize=&orderBy=` | JWT. Portfolio-wide transaction feed — every changed holding across all stocks/quarters (Gridify: `year`, `quarter`, `valueUsd`, `changeInWeightPct`; default sort `year desc,quarter desc,valueUsd desc`) |
 | GET | `/investors/{slug}/performance` | JWT. Performance scalars (1Y/3Y/5Y/inception, vs S&P 500, turnover, avg holding period) |
 | GET | `/investors/{slug}/performance/series` | JWT. Cumulative quarterly return series vs S&P 500 — `{ points: [{ year, quarter, label, cumulativeReturnPct, spyCumulativeReturnPct }] }`, oldest first. Compounded from FMP's per-quarter `performancePercentage`; SPY derived as return − relativeToSP500. Empty until filers are resynced |
-| GET | `/investors/performance/series` | JWT. Aggregate "our investors vs S&P 500" — equal-weighted mean of featured filers' quarterly returns, compounded. Same shape |
+| GET | `/investors/performance/series` | JWT. Aggregate "our investors vs S&P 500" — equal-weighted mean of featured filers' quarterly returns, compounded. Same shape. Outlier quarters (|return| > 300%, FMP inflow-as-return artifacts) are dropped from means and series |
+| GET | `/investors/performance/stats` | JWT. "X of N investors beat the S&P 500" per horizon — `{ horizons: [{ period: "1Y"\|"3Y"\|"5Y"\|"SinceInception", beating, total }] }`; `total` counts only filers with data for that horizon |
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
 | POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
