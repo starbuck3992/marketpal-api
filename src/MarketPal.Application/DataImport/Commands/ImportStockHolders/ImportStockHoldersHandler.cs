@@ -24,6 +24,14 @@ public class ImportStockHoldersHandler(
         var stockIdMap = await stockRepo.GetTickerIdMapAsync([symbol], ct);
         Guid? stockId = stockIdMap.TryGetValue(symbol, out var id) ? id : null;
 
+        if (request.SummaryOnly)
+        {
+            var summaryOnly = await fmp.GetStockPositionsSummaryAsync(symbol, request.Year, request.Quarter, ct);
+            if (summaryOnly is not null)
+                await UpsertSummaryAsync(symbol, stockId, request.Year, request.Quarter, summaryOnly, now, ct);
+            return new ImportStockHoldersResult(0, false, summaryOnly is not null);
+        }
+
         // Collect all pages first — persist only after we know FMP had data, so a
         // transient FMP failure can't wipe an already-imported quarter.
         var holders = new List<StockHolder>();
