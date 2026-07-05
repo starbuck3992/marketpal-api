@@ -14,7 +14,11 @@ public record ImportStockHoldersCommand(
     string Symbol,
     int Year,
     int Quarter,
-    int MaxPages = 30) : IRequest<ImportStockHoldersResult>;
+    int MaxPages = 30,
+    // Refresh just the positions summary (1 FMP call), leaving cached holder rows
+    // alone — heals summaries that failed during an FMP outage without re-paying
+    // the full holder import.
+    bool SummaryOnly = false) : IRequest<ImportStockHoldersResult>;
 
 public record ImportStockHoldersResult(
     int HoldersImported,

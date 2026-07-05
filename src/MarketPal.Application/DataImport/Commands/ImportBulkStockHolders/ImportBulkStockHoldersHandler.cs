@@ -8,6 +8,7 @@ namespace MarketPal.Application.DataImport.Commands.ImportBulkStockHolders;
 public class ImportBulkStockHoldersHandler(
     IFilerHoldingRepository holdingRepo,
     IStockHolderRepository stockHolderRepo,
+    IStockPositionsSummaryRepository summaryRepo,
     ISender sender,
     ILogger<ImportBulkStockHoldersHandler> logger)
     : IRequestHandler<ImportBulkStockHoldersCommand, ImportBulkStockHoldersResult>
@@ -19,7 +20,7 @@ public class ImportBulkStockHoldersHandler(
         if (latest is null)
         {
             logger.LogWarning("ImportBulkStockHolders: no curated 13F data yet — nothing to pre-warm");
-            return new ImportBulkStockHoldersResult(0, 0, 0, 0, 0, 0);
+            return new ImportBulkStockHoldersResult(0, 0, 0, 0, 0, 0, 0);
         }
         var (year, quarter) = latest.Value;
 
@@ -30,6 +31,7 @@ public class ImportBulkStockHoldersHandler(
         var empty = 0;
         var capped = 0;
         var holdersTotal = 0;
+        var summariesRefreshed = 0;
         var processed = 0;
 
         foreach (var symbol in symbols)
@@ -45,6 +47,22 @@ public class ImportBulkStockHoldersHandler(
 
             if (await stockHolderRepo.ExistsForQuarterAsync(symbol, year, quarter, ct))
             {
+                // Holders cached, but heal a summary that failed during an FMP
+                // outage (missing row or all-null marker) — 1 cheap call.
+                var summary = await summaryRepo.GetAsync(symbol, year, quarter, ct);
+                if (summary is null or { InvestorsHolding: null })
+                {
+                    try
+                    {
+                        var refresh = await sender.Send(
+                            new ImportStockHoldersCommand(symbol, year, quarter, SummaryOnly: true), ct);
+                        if (refresh.SummaryFound) summariesRefreshed++;
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "ImportBulkStockHolders: summary refresh for {Symbol} failed", symbol);
+                    }
+                }
                 skipped++;
                 continue;
             }
@@ -67,9 +85,9 @@ public class ImportBulkStockHoldersHandler(
         }
 
         logger.LogInformation(
-            "ImportBulkStockHolders Q{Quarter} {Year}: {Imported} imported ({Holders} holders), {Skipped} already cached, {Empty} empty, {Capped} page-capped of {Total} symbols",
-            quarter, year, imported, holdersTotal, skipped, empty, capped, symbols.Count);
+            "ImportBulkStockHolders Q{Quarter} {Year}: {Imported} imported ({Holders} holders), {Skipped} already cached ({SummariesRefreshed} summaries healed), {Empty} empty, {Capped} page-capped of {Total} symbols",
+            quarter, year, imported, holdersTotal, skipped, summariesRefreshed, empty, capped, symbols.Count);
 
-        return new ImportBulkStockHoldersResult(symbols.Count, imported, skipped, empty, capped, holdersTotal);
+        return new ImportBulkStockHoldersResult(symbols.Count, imported, skipped, empty, capped, holdersTotal, summariesRefreshed);
     }
 }

@@ -20,4 +20,7 @@ public record ImportBulkStockHoldersResult(
     int SymbolsSkipped,
     int SymbolsEmpty,
     int SymbolsCapped,
-    int HoldersImported);
+    int HoldersImported,
+    // Cached symbols whose missing/marker summary was re-fetched (1 FMP call each)
+    // — heals summaries that failed during an FMP outage.
+    int SummariesRefreshed);
