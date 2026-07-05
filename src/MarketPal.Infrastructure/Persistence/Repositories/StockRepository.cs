@@ -37,11 +37,23 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
             .ToListAsync(ct);
     }
 
-    public async Task<Dictionary<string, Guid>> GetTickerIdMapAsync(IEnumerable<string> tickers, CancellationToken ct = default)
+    public Task<Dictionary<string, Guid>> GetTickerIdMapAsync(IEnumerable<string> tickers, CancellationToken ct = default)
+        => GetTickerIdMapCoreAsync(tickers, null, ct);
+
+    public Task<Dictionary<string, Guid>> GetTickerIdMapAsync(IEnumerable<string> tickers, AssetType assetType, CancellationToken ct = default)
+        => GetTickerIdMapCoreAsync(tickers, assetType, ct);
+
+    private async Task<Dictionary<string, Guid>> GetTickerIdMapCoreAsync(
+        IEnumerable<string> tickers, AssetType? assetType, CancellationToken ct)
     {
-        return await _context.Stocks
+        var query = _context.Stocks
             .AsNoTracking()
-            .Where(s => tickers.Contains(s.Ticker))
+            .Where(s => tickers.Contains(s.Ticker));
+
+        if (assetType is not null)
+            query = query.Where(s => s.AssetType == assetType.Value);
+
+        return await query
             .Select(s => new { s.Ticker, s.Id })
             .ToDictionaryAsync(s => s.Ticker.ToUpper(), s => s.Id, ct);
     }
@@ -75,6 +87,7 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
             .Where(s =>
                 s.Ticker.Contains(upperQuery) ||
                 EF.Functions.ILike(s.Name, $"%{query}%"))
+            .Where(s => s.AssetType == AssetType.Stock)
             .OrderBy(s =>
                 !s.Ticker.Contains(".") && s.Ticker.Contains(upperQuery) ? 1 :
                 !s.Ticker.Contains(".") && EF.Functions.ILike(s.Name, $"%{query}%") ? 2 :
