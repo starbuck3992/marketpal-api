@@ -54,6 +54,9 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
     /// <summary>Top-N holdings by weight in each filer's latest quarter. One batched query for a page of filers.</summary>
     Task<List<FilerTopPositionRow>> GetTopPositionsAsync(
         IReadOnlyCollection<Guid> filerIds, int topN, CancellationToken ct = default);
+
+    /// <summary>Distinct symbols held by active+featured filers in the given quarter (sold-out excluded) — the pre-warm universe for the all-holders cache.</summary>
+    Task<List<string>> GetDistinctSymbolsForQuarterAsync(int year, int quarter, CancellationToken ct = default);
 }
 
 public record FilerTopPositionRow(

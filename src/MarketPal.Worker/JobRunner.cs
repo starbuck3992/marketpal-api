@@ -1,5 +1,6 @@
 using MarketPal.Application.DataImport.Commands.CheckNewFilings;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
+using MarketPal.Application.DataImport.Commands.ImportBulkStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
@@ -106,6 +107,10 @@ public class JobRunner(
 
             case "check-13f-filings":
                 await SendInNewScope<CheckNewFilingsCommand, CheckNewFilingsResult>(scopeFactory, new(), ct);
+                break;
+
+            case "import-stock-holders-bulk":
+                await SendInNewScope<ImportBulkStockHoldersCommand, ImportBulkStockHoldersResult>(scopeFactory, new(), ct);
                 break;
 
             default:

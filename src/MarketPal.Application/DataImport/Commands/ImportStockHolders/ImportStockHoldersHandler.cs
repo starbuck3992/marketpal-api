@@ -91,8 +91,10 @@ public class ImportStockHoldersHandler(
             }
         }
 
-        if (summary is not null)
-            await UpsertSummaryAsync(symbol, stockId, request.Year, request.Quarter, summary, now, ct);
+        // Always write the summary row — with all-null metrics when FMP had nothing —
+        // so it doubles as a "checked, no data" marker and page views don't re-trigger
+        // the FMP fetch for empty quarters. A later re-import overwrites the marker.
+        await UpsertSummaryAsync(symbol, stockId, request.Year, request.Quarter, summary, now, ct);
 
         logger.LogInformation(
             "ImportStockHolders {Symbol} Q{Quarter} {Year}: {Count} holders, summary={Summary}, truncated={Truncated}",
@@ -103,7 +105,7 @@ public class ImportStockHoldersHandler(
 
     private async Task UpsertSummaryAsync(
         string symbol, Guid? stockId, int year, int quarter,
-        Common.Models.FmpClient.FmpStockPositionsSummaryData src, DateTime now, CancellationToken ct)
+        Common.Models.FmpClient.FmpStockPositionsSummaryData? src, DateTime now, CancellationToken ct)
     {
         var entity = await summaryRepo.GetAsync(symbol, year, quarter, ct);
         if (entity is null)
@@ -120,18 +122,18 @@ public class ImportStockHoldersHandler(
             summaryRepo.Add(entity);
         }
 
-        entity.InvestorsHolding = src.InvestorsHolding;
-        entity.InvestorsHoldingChange = src.InvestorsHoldingChange;
-        entity.NumberOf13FShares = src.NumberOf13FShares;
-        entity.TotalInvested = src.TotalInvested;
-        entity.OwnershipPercent = src.OwnershipPercent;
-        entity.NewPositions = src.NewPositions;
-        entity.IncreasedPositions = src.IncreasedPositions;
-        entity.ClosedPositions = src.ClosedPositions;
-        entity.ReducedPositions = src.ReducedPositions;
-        entity.TotalCalls = src.TotalCalls;
-        entity.TotalPuts = src.TotalPuts;
-        entity.PutCallRatio = src.PutCallRatio;
+        entity.InvestorsHolding = src?.InvestorsHolding;
+        entity.InvestorsHoldingChange = src?.InvestorsHoldingChange;
+        entity.NumberOf13FShares = src?.NumberOf13FShares;
+        entity.TotalInvested = src?.TotalInvested;
+        entity.OwnershipPercent = src?.OwnershipPercent;
+        entity.NewPositions = src?.NewPositions;
+        entity.IncreasedPositions = src?.IncreasedPositions;
+        entity.ClosedPositions = src?.ClosedPositions;
+        entity.ReducedPositions = src?.ReducedPositions;
+        entity.TotalCalls = src?.TotalCalls;
+        entity.TotalPuts = src?.TotalPuts;
+        entity.PutCallRatio = src?.PutCallRatio;
         entity.UpdatedAt = now;
 
         await summaryRepo.SaveChangesAsync(ct);

@@ -30,9 +30,18 @@ public class GetStockAllInvestorsHandler(
         var stockKnown = stockIdMap.ContainsKey(ticker);
 
         // Lazy import: 13F data is immutable within a quarter, so the first request
-        // pays the FMP fetch and everyone after reads the DB.
-        if (!await stockHolderRepo.ExistsForQuarterAsync(ticker, year, quarter, ct))
+        // pays the FMP fetch and everyone after reads the DB. The summary row doubles
+        // as a "checked, no data" marker — its presence means don't re-hit FMP even
+        // when the holder list came back empty. Gated to tickers we actually know:
+        // otherwise any authenticated caller could burn FMP quota (and pollute the
+        // marker table) by spamming garbage symbols. Pre-warmed exotic symbols
+        // (cached but not in market.stocks) still serve from the DB below.
+        var summary = await summaryRepo.GetAsync(ticker, year, quarter, ct);
+        if (stockKnown && summary is null && !await stockHolderRepo.ExistsForQuarterAsync(ticker, year, quarter, ct))
+        {
             await sender.Send(new ImportStockHoldersCommand(ticker, year, quarter), ct);
+            summary = await summaryRepo.GetAsync(ticker, year, quarter, ct);
+        }
 
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize == 0 ? 50 : request.PageSize, 1, 100);
@@ -41,15 +50,14 @@ public class GetStockAllInvestorsHandler(
 
         if (!stockKnown && total == 0)
             return new GetStockAllInvestorsResult(false, null);
-
-        var summary = await summaryRepo.GetAsync(ticker, year, quarter, ct);
         var items = await MapWithTrackedLinksAsync(holders, ct);
         var totalPages = total > 0 ? (int)Math.Ceiling(total / (double)pageSize) : 0;
 
         return new GetStockAllInvestorsResult(true, new StockAllInvestorsDto(
             Year: year,
             Quarter: quarter,
-            Summary: summary is null ? null : ToSummaryDto(summary),
+            // An all-null row is the "checked, no data" marker — surface it as no summary.
+            Summary: summary?.InvestorsHolding is null ? null : ToSummaryDto(summary!),
             Items: items,
             Page: page,
             PageSize: pageSize,
