@@ -21,6 +21,13 @@ public class Stock : BaseEntity
     public bool IsEtf { get; set; }
     public bool IsAdr { get; set; }
     public bool IsFund { get; set; }
+
+    /// <summary>
+    /// Instrument kind. Equities/ETFs are Stock; benchmark indices (e.g. ^SP500TR) are Index
+    /// and are excluded from equity-facing surfaces (search, portfolio/watchlist add).
+    /// </summary>
+    public AssetType AssetType { get; set; } = AssetType.Stock;
+
     public bool IsActive { get; set; } = true;
     public DateTime? LastRetrieval { get; set; }
     
