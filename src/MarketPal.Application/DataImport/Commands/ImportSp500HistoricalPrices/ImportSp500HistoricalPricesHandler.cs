@@ -12,7 +12,7 @@ public class ImportSp500HistoricalPricesHandler(
     : IRequestHandler<ImportSp500HistoricalPricesCommand, ImportSp500HistoricalPricesResult>
 {
     // How far back to seed on the very first run, when no history is stored yet.
-    private const int BackfillYears = 10;
+    private const int BackfillYears = 15;
 
     public async Task<ImportSp500HistoricalPricesResult> Handle(ImportSp500HistoricalPricesCommand request, CancellationToken ct)
     {
