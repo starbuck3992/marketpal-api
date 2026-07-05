@@ -113,6 +113,9 @@ This keeps the handler layer simple and resilient to FMP outages.
 ### Per-ticker endpoints have multiple param shapes
 FMP isn't consistent. Some endpoints take `symbol=AAPL` (single), some take `symbols=AAPL,MSFT` (CSV-style). Check the FMP docs before assuming.
 
+### URL-encode symbols with special characters
+Index/benchmark tickers contain URL-unsafe characters (e.g. the `^` in `^SP500TR`). `GetHistoricalPriceEodAsync` runs the symbol through `Uri.EscapeDataString(...)` before building the URL — do the same for any new endpoint that may be called with an index symbol. Plain equity tickers are unaffected.
+
 ### Insider trades quantity types
 `SecuritiesOwned` and `SecuritiesTransacted` were originally typed `long` (whole-share counts) but FMP returns fractional values (e.g., from RSU vesting). They're now **`decimal` with `HasPrecision(18, 4)`**. Don't change them back without checking sample data — you'll start getting `JsonException` parse failures.
 

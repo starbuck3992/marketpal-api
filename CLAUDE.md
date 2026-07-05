@@ -119,7 +119,7 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 
 | Schema | Purpose |
 |--------|---------|
-| `market` | stocks, stock_quotes, company_profiles |
+| `market` | tradeable instruments + their quote/profile/history — `stocks` (`AssetType` discriminator Stock/Etf/Index; ^SP500TR seeded as Index and excluded from equity surfaces), `stock_quotes`, `company_profiles`, `historical_prices` (daily EOD series, unique `(StockId, Window, Date)`; powers the S&P 500 benchmark, extensible to more indices/windows) |
 | `financials` | income statements, balance sheets (planned) |
 | `news` | articles, sentiment (planned) |
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
