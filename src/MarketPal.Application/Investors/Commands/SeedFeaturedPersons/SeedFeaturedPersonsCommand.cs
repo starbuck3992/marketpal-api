@@ -8,4 +8,5 @@ public record SeedFeaturedPersonsResult(
     int InsertedPersons,
     int UpdatedPersons,
     int FlippedFilers,
-    int CreatedPlaceholderFilers);
+    int CreatedPlaceholderFilers,
+    int RemovedPersons);

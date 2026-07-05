@@ -13,4 +13,9 @@ public interface IPersonRepository : IRepository<Person>
 
     Task<ILookup<Guid, Person>> GetByPrimaryFilerIdsAsync(
         IReadOnlyCollection<Guid> filerIds, CancellationToken ct = default);
+
+    /// <summary>All persons (the table is seed-owned, ~60 rows) — for seed reconciliation and photo enrichment.</summary>
+    Task<List<Person>> GetAllAsync(CancellationToken ct = default);
+
+    void Remove(Person person);
 }

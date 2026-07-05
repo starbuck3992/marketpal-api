@@ -70,6 +70,7 @@ public class GetInvestorsHandler(
             FilerName: refDto.FilerName,
             Style: person?.Style,
             StyleLabel: person?.StyleLabel,
+            PhotoUrl: person?.PhotoUrl,
             AssetsUnderManagement: filer.AssetsUnderManagement,
             PositionsCount: filer.Performance?.PositionsCount,
             Performance1Year: filer.Performance?.Performance1Year,

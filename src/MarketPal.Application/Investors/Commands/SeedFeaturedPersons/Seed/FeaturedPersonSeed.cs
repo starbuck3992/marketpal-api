@@ -8,7 +8,11 @@ internal record FeaturedPersonSeedRecord(
     string? Style,
     string? StyleLabel,
     string? Bio,
-    string? BioCs
+    string? BioCs,
+    // Optional manual portrait override. Null = leave whatever the Wikipedia
+    // enricher filled (the seed never clears an enriched photo).
+    string? PhotoUrl = null,
+    string? PhotoAttribution = null
 );
 
 internal static class FeaturedPersonSeed
@@ -246,14 +250,15 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel a CEO Citadel. Jeden z největších multi-strategy hedge fondů na světě; kvantitativní akcie, fixed income, komodity a kreditní strategie."
         ),
         new(
-            Slug: "jim-simons",
-            Name: "Jim Simons",
+            // Institution entry (Jim Simons died in 2024; the firm keeps filing).
+            Slug: "renaissance-technologies",
+            Name: "Renaissance Technologies",
             PrimaryFilerCik: "0001037389",
             Role: null,
             Style: "quant",
             StyleLabel: "Systematic quant",
-            Bio: "Founder of Renaissance Technologies. Mathematician who pioneered fully systematic, signal-driven quantitative investing — Medallion is among the most successful funds ever.",
-            BioCs: "Zakladatel Renaissance Technologies. Matematik, který odstartoval plně systematické, signálem řízené kvantitativní investování — fond Medallion patří k nejúspěšnějším v historii."
+            Bio: "Quantitative manager founded by mathematician Jim Simons (1938–2024). Pioneered fully systematic, signal-driven investing — its Medallion fund is among the most successful ever.",
+            BioCs: "Kvantitativní správce založený matematikem Jimem Simonsem (1938–2024). Průkopník plně systematického, signálem řízeného investování — fond Medallion patří k nejúspěšnějším v historii."
         ),
         new(
             Slug: "david-shaw",
@@ -426,16 +431,6 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel Brave Warrior Advisors. Koncentrovaný hodnotový investor spravující 10–15 pozic s hlubokou analýzou každé."
         ),
         new(
-            Slug: "allan-mecham",
-            Name: "Allan Mecham",
-            PrimaryFilerCik: "0001568820",
-            Role: null,
-            Style: "value",
-            StyleLabel: "Reclusive concentrated",
-            Bio: "Founder of Arlington Value. Self-taught reclusive value investor operating from Salt Lake City; ultra-concentrated long-term portfolio.",
-            BioCs: "Zakladatel Arlington Value. Samouk a skrytý hodnotový investor operující ze Salt Lake City; ultra-koncentrované dlouhodobé portfolio."
-        ),
-        new(
             Slug: "bruce-berkowitz",
             Name: "Bruce Berkowitz",
             PrimaryFilerCik: "0001056831",
@@ -464,16 +459,6 @@ internal static class FeaturedPersonSeed
             StyleLabel: "Free-cash-flow value",
             Bio: "Founder of Yacktman Asset Management. Long-running value investor focused on free cash flow yield and management capital allocation discipline.",
             BioCs: "Zakladatel Yacktman Asset Management. Dlouhodobý hodnotový investor zaměřený na výnos volného cash flow a disciplinu alokace kapitálu vedení."
-        ),
-        new(
-            Slug: "charles-de-vaulx",
-            Name: "Charles de Vaulx",
-            PrimaryFilerCik: "0001456417",
-            Role: null,
-            Style: "value",
-            StyleLabel: "International value",
-            Bio: "Co-founder of International Value Advisers. Global value investor with significant cash and out-of-favor international equity exposure.",
-            BioCs: "Spoluzakladatel International Value Advisers. Globální hodnotový investor s významnou hotovostí a expozicí v nepopulárních zahraničních akciích."
         ),
         new(
             Slug: "mark-hillman",
@@ -646,14 +631,44 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel Lakewood Capital Management. Long/short hodnotový investor s koncentrovaným portfoliem a detailními tezemi na úrovni firem."
         ),
         new(
-            Slug: "jeff-ubben",
-            Name: "Jeff Ubben",
-            PrimaryFilerCik: "0001817187",
+            Slug: "li-lu",
+            Name: "Li Lu",
+            PrimaryFilerCik: "0001709323",
+            Role: null,
+            Style: "value",
+            StyleLabel: "Concentrated value",
+            Bio: "Founder of Himalaya Capital. Charlie Munger's chosen manager, often called the \"Chinese Buffett\"; ultra-concentrated long-term value portfolio spanning US and Asian equities.",
+            BioCs: "Zakladatel Himalaya Capital. Manažer vybraný Charliem Mungerem, často nazývaný \"čínský Buffett\"; ultra-koncentrované dlouhodobé hodnotové portfolio napříč americkými a asijskými akciemi."
+        ),
+        new(
+            Slug: "terry-smith",
+            Name: "Terry Smith",
+            PrimaryFilerCik: "0001569205",
+            Role: null,
+            Style: "quality",
+            StyleLabel: "Quality compounder",
+            Bio: "Founder of Fundsmith. \"Buy good companies, don't overpay, do nothing\" — concentrated global quality-growth portfolio held for the very long term.",
+            BioCs: "Zakladatel Fundsmith. \"Kupuj dobré firmy, nepřeplácej, nic nedělej\" — koncentrované globální portfolio kvalitních rostoucích firem držené velmi dlouhodobě."
+        ),
+        new(
+            Slug: "chris-hohn",
+            Name: "Chris Hohn",
+            PrimaryFilerCik: "0001647251",
             Role: null,
             Style: "activist",
-            StyleLabel: "Sustainability activist",
-            Bio: "Founder of Inclusive Capital Partners. Former ValueAct CIO now focused on environmental and social transition through engaged ownership.",
-            BioCs: "Zakladatel Inclusive Capital Partners. Bývalý CIO ValueAct nyní zaměřený na environmentální a sociální transformaci skrze angažované vlastnictví."
+            StyleLabel: "Concentrated activist",
+            Bio: "Founder of TCI Fund Management. Runs one of the world's largest and most concentrated activist books — roughly a dozen high-moat positions held with an owner's mindset.",
+            BioCs: "Zakladatel TCI Fund Management. Spravuje jedno z největších a nejkoncentrovanějších aktivistických portfolií na světě — zhruba tucet pozic s vysokým příkopem držených s mentalitou vlastníka."
+        ),
+        new(
+            Slug: "rajiv-jain",
+            Name: "Rajiv Jain",
+            PrimaryFilerCik: "0001697233",
+            Role: null,
+            Style: "quality",
+            StyleLabel: "Adaptive quality growth",
+            Bio: "Founder and CIO of GQG Partners. Quality-growth investor known for pragmatically rotating between sectors and geographies rather than sticking to a fixed style box.",
+            BioCs: "Zakladatel a CIO GQG Partners. Investor do kvalitního růstu známý pragmatickou rotací mezi sektory a regiony namísto držení fixního stylu."
         )
     ];
 }

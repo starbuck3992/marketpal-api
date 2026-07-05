@@ -5,6 +5,7 @@ using MarketPal.Infrastructure.ExternalApis.Anthropic;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
 using MarketPal.Infrastructure.ExternalApis.Stripe;
+using MarketPal.Infrastructure.ExternalApis.Wikipedia;
 using MarketPal.Infrastructure.Persistence;
 using MarketPal.Infrastructure.Persistence.Repositories;
 using MarketPal.Infrastructure.Persistence.Repositories.Investors;
@@ -80,6 +81,13 @@ public static class DependencyInjection
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
                                          ?? "https://financialmodelingprep.com");
+        });
+
+        services.AddHttpClient<IWikipediaClient, WikipediaClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://en.wikipedia.org");
+            // Wikipedia's API policy requires an identifying User-Agent.
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MarketPal/1.0 (https://marketpal.io)");
         });
 
         services.AddHttpClient<IDiscordAuthService, DiscordAuthService>(client =>
