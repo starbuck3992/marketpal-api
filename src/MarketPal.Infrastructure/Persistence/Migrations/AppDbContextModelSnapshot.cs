@@ -2984,11 +2984,56 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.ToTable("company_profiles", "market");
                 });
 
+            modelBuilder.Entity("MarketPal.Domain.Market.HistoricalPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Volume")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Window")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId", "Window", "Date")
+                        .IsUnique();
+
+                    b.ToTable("historical_prices", "market");
+                });
+
             modelBuilder.Entity("MarketPal.Domain.Market.Stock", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("AssetType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("Stock");
 
                     b.Property<string>("Cik")
                         .HasMaxLength(20)
@@ -3073,6 +3118,27 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("stocks", "market");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("5e500000-0000-4000-8000-000000000001"),
+                            AssetType = "Index",
+                            Country = "US",
+                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Currency = "USD",
+                            Exchange = "INDEX",
+                            ExchangeFullName = "S&P Global Index",
+                            Industry = "Index",
+                            IsActive = true,
+                            IsAdr = false,
+                            IsEtf = false,
+                            IsFund = false,
+                            Name = "S&P 500 (Total Return)",
+                            Sector = "Index",
+                            Ticker = "^SP500TR",
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Market.StockImportState", b =>
@@ -3744,6 +3810,17 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
                         .WithOne("Profile")
                         .HasForeignKey("MarketPal.Domain.Market.CompanyProfile", "StockId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Stock");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Market.HistoricalPrice", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Market.Stock", "Stock")
+                        .WithMany()
+                        .HasForeignKey("StockId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
