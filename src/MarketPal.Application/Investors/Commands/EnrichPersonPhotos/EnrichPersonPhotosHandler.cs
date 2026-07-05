@@ -30,6 +30,16 @@ public class EnrichPersonPhotosHandler(
             var image = await wikipedia.GetLeadImageAsync(person.Name, ct);
             if (image is null)
             {
+                // On force, clear an enricher-written photo that no longer validates
+                // (e.g. an earlier wrong-person match). Manual seed overrides are
+                // re-applied by the seed command, so nothing curated is lost.
+                if (request.Force && person.PhotoUrl is not null)
+                {
+                    person.PhotoUrl = null;
+                    person.PhotoAttribution = null;
+                    person.UpdatedAt = now;
+                    updated++;
+                }
                 noMatch.Add(person.Slug);
                 continue;
             }
