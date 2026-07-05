@@ -57,7 +57,7 @@ public class ImportSp500HistoricalPricesHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FetchedPrices_UpsertsRowsMappedToDailyWindow()
+    public async Task Handle_FetchedPrices_UpsertsRowsMappedToDailyWindowAndReturnsCounts()
     {
         _repo.Setup(r => r.GetLatestDateAsync(It.IsAny<Guid>(), It.IsAny<PriceWindow>(), It.IsAny<CancellationToken>()))
              .ReturnsAsync((DateOnly?)null);
@@ -70,7 +70,10 @@ public class ImportSp500HistoricalPricesHandlerTests
              .Callback<IReadOnlyList<HistoricalPrice>, CancellationToken>((rows, _) => captured = rows)
              .ReturnsAsync(2);
 
-        await CreateHandler().Handle(new ImportSp500HistoricalPricesCommand(), CancellationToken.None);
+        var result = await CreateHandler().Handle(new ImportSp500HistoricalPricesCommand(), CancellationToken.None);
+
+        result.Fetched.Should().Be(2);
+        result.Inserted.Should().Be(2);
 
         captured.Should().NotBeNull();
         var rows = captured!;
@@ -80,14 +83,16 @@ public class ImportSp500HistoricalPricesHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FmpReturnsNothing_DoesNotUpsert()
+    public async Task Handle_FmpReturnsNothing_DoesNotUpsertAndReturnsZero()
     {
         _repo.Setup(r => r.GetLatestDateAsync(It.IsAny<Guid>(), It.IsAny<PriceWindow>(), It.IsAny<CancellationToken>()))
              .ReturnsAsync((DateOnly?)null);
         SetupFetch();
 
-        await CreateHandler().Handle(new ImportSp500HistoricalPricesCommand(), CancellationToken.None);
+        var result = await CreateHandler().Handle(new ImportSp500HistoricalPricesCommand(), CancellationToken.None);
 
+        result.Fetched.Should().Be(0);
+        result.Inserted.Should().Be(0);
         _repo.Verify(r => r.UpsertAsync(It.IsAny<IReadOnlyList<HistoricalPrice>>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }

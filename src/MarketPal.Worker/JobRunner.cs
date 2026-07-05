@@ -103,7 +103,7 @@ public class JobRunner(
                 break;
 
             case "import-sp500-historical-prices":
-                await SendInNewScope<ImportSp500HistoricalPricesCommand>(scopeFactory, new(), ct);
+                await SendInNewScope<ImportSp500HistoricalPricesCommand, ImportSp500HistoricalPricesResult>(scopeFactory, new(), ct);
                 break;
 
             case "renew-token-balances":

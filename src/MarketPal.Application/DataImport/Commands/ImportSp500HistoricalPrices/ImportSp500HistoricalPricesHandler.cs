@@ -9,12 +9,12 @@ public class ImportSp500HistoricalPricesHandler(
     IFmpClient fmpClient,
     IHistoricalPriceRepository historicalPriceRepository,
     ILogger<ImportSp500HistoricalPricesHandler> logger)
-    : IRequestHandler<ImportSp500HistoricalPricesCommand>
+    : IRequestHandler<ImportSp500HistoricalPricesCommand, ImportSp500HistoricalPricesResult>
 {
     // How far back to seed on the very first run, when no history is stored yet.
     private const int BackfillYears = 10;
 
-    public async Task Handle(ImportSp500HistoricalPricesCommand request, CancellationToken ct)
+    public async Task<ImportSp500HistoricalPricesResult> Handle(ImportSp500HistoricalPricesCommand request, CancellationToken ct)
     {
         var stockId = KnownStocks.Sp500TrId;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -35,7 +35,7 @@ public class ImportSp500HistoricalPricesHandler(
             logger.LogWarning(
                 "ImportSp500HistoricalPrices: FMP returned no prices for {Ticker} from {From} to {To}",
                 KnownStocks.Sp500TrTicker, from, today);
-            return;
+            return new ImportSp500HistoricalPricesResult(0, 0);
         }
 
         var rows = prices
@@ -54,5 +54,7 @@ public class ImportSp500HistoricalPricesHandler(
         logger.LogInformation(
             "ImportSp500HistoricalPrices: fetched {Fetched} from {From} to {To}, inserted {Inserted} new",
             prices.Count, from, today, inserted);
+
+        return new ImportSp500HistoricalPricesResult(prices.Count, inserted);
     }
 }
