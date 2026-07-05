@@ -108,6 +108,8 @@ The public DTO returned to handlers is in `Application/Common/Models/FmpClient/F
 
 This keeps the handler layer simple and resilient to FMP outages.
 
+⚠️ Consequence: **quota exhaustion (429) is indistinguishable from "no data" at the handler level** — a burned-out key makes every import silently report zero rows. `FmpLoggingHandler` (registered on the HttpClient in DI) logs every non-success FMP status to make this visible in Cloud Run logs; if imports suddenly return empty across unrelated endpoints, check the logs and the FMP dashboard quota first. Import handlers deliberately collect-before-delete, so an empty (quota-dead) response never wipes previously cached data.
+
 ## Gotchas
 
 ### Per-ticker endpoints have multiple param shapes

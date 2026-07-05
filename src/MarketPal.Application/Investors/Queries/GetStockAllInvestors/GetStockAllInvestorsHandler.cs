@@ -16,6 +16,8 @@ public class GetStockAllInvestorsHandler(
     ISender sender)
     : IRequestHandler<GetStockAllInvestorsQuery, GetStockAllInvestorsResult>
 {
+    private const int MarkerRetryDays = 3;
+
     public async Task<GetStockAllInvestorsResult> Handle(GetStockAllInvestorsQuery request, CancellationToken ct)
     {
         var ticker = request.Ticker.Trim().ToUpperInvariant();
@@ -36,8 +38,14 @@ public class GetStockAllInvestorsHandler(
         // otherwise any authenticated caller could burn FMP quota (and pollute the
         // marker table) by spamming garbage symbols. Pre-warmed exotic symbols
         // (cached but not in market.stocks) still serve from the DB below.
+        // Markers expire after a few days: an empty result minted during an FMP
+        // outage/throttle must not blank the stock for the whole quarter.
         var summary = await summaryRepo.GetAsync(ticker, year, quarter, ct);
-        if (stockKnown && summary is null && !await stockHolderRepo.ExistsForQuarterAsync(ticker, year, quarter, ct))
+        var markerExpired = summary is { InvestorsHolding: null }
+            && summary.UpdatedAt < DateTime.UtcNow.AddDays(-MarkerRetryDays);
+        if (stockKnown
+            && (summary is null || markerExpired)
+            && !await stockHolderRepo.ExistsForQuarterAsync(ticker, year, quarter, ct))
         {
             await sender.Send(new ImportStockHoldersCommand(ticker, year, quarter), ct);
             summary = await summaryRepo.GetAsync(ticker, year, quarter, ct);
@@ -87,7 +95,6 @@ public class GetStockAllInvestorsHandler(
             return new StockAllInvestorPositionDto(
                 Cik: h.Cik,
                 InvestorName: h.InvestorName,
-                IsTracked: refDto is not null,
                 Slug: refDto?.Slug,
                 Kind: refDto?.Kind,
                 DisplayName: refDto?.DisplayName,

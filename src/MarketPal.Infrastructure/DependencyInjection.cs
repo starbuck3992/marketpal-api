@@ -78,11 +78,15 @@ public static class DependencyInjection
         services.AddScoped<IStockHolderRepository, StockHolderRepository>();
         services.AddScoped<IStockPositionsSummaryRepository, StockPositionsSummaryRepository>();
 
+        services.AddTransient<FmpLoggingHandler>();
         services.AddHttpClient<IFmpClient, FmpClient>(client =>
         {
             client.BaseAddress = new Uri(configuration["fmp:BaseUrl"]
                                          ?? "https://financialmodelingprep.com");
-        });
+            // Fail fast when FMP throttles by stalling connections — the default
+            // 100s would make every bulk-loop iteration hang for the full window.
+            client.Timeout = TimeSpan.FromSeconds(30);
+        }).AddHttpMessageHandler<FmpLoggingHandler>();
 
         services.AddHttpClient<IWikipediaClient, WikipediaClient>(client =>
         {

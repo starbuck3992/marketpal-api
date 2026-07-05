@@ -4,6 +4,7 @@ using MarketPal.Application.Investors.Queries.GetInvestorHoldingDetail;
 using MarketPal.Application.Investors.Queries.GetInvestorHoldings;
 using MarketPal.Application.Investors.Queries.GetInvestorPerformance;
 using MarketPal.Application.Investors.Queries.GetInvestorPerformanceSeries;
+using MarketPal.Application.Investors.Queries.GetInvestorQuarterlyPerformance;
 using MarketPal.Application.Investors.Queries.GetInvestorsPerformanceSeries;
 using MarketPal.Application.Investors.Queries.GetInvestorsPerformanceStats;
 using MarketPal.Application.Investors.Queries.GetInvestorQuarters;
@@ -110,5 +111,14 @@ public class InvestorsController(ISender sender) : ControllerBase
         var result = await sender.Send(new GetInvestorPerformanceSeriesQuery(slug), ct);
         if (!result.InvestorFound) return NotFound();
         return Ok(result.Series);
+    }
+
+    /// <summary>Per-quarter (non-cumulative) returns vs the S&amp;P 500 — the FE's quarterly bar chart.</summary>
+    [HttpGet("{slug}/performance/quarterly")]
+    public async Task<IActionResult> QuarterlyPerformance(string slug, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetInvestorQuarterlyPerformanceQuery(slug), ct);
+        if (!result.InvestorFound) return NotFound();
+        return Ok(result.Data);
     }
 }
