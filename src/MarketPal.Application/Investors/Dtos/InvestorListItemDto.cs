@@ -7,6 +7,7 @@ public record InvestorListItemDto(
     string FilerName,
     string? Style,
     string? StyleLabel,
+    string? PhotoUrl,
     decimal? AssetsUnderManagement,
     int? PositionsCount,
     decimal? Performance1Year,

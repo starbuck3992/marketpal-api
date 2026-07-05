@@ -1,5 +1,6 @@
 using MarketPal.Api.Filters;
 using MarketPal.Application.DataImport.Commands.CheckNewFilings;
+using MarketPal.Application.Investors.Commands.EnrichPersonPhotos;
 using MarketPal.Application.DataImport.Commands.ImportFilerSnapshots;
 using MarketPal.Application.DataImport.Commands.SyncFilersList;
 using MarketPal.Application.Investors.Commands.SeedFeaturedPersons;
@@ -37,6 +38,17 @@ public class AdminInvestorsController(ISender sender) : ControllerBase
     public async Task<IActionResult> SeedFeaturedPersons(CancellationToken ct)
     {
         var result = await sender.Send(new SeedFeaturedPersonsCommand(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Best-effort fill investor portraits from Wikipedia lead images. Skips persons
+    /// that already have a photo unless force=true; review NoMatchSlugs in the result.
+    /// </summary>
+    [HttpPost("enrich-photos")]
+    public async Task<IActionResult> EnrichPhotos([FromQuery] bool? force, CancellationToken ct)
+    {
+        var result = await sender.Send(new EnrichPersonPhotosCommand(force ?? false), ct);
         return Ok(result);
     }
 

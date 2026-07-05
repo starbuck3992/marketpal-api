@@ -82,6 +82,13 @@ public class SeedFeaturedPersonsHandler(
                 existing.StyleLabel = record.StyleLabel;
                 existing.Bio = record.Bio;
                 existing.BioCs = record.BioCs;
+                // Null in the seed means "no manual override" — never clear a
+                // photo the Wikipedia enricher filled.
+                if (record.PhotoUrl is not null)
+                {
+                    existing.PhotoUrl = record.PhotoUrl;
+                    existing.PhotoAttribution = record.PhotoAttribution;
+                }
                 existing.UpdatedAt = now;
                 updatedPersons++;
             }
@@ -98,6 +105,8 @@ public class SeedFeaturedPersonsHandler(
                     StyleLabel = record.StyleLabel,
                     Bio = record.Bio,
                     BioCs = record.BioCs,
+                    PhotoUrl = record.PhotoUrl,
+                    PhotoAttribution = record.PhotoAttribution,
                     CreatedAt = now,
                     UpdatedAt = now
                 });
@@ -105,12 +114,35 @@ public class SeedFeaturedPersonsHandler(
             }
         }
 
+        // Reconcile removals: the persons table is seed-owned, so anyone no longer
+        // in the seed gets removed and their filer un-featured (unless another seed
+        // record still points at that filer) — dropping them from the curated list.
+        var seedSlugs = slugs.ToHashSet();
+        var seededFilerIds = records.Select(r => trackedFilers[r.PrimaryFilerCik].Id).ToHashSet();
+        var obsoletePersons = (await personRepo.GetAllAsync(ct))
+            .Where(p => !seedSlugs.Contains(p.Slug))
+            .ToList();
+
+        foreach (var obsolete in obsoletePersons)
+        {
+            personRepo.Remove(obsolete);
+            if (!seededFilerIds.Contains(obsolete.PrimaryFilerId))
+            {
+                var filer = await filerRepo.GetByIdAsync(obsolete.PrimaryFilerId, ct);
+                if (filer is not null && filer.IsFeatured)
+                {
+                    filer.IsFeatured = false;
+                    filer.UpdatedAt = now;
+                }
+            }
+        }
+
         await personRepo.SaveChangesAsync(ct);
 
         logger.LogInformation(
-            "SeedFeaturedPersons completed — persons: +{Inserted}/~{Updated}, filers flipped: {Flipped}, placeholder filers created: {Placeholder}",
-            insertedPersons, updatedPersons, flippedFilers, createdPlaceholderFilers);
+            "SeedFeaturedPersons completed — persons: +{Inserted}/~{Updated}/-{Removed}, filers flipped: {Flipped}, placeholder filers created: {Placeholder}",
+            insertedPersons, updatedPersons, obsoletePersons.Count, flippedFilers, createdPlaceholderFilers);
 
-        return new SeedFeaturedPersonsResult(insertedPersons, updatedPersons, flippedFilers, createdPlaceholderFilers);
+        return new SeedFeaturedPersonsResult(insertedPersons, updatedPersons, flippedFilers, createdPlaceholderFilers, obsoletePersons.Count);
     }
 }
