@@ -295,15 +295,17 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
     public async Task<List<string>> GetDistinctSymbolsForQuarterAsync(
         int year, int quarter, CancellationToken ct = default)
     {
+        // Most-held-by-value first, so a MaxSymbols-capped pre-warm covers the
+        // stocks users are most likely to open instead of an alphabetical prefix.
         return await _context.FilerHoldings
             .AsNoTracking()
             .Where(h => h.Year == year && h.Quarter == quarter
                 && h.Filer!.IsActive && h.Filer.IsFeatured
                 && (h.IsSoldOut == null || !h.IsSoldOut.Value)
                 && h.Symbol != null)
-            .Select(h => h.Symbol!)
-            .Distinct()
-            .OrderBy(s => s)
+            .GroupBy(h => h.Symbol!)
+            .OrderByDescending(g => g.Sum(x => x.ValueUsd))
+            .Select(g => g.Key)
             .ToListAsync(ct);
     }
 
