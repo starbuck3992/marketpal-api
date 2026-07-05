@@ -205,10 +205,11 @@ dotnet ef migrations add MigrationName \
 | DELETE | `/alerts/{id}` | JWT. Delete the caller's alert. `204` · `404` if not the caller's. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
 | POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
-| POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8 |
+| POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8. ⚠️ Production seeding needs a one-time **deep sync** (`maxQuarters=40`): `trackRecordYears` (scatter X axis), the Activity feed, and buy/sell chart markers only reach as far back as synced holdings — with the default 8, every investor shows ≤2y of track record. Performance series is exempt (full history in one call) |
 | POST | `/admin/investors/seed-featured-persons` | Upsert the curated persons/managers + mark their filers featured (idempotent) |
 | POST | `/admin/investors/check-filings?lookbackDays=&maxPages=&sync=` | Scan FMP's latest-13F feed for curated-filer filings; records `investors.filings` and auto-resyncs affected filers (also a worker job: `check-13f-filings`) |
 | POST | `/admin/import/stock-holders?symbol=&year=&quarter=&maxPages=` | Pre-warm/refresh the all-holders cache for one stock+quarter (`maxPages=1` for cheap smoke tests) |
+| POST | `/admin/import/stock-holders-bulk?maxSymbols=&maxPagesPerSymbol=` | Pre-warm the all-holders cache for EVERY stock the curated filers hold (latest quarter; cached symbols skipped, re-runs cheap). Also worker job `import-stock-holders-bulk` — run after each 13F season so users never hit the lazy FMP fetch |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields

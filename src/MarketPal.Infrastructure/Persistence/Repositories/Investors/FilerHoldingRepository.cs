@@ -292,6 +292,21 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
             .ToList();
     }
 
+    public async Task<List<string>> GetDistinctSymbolsForQuarterAsync(
+        int year, int quarter, CancellationToken ct = default)
+    {
+        return await _context.FilerHoldings
+            .AsNoTracking()
+            .Where(h => h.Year == year && h.Quarter == quarter
+                && h.Filer!.IsActive && h.Filer.IsFeatured
+                && (h.IsSoldOut == null || !h.IsSoldOut.Value)
+                && h.Symbol != null)
+            .Select(h => h.Symbol!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToListAsync(ct);
+    }
+
     public async Task<int> CountByFilerAndTypeAsync(
         Guid filerId, int year, int quarter, string type, CancellationToken ct = default)
     {
