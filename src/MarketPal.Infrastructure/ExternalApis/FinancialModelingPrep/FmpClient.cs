@@ -618,7 +618,7 @@ public class FmpClient : IFmpClient
     public async Task<List<FmpHistoricalPriceData>> GetHistoricalPriceEodAsync(
         string symbol, string from, string to, CancellationToken ct = default)
     {
-        var url = $"/stable/historical-price-eod/light?symbol={symbol}&from={from}&to={to}&apikey={_apiKey}";
+        var url = $"/stable/historical-price-eod/light?symbol={Uri.EscapeDataString(symbol)}&from={from}&to={to}&apikey={_apiKey}";
 
         try
         {
@@ -630,7 +630,7 @@ public class FmpClient : IFmpClient
 
             return items.Select(r => new FmpHistoricalPriceData(
                 Date: DateOnly.Parse(r.Date),
-                Price: r.Price ?? 0m,
+                Price: Clamp(r.Price, 18, 4),
                 Volume: r.Volume ?? 0
             )).ToList();
         }

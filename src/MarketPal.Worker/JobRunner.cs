@@ -10,6 +10,7 @@ using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
+using MarketPal.Application.DataImport.Commands.ImportSp500HistoricalPrices;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MarketPal.Application.Tokens.Commands.RenewTokenBalances;
 using MediatR;
@@ -99,6 +100,10 @@ public class JobRunner(
                     scopeFactory,
                     new(today.AddMonths(-1), today.AddMonths(6)),
                     ct);
+                break;
+
+            case "import-sp500-historical-prices":
+                await SendInNewScope<ImportSp500HistoricalPricesCommand>(scopeFactory, new(), ct);
                 break;
 
             case "renew-token-balances":
