@@ -10,6 +10,17 @@ namespace MarketPal.Application.Investors;
 /// </summary>
 internal static class PerformanceSeriesBuilder
 {
+    /// <summary>
+    /// Sanity bound on a single quarter's return. FMP's early-life quarters for
+    /// small funds report inflows as returns (+9900% when AUM 100×es), which both
+    /// poisons the chart and can overflow decimal compounding. The best real
+    /// quarters in history are well under +100%.
+    /// </summary>
+    public const decimal MaxSaneQuarterlyReturnPct = 300m;
+
+    // Stop compounding before decimal.MaxValue (~7.9e28) can be hit.
+    private const decimal MaxCumulativeFactor = 1e20m;
+
     public static List<PerformanceSeriesPointDto> Build(
         IEnumerable<(int Year, int Quarter, decimal? ReturnPct, decimal? VsSpyPct)> quarters)
     {
@@ -20,6 +31,8 @@ internal static class PerformanceSeriesBuilder
         foreach (var q in quarters.OrderBy(x => x.Year).ThenBy(x => x.Quarter))
         {
             if (q.ReturnPct is null || q.VsSpyPct is null) continue;
+            if (Math.Abs(q.ReturnPct.Value) > MaxSaneQuarterlyReturnPct) continue;
+            if (cumulative > MaxCumulativeFactor || spyCumulative > MaxCumulativeFactor) break;
 
             cumulative *= 1m + q.ReturnPct.Value / 100m;
             spyCumulative *= 1m + (q.ReturnPct.Value - q.VsSpyPct.Value) / 100m;
