@@ -55,7 +55,7 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
     Task<List<FilerTopPositionRow>> GetTopPositionsAsync(
         IReadOnlyCollection<Guid> filerIds, int topN, CancellationToken ct = default);
 
-    /// <summary>Distinct symbols held by active+featured filers in the given quarter (sold-out excluded) — the pre-warm universe for the all-holders cache.</summary>
+    /// <summary>Distinct symbols held by active+featured filers in the given quarter (sold-out excluded), most-held-by-value first — so a capped pre-warm covers the stocks users actually open.</summary>
     Task<List<string>> GetDistinctSymbolsForQuarterAsync(int year, int quarter, CancellationToken ct = default);
 }
 
