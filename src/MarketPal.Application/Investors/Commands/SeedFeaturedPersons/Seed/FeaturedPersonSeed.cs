@@ -603,16 +603,6 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel Saba Capital. Specialista na kredit a volatilitu známý zachycováním dislokací v CDS, closed-end fondech a tail-risk událostech."
         ),
         new(
-            Slug: "john-burbank",
-            Name: "John Burbank",
-            PrimaryFilerCik: "0001352428",
-            Role: null,
-            Style: "macro",
-            StyleLabel: "Thematic macro",
-            Bio: "Founder of Passport Capital. Global macro investor focused on long-term thematic trends across currencies, commodities, and equities.",
-            BioCs: "Zakladatel Passport Capital. Globální makro investor zaměřený na dlouhodobé tematické trendy napříč měnami, komoditami a akciemi."
-        ),
-        new(
             Slug: "roberto-mignone",
             Name: "Roberto Mignone",
             PrimaryFilerCik: "0001166309",
