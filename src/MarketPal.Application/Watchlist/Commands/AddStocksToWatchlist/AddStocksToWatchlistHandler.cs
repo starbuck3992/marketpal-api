@@ -1,4 +1,5 @@
 using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Market;
 using MarketPal.Domain.Watchlist;
 using MediatR;
 
@@ -25,8 +26,8 @@ public class AddStocksToWatchlistHandler(
         if (normalizedTickers.Count == 0)
             return new AddStocksToWatchlistResult(true, 0, []);
 
-        // Resolve tickers -> stock IDs
-        var tickerToId = await stockRepository.GetTickerIdMapAsync(normalizedTickers, ct);
+        // Resolve tickers -> stock IDs (Stock-typed only — indices like ^SP500TR aren't holdings)
+        var tickerToId = await stockRepository.GetTickerIdMapAsync(normalizedTickers, AssetType.Stock, ct);
 
         var notFoundTickers = normalizedTickers
             .Where(t => !tickerToId.ContainsKey(t))
