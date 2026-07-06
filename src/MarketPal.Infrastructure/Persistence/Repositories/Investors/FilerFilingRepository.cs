@@ -21,13 +21,24 @@ public class FilerFilingRepository : RepositoryBase<FilerFiling>, IFilerFilingRe
             .ToListAsync(ct);
     }
 
+    public async Task<List<FilerFiling>> GetByFilerIdAsync(Guid filerId, CancellationToken ct = default)
+    {
+        return await _context.FilerFilings
+            .Where(f => f.FilerId == filerId)
+            .ToListAsync(ct);
+    }
+
     public async Task<List<FilerFiling>> GetRecentAsync(int limit, CancellationToken ct = default)
     {
         return await _context.FilerFilings
             .AsNoTracking()
             .Include(f => f.Filer)
             .Where(f => f.Filer!.IsActive && f.Filer.IsFeatured)
-            .OrderByDescending(f => f.FilingDate)
+            // Live-caught filings (real FilingDate) rank by date; backfilled rows
+            // (null date, from the dates endpoint) fall to the bottom by quarter —
+            // otherwise Postgres' NULLS-FIRST would float old backfill above fresh filings.
+            .OrderBy(f => f.FilingDate == null)
+            .ThenByDescending(f => f.FilingDate)
             .ThenByDescending(f => f.Year)
             .ThenByDescending(f => f.Quarter)
             .Take(limit)
