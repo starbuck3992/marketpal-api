@@ -93,12 +93,12 @@ public class ImportEarningsCalendarHandler(
             });
         }
 
-        var (deleted, inserted) = await earningsCalendarRepository.ReplaceForStocksInRangeAsync(
+        var (deleted, inserted, updated) = await earningsCalendarRepository.UpsertForStocksInRangeAsync(
             stockIds, request.From, request.To, toInsert, ct);
 
         sw.Stop();
         logger.LogInformation(
-            "ImportEarningsCalendar: fetched {Fetched}, matched {Matched}, deleted {Deleted}, inserted {Inserted} — completed in {ElapsedMs}ms",
-            allRecords.Count, matched.Count, deleted, inserted, sw.ElapsedMilliseconds);
+            "ImportEarningsCalendar: fetched {Fetched}, matched {Matched}, deleted {Deleted}, inserted {Inserted}, updated {Updated} — completed in {ElapsedMs}ms",
+            allRecords.Count, matched.Count, deleted, inserted, updated, sw.ElapsedMilliseconds);
     }
 }
