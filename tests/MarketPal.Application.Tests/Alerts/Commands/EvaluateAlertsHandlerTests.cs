@@ -177,6 +177,22 @@ public class EvaluateAlertsHandlerTests
     }
 
     [Fact]
+    public async Task Handle_SamePeriodReCross_ReusesPerPeriodKey_SoDbDedupSuppressesTheRefire()
+    {
+        // Intended: at most one fire per reporting period. After a re-arm (drop → re-cross) WITHIN the same
+        // period the handler still builds a fire, but with the SAME per-(alert,period) EventKey as the first —
+        // so the DB's UNIQUE (AlertId, EventKey) + ON CONFLICT DO NOTHING collapses it (no duplicate alert).
+        var alert = SetupMetricStock(1_000_000_000m, AlertOperator.GreaterThan,
+            new LatestMetricValue(2_000_000_000m, 2025, "FY"), prevConditionMet: false); // re-armed, same period
+
+        await CreateHandler().Handle(new EvaluateAlertsCommand(), CancellationToken.None);
+
+        _fires.Verify(f => f.InsertPendingIgnoreDuplicatesAsync(
+            It.Is<IReadOnlyList<AlertFire>>(l => l.Count == 1 && l[0].EventKey == $"metric:{alert.Id}:2025:FY"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_EarningsActualsLanded_RecordsOneShotFire()
     {
         var stock = AlertTestFactory.StockWith("AAPL", _stockId);
