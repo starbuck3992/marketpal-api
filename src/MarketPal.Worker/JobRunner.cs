@@ -14,6 +14,8 @@ using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportSp500HistoricalPrices;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MarketPal.Application.Tokens.Commands.RenewTokenBalances;
+using MarketPal.Application.Alerts.Commands.EvaluateAlerts;
+using MarketPal.Application.Alerts.Commands.ReimportAlertMetrics;
 using MediatR;
 
 namespace MarketPal.Worker;
@@ -121,6 +123,15 @@ public class JobRunner(
 
             case "import-stock-holders-bulk":
                 await SendInNewScope<ImportBulkStockHoldersCommand, ImportBulkStockHoldersResult>(scopeFactory, new(), ct);
+                break;
+
+            // Alerting (Card 2): refresh the lazily-imported KM/Ratios for alerted stocks, then evaluate.
+            case "reimport-alert-metrics":
+                await SendInNewScope<ReimportAlertMetricsCommand, ReimportAlertMetricsResult>(scopeFactory, new(), ct);
+                break;
+
+            case "evaluate-alerts":
+                await SendInNewScope<EvaluateAlertsCommand>(scopeFactory, new(), ct);
                 break;
 
             default:
