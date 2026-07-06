@@ -16,6 +16,7 @@ public class ImportFilerSnapshotsHandler(
     IFilerSectorRepository sectorRepo,
     IFilerPerformanceRepository performanceRepo,
     IFilerPerformancePointRepository performancePointRepo,
+    IFilerFilingRepository filingRepo,
     IStockRepository stockRepo,
     SymbolChangeResolver symbolChangeResolver,
     ILogger<ImportFilerSnapshotsHandler> logger)
@@ -47,6 +48,12 @@ public class ImportFilerSnapshotsHandler(
             logger.LogWarning("ImportFilerSnapshots — no quarters returned for Cik={Cik}", request.Cik);
             return new ImportFilerSnapshotsResult(true, 0, 0, 0, 0, 0, 0, false, stopwatch.ElapsedMilliseconds);
         }
+
+        // Record a filing event for EVERY quarter the filer ever reported (the full
+        // dates list, not the MaxQuarters-truncated holdings window) so the "just
+        // filed" strip has complete history. Real FilingDate is null here — the
+        // daily CheckNewFilings job enriches recent quarters with it when caught live.
+        await SyncFilingsAsync(filer.Id, dates, ct);
 
         var holdingsInserted = 0;
         var holdingsUpdated = 0;
@@ -302,6 +309,38 @@ public class ImportFilerSnapshotsHandler(
     /// Mirrors FMP's per-quarter performance history onto investors.performance_points.
     /// ~30 filers × ~60 quarters keeps this small enough for entity-level upserts.
     /// </summary>
+    private async Task SyncFilingsAsync(Guid filerId, List<FmpInstitutional13FDateData> dates, CancellationToken ct)
+    {
+        var existing = (await filingRepo.GetByFilerIdAsync(filerId, ct))
+            .Select(f => (f.Year, f.Quarter))
+            .ToHashSet();
+
+        var now = DateTime.UtcNow;
+        var added = 0;
+
+        foreach (var date in dates)
+        {
+            // Insert-only: never overwrite a row the live CheckNewFilings job may
+            // have enriched with a real FilingDate/AcceptedDate/FormType.
+            if (!existing.Add((date.Year, date.Quarter))) continue;
+
+            filingRepo.Add(new FilerFiling
+            {
+                Id = Guid.NewGuid(),
+                FilerId = filerId,
+                Year = date.Year,
+                Quarter = date.Quarter,
+                FormType = "13F-HR",
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+            added++;
+        }
+
+        if (added > 0)
+            await filingRepo.SaveChangesAsync(ct);
+    }
+
     private void UpsertPerformancePoints(
         Guid filerId,
         List<FmpInstitutional13FPerformancePointData> points,
