@@ -39,6 +39,7 @@ public class ReimportAlertMetricsHandler(
         var fiscalYearFrom = DateTime.UtcNow.Year - 2; // enough to cover the latest FY + recent quarters
 
         var refreshed = 0;
+        var failed = 0;
         foreach (var stockId in stockIds)
         {
             if (!summaries.TryGetValue(stockId, out var summary)) continue;
@@ -54,6 +55,7 @@ public class ReimportAlertMetricsHandler(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // A single failing ticker shouldn't abort the whole job.
+                failed++;
                 logger.LogWarning(ex, "ReimportAlertMetrics: refresh failed for {Ticker}", ticker);
             }
             finally
@@ -62,9 +64,15 @@ public class ReimportAlertMetricsHandler(
             }
         }
 
+        // A whole-run failure (nothing refreshed, every ticker threw) is a systemic FMP/DB outage — let it exit
+        // non-zero so Cloud Monitoring pages, rather than silently reporting success while the data goes stale.
+        if (refreshed == 0 && failed > 0)
+            throw new InvalidOperationException(
+                $"ReimportAlertMetrics: all {failed} alerted stocks failed to refresh — likely a systemic FMP/DB failure.");
+
         logger.LogInformation(
-            "ReimportAlertMetrics: refreshed KeyMetrics/Ratios for {Refreshed} of {Total} alerted stocks.",
-            refreshed, stockIds.Count);
+            "ReimportAlertMetrics: refreshed KeyMetrics/Ratios for {Refreshed} of {Total} alerted stocks ({Failed} failed).",
+            refreshed, stockIds.Count, failed);
         return new ReimportAlertMetricsResult(refreshed);
     }
 }
