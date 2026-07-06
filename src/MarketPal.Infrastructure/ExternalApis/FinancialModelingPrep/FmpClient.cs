@@ -863,8 +863,8 @@ public class FmpClient : IFmpClient
                 .Select(p => DateOnly.TryParse(p.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var pd)
                     ? new FmpInstitutional13FPerformancePointData(
                         Date: pd,
-                        ReturnPct: ClampNullable(p.PerformancePercentage, 18, 6),
-                        VsSpyPct: ClampNullable(p.PerformanceRelativeToSP500Percentage, 18, 6),
+                        ReturnPct: ClampDoubleNullable(p.PerformancePercentage, 18, 6),
+                        VsSpyPct: ClampDoubleNullable(p.PerformanceRelativeToSP500Percentage, 18, 6),
                         MarketValue: ClampNullable(p.MarketValue, 24, 2))
                     : null)
                 .Where(p => p is not null)
@@ -876,16 +876,16 @@ public class FmpClient : IFmpClient
                 Cik: cik,
                 PortfolioSize: r.MarketValue ?? 0,
                 PositionsCount: r.PortfolioSize ?? 0,
-                AverageHoldingPeriodQuarters: ClampNullable(r.AverageHoldingPeriod, 18, 6),
-                Turnover: ClampNullable(r.Turnover, 18, 6),
-                Performance1Year: ClampNullable(r.PerformancePercentage1year, 18, 6),
-                Performance3Year: ClampNullable(r.PerformancePercentage3year, 18, 6),
-                Performance5Year: ClampNullable(r.PerformancePercentage5year, 18, 6),
-                PerformanceSinceInception: ClampNullable(r.PerformanceSinceInceptionPercentage, 18, 6),
-                PerfVsSpy1Year: ClampNullable(r.Performance1yearRelativeToSP500Percentage, 18, 6),
-                PerfVsSpy3Year: ClampNullable(r.Performance3yearRelativeToSP500Percentage, 18, 6),
-                PerfVsSpy5Year: ClampNullable(r.Performance5yearRelativeToSP500Percentage, 18, 6),
-                PerfVsSpySinceInception: ClampNullable(r.PerformanceSinceInceptionRelativeToSP500Percentage, 18, 6),
+                AverageHoldingPeriodQuarters: ClampDoubleNullable(r.AverageHoldingPeriod, 18, 6),
+                Turnover: ClampDoubleNullable(r.Turnover, 18, 6),
+                Performance1Year: ClampDoubleNullable(r.PerformancePercentage1year, 18, 6),
+                Performance3Year: ClampDoubleNullable(r.PerformancePercentage3year, 18, 6),
+                Performance5Year: ClampDoubleNullable(r.PerformancePercentage5year, 18, 6),
+                PerformanceSinceInception: ClampDoubleNullable(r.PerformanceSinceInceptionPercentage, 18, 6),
+                PerfVsSpy1Year: ClampDoubleNullable(r.Performance1yearRelativeToSP500Percentage, 18, 6),
+                PerfVsSpy3Year: ClampDoubleNullable(r.Performance3yearRelativeToSP500Percentage, 18, 6),
+                PerfVsSpy5Year: ClampDoubleNullable(r.Performance5yearRelativeToSP500Percentage, 18, 6),
+                PerfVsSpySinceInception: ClampDoubleNullable(r.PerformanceSinceInceptionRelativeToSP500Percentage, 18, 6),
                 LastFilingDate: DateTime.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null,
                 Points: points
             );
@@ -1286,17 +1286,35 @@ public class FmpClient : IFmpClient
     private static decimal? ClampNullable(decimal? value, int precision, int scale)
         => value.HasValue ? ClampToPrecision(value.Value, precision, scale) : null;
 
+    // double variant for FMP fields that can arrive as out-of-decimal-range garbage
+    // (e.g. performanceSinceInceptionPercentage = 6.24E+30). Parsing these as `double`
+    // avoids the deserialization overflow; anything NaN/Infinity/beyond the column's
+    // range is treated as "no data" (null) rather than clamped to a bogus max, so one
+    // broken field never discards the rest of the row.
+    private static decimal? ClampDoubleNullable(double? value, int precision, int scale)
+    {
+        if (!value.HasValue || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return null;
+        var max = MaxForPrecision(precision, scale);
+        if (value.Value > (double)max || value.Value < -(double)max) return null;
+        return ClampToPrecision((decimal)value.Value, precision, scale);
+    }
+
+    private static decimal MaxForPrecision(int precision, int scale)
+    {
+        var max = 1m;
+        for (var i = 0; i < precision - scale; i++) max *= 10;
+        max -= new decimal(1, 0, 0, false, (byte)scale); // smallest unit: 0.01 for scale=2, 0.000001 for scale=6
+        return max;
+    }
+
     private static decimal ClampToPrecision(decimal value, int precision, int scale)
     {
         value = Math.Round(value, scale, MidpointRounding.AwayFromZero);
 
-        var max = 1m;
-        for (var i = 0; i < precision - scale; i++) max *= 10;
-        max -= new decimal(1, 0, 0, false, (byte)scale); // smallest unit: 0.01 for scale=2, 0.000001 for scale=6
-
+        var max = MaxForPrecision(precision, scale);
         if (value > max) return max;
         if (value < -max) return -max;
-        
+
         return value;
     }
 
@@ -2154,21 +2172,25 @@ internal class FmpInstitutional13FPerformanceResponseDto
     // The dollar value lives in marketValue.
     public int? PortfolioSize { get; set; }
     public long? MarketValue { get; set; }
-    public decimal? AverageHoldingPeriod { get; set; }
-    public decimal? Turnover { get; set; }
+    // These arrive as JSON numbers that FMP occasionally returns as garbage magnitudes
+    // (e.g. performanceSinceInceptionPercentage = 6.24E+30). That overflows `decimal` at
+    // DESERIALIZATION time and throws before any clamp runs — nuking the whole row (incl.
+    // valid AUM/1Y/3Y). Parse as `double` (holds E+30) and clamp/null via ClampDoubleNullable.
+    public double? AverageHoldingPeriod { get; set; }
+    public double? Turnover { get; set; }
     // The percentage versions of performance (the absolute USD versions exist on FMP but we don't store them).
     // performancePercentage (no suffix) is THIS quarter's return; performanceRelativeToSP500Percentage its SPY-relative twin.
-    public decimal? PerformancePercentage { get; set; }
-    public decimal? PerformanceRelativeToSP500Percentage { get; set; }
-    public decimal? PerformancePercentage1year { get; set; }
-    public decimal? PerformancePercentage3year { get; set; }
-    public decimal? PerformancePercentage5year { get; set; }
-    public decimal? PerformanceSinceInceptionPercentage { get; set; }
+    public double? PerformancePercentage { get; set; }
+    public double? PerformanceRelativeToSP500Percentage { get; set; }
+    public double? PerformancePercentage1year { get; set; }
+    public double? PerformancePercentage3year { get; set; }
+    public double? PerformancePercentage5year { get; set; }
+    public double? PerformanceSinceInceptionPercentage { get; set; }
     // FMP's actual field naming order is "performance{N}yearRelativeToSP500Percentage".
-    public decimal? Performance1yearRelativeToSP500Percentage { get; set; }
-    public decimal? Performance3yearRelativeToSP500Percentage { get; set; }
-    public decimal? Performance5yearRelativeToSP500Percentage { get; set; }
-    public decimal? PerformanceSinceInceptionRelativeToSP500Percentage { get; set; }
+    public double? Performance1yearRelativeToSP500Percentage { get; set; }
+    public double? Performance3yearRelativeToSP500Percentage { get; set; }
+    public double? Performance5yearRelativeToSP500Percentage { get; set; }
+    public double? PerformanceSinceInceptionRelativeToSP500Percentage { get; set; }
 }
 
 internal class FmpInstitutional13FSectorResponseDto
