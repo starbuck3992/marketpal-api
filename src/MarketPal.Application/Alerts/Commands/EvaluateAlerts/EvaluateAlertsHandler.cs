@@ -77,6 +77,11 @@ public class EvaluateAlertsHandler(
                     var wasMet = prior.GetValueOrDefault(alert.Id)?.LastConditionMet;
                     var risingEdge = conditionMet && wasMet != true;
 
+                    // A metric alert fires AT MOST ONCE per reporting period: the EventKey is per
+                    // (alert, FiscalYear, Period). A genuine NEW-period crossing has a distinct key and fires.
+                    // A same-period restatement wobble (cross→drop→re-cross within one period) re-arms and
+                    // rebuilds the fire here, but the identical EventKey is collapsed by the DB's ON CONFLICT
+                    // (deliberate — a restatement oscillation is noise, not a new signal).
                     if (risingEdge)
                         fires.Add(new AlertFire
                         {
