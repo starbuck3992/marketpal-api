@@ -98,4 +98,48 @@ public class AlertRepository : RepositoryBase<Alert>, IAlertRepository
             .Where(a => a.Id == alertId && a.UserId == userId)
             .ExecuteDeleteAsync(ct);
     }
+
+    public async Task<List<Guid>> GetStockIdsWithEnabledAlertsAsync(AlertType type, CancellationToken ct = default)
+    {
+        return await _context.Alerts
+            .AsNoTracking()
+            .Where(a => a.IsEnabled && a.Type == type)
+            .Select(a => a.StockId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<Guid>> GetStockIdsWithEnabledReportAlertsAsync(ReportEventType eventType, CancellationToken ct = default)
+    {
+        return await _context.Alerts
+            .AsNoTracking()
+            .Where(a => a.IsEnabled && a.Type == AlertType.ReportEvent && a.EventType == eventType)
+            .Select(a => a.StockId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<Alert>> GetEnabledByStockAndTypeAsync(Guid stockId, AlertType type, CancellationToken ct = default)
+    {
+        return await _context.Alerts
+            .AsNoTracking()
+            .Where(a => a.StockId == stockId && a.IsEnabled && a.Type == type)
+            .ToListAsync(ct);
+    }
+
+    public async Task<List<Guid>> GetStockIdsWithEnabledMetricInAsync(
+        IReadOnlyCollection<string> metricNames, CancellationToken ct = default)
+    {
+        if (metricNames.Count == 0) return [];
+
+        return await _context.Alerts
+            .AsNoTracking()
+            .Where(a => a.IsEnabled
+                        && a.Type == AlertType.MetricThreshold
+                        && a.MetricName != null
+                        && metricNames.Contains(a.MetricName))
+            .Select(a => a.StockId)
+            .Distinct()
+            .ToListAsync(ct);
+    }
 }

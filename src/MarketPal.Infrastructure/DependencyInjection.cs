@@ -63,6 +63,10 @@ public static class DependencyInjection
         services.AddScoped<IReportRepository, ReportRepository>();
 
         services.AddScoped<IAlertRepository, AlertRepository>();
+        services.AddScoped<IAlertFireRepository, AlertFireRepository>();
+        services.AddScoped<IAlertWatermarkRepository, AlertWatermarkRepository>();
+        services.AddScoped<IAlertEvalStateRepository, AlertEvalStateRepository>();
+        services.AddScoped<IAlertSourceReader, AlertSourceReader>();
 
         services.AddScoped<IUsageEventRepository, UsageEventRepository>();
 
