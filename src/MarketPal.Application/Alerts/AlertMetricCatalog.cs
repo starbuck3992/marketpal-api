@@ -36,6 +36,15 @@ public static class AlertMetricCatalog
     /// <summary>The catalog grouped by source, for GET /alerts/metrics.</summary>
     public static IReadOnlyList<AlertMetricGroup> GetGroups() => GroupsCache.Value;
 
+    private static readonly Lazy<Dictionary<string, string>> SourceByNameCache = new(() =>
+    {
+        var bySource = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (source, dto) in Sources)
+            foreach (var name in GetMetricNames(dto))
+                bySource.TryAdd(name, source); // first source wins for cross-source names (e.g. CurrentRatio)
+        return bySource;
+    });
+
     /// <summary>
     /// Returns the canonical (exact-cased) metric name if <paramref name="metricName"/> is a
     /// known alertable metric (case-insensitive), otherwise null.
@@ -44,6 +53,17 @@ public static class AlertMetricCatalog
     {
         if (string.IsNullOrWhiteSpace(metricName)) return null;
         return CanonicalByNameCache.Value.TryGetValue(metricName.Trim(), out var canonical) ? canonical : null;
+    }
+
+    /// <summary>
+    /// Which financial source ("IncomeStatement" | "BalanceSheet" | "CashFlowStatement" | "KeyMetrics"
+    /// | "Ratios") holds <paramref name="metricName"/>, or null if it is not a known alertable metric.
+    /// The evaluator uses this to know which table to read the latest value from.
+    /// </summary>
+    public static string? GetSourceForMetric(string? metricName)
+    {
+        if (string.IsNullOrWhiteSpace(metricName)) return null;
+        return SourceByNameCache.Value.TryGetValue(metricName.Trim(), out var source) ? source : null;
     }
 
     private static IReadOnlyList<AlertMetricGroup> BuildGroups() =>

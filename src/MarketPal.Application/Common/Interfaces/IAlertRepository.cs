@@ -32,4 +32,21 @@ public interface IAlertRepository : IRepository<Alert>
 
     /// <summary>Deletes the alert only if it belongs to the user. Returns rows deleted (0 = not found/not owner).</summary>
     Task<int> DeleteForUserAsync(Guid alertId, Guid userId, CancellationToken ct = default);
+
+    // ── Evaluation engine (Card 2) ────────────────────────────────────────
+
+    /// <summary>Distinct stock ids that have at least one enabled alert of the given kind.</summary>
+    Task<List<Guid>> GetStockIdsWithEnabledAlertsAsync(AlertType type, CancellationToken ct = default);
+
+    /// <summary>Distinct stock ids that have at least one enabled report-event alert of the given event type.</summary>
+    Task<List<Guid>> GetStockIdsWithEnabledReportAlertsAsync(ReportEventType eventType, CancellationToken ct = default);
+
+    /// <summary>Enabled alerts of the given kind on a single stock.</summary>
+    Task<List<Alert>> GetEnabledByStockAndTypeAsync(Guid stockId, AlertType type, CancellationToken ct = default);
+
+    /// <summary>
+    /// Distinct stock ids with an enabled metric-threshold alert whose metric is in the given set —
+    /// used to scope the daily KeyMetrics/Ratios reimport job.
+    /// </summary>
+    Task<List<Guid>> GetStockIdsWithEnabledMetricInAsync(IReadOnlyCollection<string> metricNames, CancellationToken ct = default);
 }

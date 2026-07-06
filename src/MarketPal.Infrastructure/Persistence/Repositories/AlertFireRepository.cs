@@ -1,0 +1,57 @@
+using System.Text;
+using MarketPal.Application.Common.Interfaces;
+using MarketPal.Domain.Alerts;
+using Microsoft.EntityFrameworkCore;
+
+namespace MarketPal.Infrastructure.Persistence.Repositories;
+
+public class AlertFireRepository : RepositoryBase<AlertFire>, IAlertFireRepository
+{
+    private readonly AppDbContext _context;
+
+    public AlertFireRepository(AppDbContext context) : base(context)
+    {
+        _context = context;
+    }
+
+    public async Task<int> InsertPendingIgnoreDuplicatesAsync(IReadOnlyList<AlertFire> fires, CancellationToken ct = default)
+    {
+        if (fires.Count == 0) return 0;
+
+        // Parameterized multi-row INSERT ... ON CONFLICT DO NOTHING (same idempotent-insert pattern as
+        // DashboardReadRepository.MarkReadAsync). The (AlertId, EventKey) unique index is the exactly-once guard.
+        var sql = new StringBuilder(
+            "INSERT INTO alerts.alert_fires " +
+            "(\"Id\", \"AlertId\", \"UserId\", \"EventKey\", \"Status\", \"ObservedValue\", \"ThresholdValueAtFire\", " +
+            "\"FiredForPeriod\", \"DeliveryChannelsSnapshot\", \"TriggeredAt\", \"CreatedAt\", \"UpdatedAt\") VALUES ");
+
+        const int cols = 12;
+        var args = new List<object>(fires.Count * cols);
+
+        for (var i = 0; i < fires.Count; i++)
+        {
+            var b = i * cols;
+            if (i > 0) sql.Append(", ");
+            sql.Append($"({{{b}}}, {{{b + 1}}}, {{{b + 2}}}, {{{b + 3}}}, {{{b + 4}}}, {{{b + 5}}}, {{{b + 6}}}, " +
+                       $"{{{b + 7}}}, {{{b + 8}}}, {{{b + 9}}}, {{{b + 10}}}, {{{b + 11}}})");
+
+            var f = fires[i];
+            args.Add(f.Id);
+            args.Add(f.AlertId);
+            args.Add(f.UserId);
+            args.Add(f.EventKey);
+            args.Add(f.Status.ToString());
+            args.Add((object?)f.ObservedValue ?? DBNull.Value);
+            args.Add((object?)f.ThresholdValueAtFire ?? DBNull.Value);
+            args.Add((object?)f.FiredForPeriod ?? DBNull.Value);
+            args.Add(f.DeliveryChannelsSnapshot);
+            args.Add(f.TriggeredAt);
+            args.Add(f.CreatedAt);
+            args.Add(f.UpdatedAt);
+        }
+
+        sql.Append(" ON CONFLICT (\"AlertId\", \"EventKey\") DO NOTHING");
+
+        return await _context.Database.ExecuteSqlRawAsync(sql.ToString(), args, ct);
+    }
+}
