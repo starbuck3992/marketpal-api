@@ -3,7 +3,7 @@ using MarketPal.Domain.Market;
 
 namespace MarketPal.Domain.Financials;
 
-public class Ratios : BaseEntity
+public class Ratios : BaseEntity, IPeriodStatement
 {
     public Guid StockId { get; set; }
     public Stock Stock { get; set; } = null!;

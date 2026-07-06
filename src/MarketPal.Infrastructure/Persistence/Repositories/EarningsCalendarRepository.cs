@@ -81,25 +81,64 @@ public class EarningsCalendarRepository : RepositoryBase<EarningsCalendar>, IEar
             .ToListAsync(ct);
     }
 
-    public async Task<(int Deleted, int Inserted)> ReplaceForStocksInRangeAsync(
+    public async Task<(int Deleted, int Inserted, int Updated)> UpsertForStocksInRangeAsync(
         IEnumerable<Guid> stockIds,
         DateOnly from,
         DateOnly to,
-        List<EarningsCalendar> newRecords,
+        List<EarningsCalendar> records,
         CancellationToken ct = default)
     {
-        if (newRecords.Count == 0) return (0, 0);
         var ids = stockIds.ToList();
-        if (ids.Count == 0) return (0, 0);
+        if (ids.Count == 0) return (0, 0, 0);
 
+        // Upsert on the natural key (StockId, Date), preserving Id/CreatedAt so ActualsLandedAt (and any
+        // alert-fire keyed on the row) survives re-imports. Stale in-range rows FMP no longer reports are
+        // still deleted (FMP can shift a ticker's earnings date between imports).
         var existing = await _context.EarningsCalendars
+            .AsNoTracking()
             .Where(e => ids.Contains(e.StockId) && e.Date >= from && e.Date <= to)
+            .Select(e => new { e.Id, e.StockId, e.Date, e.CreatedAt, e.ActualsLandedAt })
             .ToListAsync(ct);
 
-        _context.EarningsCalendars.RemoveRange(existing);
-        _context.EarningsCalendars.AddRange(newRecords);
-        await _context.SaveChangesAsync(ct);
+        var existingByKey = existing.ToDictionary(e => (e.StockId, e.Date));
+        var newKeys = records.Select(r => (r.StockId, r.Date)).ToHashSet();
+        var now = DateTime.UtcNow;
 
-        return (existing.Count, newRecords.Count);
+        var toInsert = new List<EarningsCalendar>();
+        var toUpdate = new List<EarningsCalendar>();
+
+        foreach (var r in records)
+        {
+            var hasActuals = r.EpsActual is not null || r.RevenueActual is not null;
+            if (existingByKey.TryGetValue((r.StockId, r.Date), out var old))
+            {
+                r.Id = old.Id;
+                r.CreatedAt = old.CreatedAt;
+                // Keep an earlier stamp; otherwise stamp the moment actuals first appear (null → non-null).
+                r.ActualsLandedAt = old.ActualsLandedAt ?? (hasActuals ? now : null);
+                r.UpdatedAt = now;
+                toUpdate.Add(r);
+            }
+            else
+            {
+                r.ActualsLandedAt = hasActuals ? now : null;
+                r.UpdatedAt = now;
+                toInsert.Add(r);
+            }
+        }
+
+        var toDeleteIds = existing
+            .Where(e => !newKeys.Contains((e.StockId, e.Date)))
+            .Select(e => e.Id)
+            .ToList();
+
+        if (toDeleteIds.Count > 0)
+            await _context.EarningsCalendars.Where(e => toDeleteIds.Contains(e.Id)).ExecuteDeleteAsync(ct);
+
+        if (toInsert.Count > 0) _context.EarningsCalendars.AddRange(toInsert);
+        if (toUpdate.Count > 0) _context.EarningsCalendars.UpdateRange(toUpdate);
+        if (toInsert.Count > 0 || toUpdate.Count > 0) await _context.SaveChangesAsync(ct);
+
+        return (toDeleteIds.Count, toInsert.Count, toUpdate.Count);
     }
 }

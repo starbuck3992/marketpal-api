@@ -147,10 +147,10 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("StockId");
-
                     b.HasIndex("UserId", "Name")
                         .IsUnique();
+
+                    b.HasIndex("StockId", "Type", "IsEnabled");
 
                     b.HasIndex("UserId", "StockId", "EventType")
                         .IsUnique()
@@ -161,6 +161,128 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasFilter("\"Type\" = 'MetricThreshold'");
 
                     b.ToTable("alerts", "alerts");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Alerts.AlertEvalState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AlertId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("LastConditionMet")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("LastEvaluatedValue")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)");
+
+                    b.Property<DateTime?>("LastFiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlertId")
+                        .IsUnique();
+
+                    b.ToTable("alert_eval_states", "alerts");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Alerts.AlertFire", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AlertId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeliveryChannelsSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("FiredForPeriod")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("ObservedValue")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("ThresholdValueAtFire")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)");
+
+                    b.Property<DateTime>("TriggeredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlertId", "EventKey")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "TriggeredAt");
+
+                    b.ToTable("alert_fires", "alerts");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Alerts.AlertWatermark", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("LastEvaluatedChangeAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StockId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StockId", "DataType")
+                        .IsUnique();
+
+                    b.ToTable("alert_watermarks", "alerts");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Auth.User", b =>
@@ -966,6 +1088,9 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ActualsLandedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("AnnouncementTime")
                         .HasMaxLength(5)
@@ -3599,6 +3724,28 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Navigation("Stock");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Alerts.AlertEvalState", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Alerts.Alert", "Alert")
+                        .WithMany()
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Alert");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Alerts.AlertFire", b =>
+                {
+                    b.HasOne("MarketPal.Domain.Alerts.Alert", "Alert")
+                        .WithMany()
+                        .HasForeignKey("AlertId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Alert");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.Billing.Subscription", b =>
