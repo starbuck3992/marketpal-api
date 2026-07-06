@@ -14,6 +14,10 @@ public class EarningsCalendar : BaseEntity
     public string? AnnouncementTime { get; set; }
     public DateOnly? FmpLastUpdated { get; set; }
 
+    // Stamped the moment EpsActual/RevenueActual first goes null → non-null (actuals reported).
+    // The alert evaluator's "earnings actuals landed" signal; preserved across re-imports (upsert).
+    public DateTime? ActualsLandedAt { get; set; }
+
     // ── Navigation ───────────────────────────────────────────────────────
     public Stock Stock { get; set; } = null!;
 }

@@ -87,6 +87,9 @@ public class AppDbContext : DbContext
 
     // Alerts schema
     public DbSet<Alert> Alerts => Set<Alert>();
+    public DbSet<AlertFire> AlertFires => Set<AlertFire>();
+    public DbSet<AlertWatermark> AlertWatermarks => Set<AlertWatermark>();
+    public DbSet<AlertEvalState> AlertEvalStates => Set<AlertEvalState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

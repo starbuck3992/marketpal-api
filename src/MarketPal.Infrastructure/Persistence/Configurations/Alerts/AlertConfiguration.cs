@@ -47,6 +47,9 @@ public class AlertConfiguration : IEntityTypeConfiguration<Alert>
             .IsUnique()
             .HasFilter("\"Type\" = 'ReportEvent'");
 
+        // Evaluator lookup: find enabled alerts of a kind for a stock (and distinct alert-stocks per kind).
+        builder.HasIndex(e => new { e.StockId, e.Type, e.IsEnabled });
+
         builder.HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)
