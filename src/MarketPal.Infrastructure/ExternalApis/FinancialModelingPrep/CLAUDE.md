@@ -161,7 +161,7 @@ Gotchas for the v4 endpoints used by the `investors.*` refactor (curl-verified 2
 - `/api/v4/institutional-ownership/portfolio-holdings.firstAdded` is ISO date `"YYYY-MM-DD"` (not `"Q1 2016"` string). Parse to `DateOnly` in the internal DTO; convert to `"Q1 2016"` display format in the handler.
 - `/api/v4/institutional-ownership/portfolio-holdings.holdingPeriod` is in **quarters**, not years (39 quarters = ~10 years).
 - The `?cik=&year=&quarter=` form of `/stable/institutional-ownership/extract-analytics/holder` does NOT exist. The endpoint at that path takes `?symbol=` and is the **reverse view** (all holders of a stock). For the per-filer-per-quarter holdings + analytics, use `/api/v4/institutional-ownership/portfolio-holdings` instead.
-- `/api/v4/symbol_change` vs `/stable/symbol-change`: v4 returns full history (~5361 entries) with field `name`; stable returns only ~100 most-recent with field `companyName`. Use the v4 endpoint for `SymbolChangeResolver`.
+- `/stable/symbol-change` vs `/api/v4/symbol_change`: **use stable** (v4 is on FMP's deprecation path). ⚠️ stable **defaults to the ~100 most-recent renames** — the client passes `?limit=250` (busiest rename day in 57y of history was 46, so 250 = many weeks of headroom for the daily append-only import against a missed run). For a one-time **full-history seed** (back to 1969, ~5.4k rows) bump to `?limit=10000` via a manual run. Field is `companyName` (v4 used `name`); the internal DTO property is `CompanyName`, bound case-insensitively. Drop the `limit` and it collapses to ~100 rows — old renames like ZI→GTM (2025-05-13) fall off and the resolver silently fails to link them.
 
 ## Recipe
 

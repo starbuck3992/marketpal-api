@@ -89,5 +89,5 @@ public interface IFmpClient
         string symbol, int year, int quarter, CancellationToken ct = default);
 
     Task<List<FmpSymbolChangeItemData>> GetSymbolChangeListAsync(
-        CancellationToken ct = default);
+        int limit, CancellationToken ct = default);
 }

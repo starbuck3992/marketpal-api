@@ -8,8 +8,7 @@ namespace MarketPal.Application.Investors.Queries.GetInvestorHoldingDetail;
 
 public class GetInvestorHoldingDetailHandler(
     InvestorSlugResolver slugResolver,
-    IFilerHoldingRepository holdingRepo,
-    IStockRepository stockRepo)
+    IFilerHoldingRepository holdingRepo)
     : IRequestHandler<GetInvestorHoldingDetailQuery, InvestorHoldingDetailDto?>
 {
     public async Task<InvestorHoldingDetailDto?> Handle(GetInvestorHoldingDetailQuery request, CancellationToken ct)
@@ -20,14 +19,14 @@ public class GetInvestorHoldingDetailHandler(
         var ctx = await slugResolver.ResolveAsync(request.Slug, ct);
         if (ctx is null) return null;
 
-        var stock = await stockRepo.GetByTickerAsync(ticker, ct);
-        if (stock is null) return null;
-
-        var holdings = await holdingRepo.GetByFilerAndStockAsync(ctx.Filer.Id, stock.Id, ct);
+        // By symbol/ticker, not stock.Id — so an unlinked holding still opens. CUSIP
+        // linkage in the import keeps Stock populated for renamed tickers (ZI→GTM);
+        // Stock stays null only when the security isn't in our DB at all.
+        var holdings = await holdingRepo.GetByFilerAndTickerAsync(ctx.Filer.Id, ticker, ct);
         if (holdings.Count == 0) return null;
 
         var current = holdings[0];
-        var currentPrice = stock.Quote?.Price;
+        var currentPrice = current.Stock?.Quote?.Price;
         var currentDto = InvestorsMapper.ToPositionDto(current, currentPrice);
 
         decimal? unrealizedGainUsd = (current.AvgPricePaid is > 0 && currentPrice.HasValue)
@@ -35,21 +34,22 @@ public class GetInvestorHoldingDetailHandler(
             : null;
 
         var transactions = holdings.Select(InvestorsMapper.ToTransactionDto).ToList();
-
         var investorRef = InvestorsMapper.ToRefDto(ctx.Filer, ctx.PrimaryPerson);
 
-        var stockDto = new StockSummaryDto(
-            Id: stock.Id,
-            Ticker: stock.Ticker,
-            Name: stock.Name,
-            Exchange: stock.Exchange,
-            Sector: stock.Sector,
-            Currency: stock.Currency,
-            LogoUrl: stock.LogoUrl,
-            Price: stock.Quote?.Price,
-            Change: stock.Quote?.Change,
-            ChangePct: stock.Quote?.ChangePct,
-            MarketCap: stock.Quote?.MarketCap);
+        var stockDto = current.Stock is { } stock
+            ? new StockSummaryDto(
+                Id: stock.Id,
+                Ticker: stock.Ticker,
+                Name: stock.Name,
+                Exchange: stock.Exchange,
+                Sector: stock.Sector,
+                Currency: stock.Currency,
+                LogoUrl: stock.LogoUrl,
+                Price: stock.Quote?.Price,
+                Change: stock.Quote?.Change,
+                ChangePct: stock.Quote?.ChangePct,
+                MarketCap: stock.Quote?.MarketCap)
+            : null;
 
         return new InvestorHoldingDetailDto(
             investorRef, stockDto, currentDto, currentDto.PerformanceVsAvgBuy, unrealizedGainUsd, transactions);

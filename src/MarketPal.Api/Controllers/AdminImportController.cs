@@ -14,6 +14,7 @@ using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
 using MarketPal.Application.DataImport.Commands.ImportStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
+using MarketPal.Application.DataImport.Commands.ImportSymbolChanges;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,6 +31,20 @@ public class AdminImportController(ISender sender) : ControllerBase
     {
         await sender.Send(new ImportBulkCompanyProfilesCommand(), ct);
         return Ok();
+    }
+
+    /// <summary>
+    /// Refresh the ticker-rename table from FMP (append-only). Also worker job `import-symbol-changes`.
+    /// `?limit=` sets how many most-recent renames to pull (default 250 for the daily run;
+    /// pass ~10000 for a one-time full-history seed back to 1969).
+    /// </summary>
+    [HttpPost("symbol-changes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ImportSymbolChanges([FromQuery] int? limit, CancellationToken ct)
+    {
+        var command = limit.HasValue ? new ImportSymbolChangesCommand(limit.Value) : new ImportSymbolChangesCommand();
+        var result = await sender.Send(command, ct);
+        return Ok(result);
     }
 
     /// <summary>

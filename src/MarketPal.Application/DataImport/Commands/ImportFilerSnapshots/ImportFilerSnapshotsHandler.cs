@@ -129,6 +129,13 @@ public class ImportFilerSnapshotsHandler(
             ? new Dictionary<string, Guid>()
             : await stockRepo.GetTickerIdMapAsync(symbols, ct);
 
+        // CUSIP fallback: immutable across ticker renames, so it links holdings whose
+        // symbol has since changed (e.g. ZI→GTM) and no longer matches a stock ticker.
+        var cusips = dedup.Select(h => h.Cusip).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+        var cusipMap = cusips.Count == 0
+            ? new Dictionary<string, Guid>()
+            : await stockRepo.GetCusipIdMapAsync(cusips, ct);
+
         var existing = await holdingRepo.GetExistingKeyMapAsync(filerId, year, quarter, ct);
 
         var inserted = 0;
@@ -143,7 +150,7 @@ public class ImportFilerSnapshotsHandler(
             var key = (src.Cusip, src.PutCallShare);
             keptKeys.Add(key);
 
-            var stockId = ResolveStockId(src.Symbol, tickerMap);
+            var stockId = ResolveStockId(src.Symbol, src.Cusip, tickerMap, cusipMap);
 
             if (existing.TryGetValue(key, out var existingMeta))
             {
@@ -412,11 +419,20 @@ public class ImportFilerSnapshotsHandler(
         };
     }
 
-    private Guid? ResolveStockId(string symbol, Dictionary<string, Guid> tickerMap)
+    private Guid? ResolveStockId(
+        string symbol, string cusip,
+        Dictionary<string, Guid> tickerMap, Dictionary<string, Guid> cusipMap)
     {
-        if (string.IsNullOrWhiteSpace(symbol)) return null;
-        var resolved = symbolChangeResolver.ResolveCurrent(symbol);
-        return tickerMap.TryGetValue(resolved, out var id) ? id : null;
+        // Prefer the (rename-resolved) ticker; fall back to CUSIP, which survives renames.
+        if (!string.IsNullOrWhiteSpace(symbol))
+        {
+            var resolved = symbolChangeResolver.ResolveCurrent(symbol);
+            if (tickerMap.TryGetValue(resolved, out var byTicker)) return byTicker;
+        }
+
+        return !string.IsNullOrWhiteSpace(cusip) && cusipMap.TryGetValue(cusip, out var byCusip)
+            ? byCusip
+            : null;
     }
 
     private static void ApplyHolding(

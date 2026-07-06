@@ -119,13 +119,13 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 
 | Schema | Purpose |
 |--------|---------|
-| `market` | tradeable instruments + their quote/profile/history — `stocks` (`AssetType` discriminator Stock/Etf/Index; ^SP500TR seeded as Index and excluded from equity surfaces), `stock_quotes`, `company_profiles`, `historical_prices` (daily EOD series, unique `(StockId, Window, Date)`; powers the S&P 500 benchmark, extensible to more indices/windows) |
+| `market` | tradeable instruments + their quote/profile/history — `stocks` (`AssetType` discriminator Stock/Etf/Index; ^SP500TR seeded as Index and excluded from equity surfaces), `stock_quotes`, `company_profiles`, `historical_prices` (daily EOD series, unique `(StockId, Window, Date)`; powers the S&P 500 benchmark, extensible to more indices/windows), `symbol_changes` (ticker-rename history from FMP, unique `(OldSymbol, NewSymbol)`; feeds `SymbolChangeResolver` so 13F imports link renamed tickers) |
 | `financials` | income statements, balance sheets (planned) |
 | `news` | articles, sentiment (planned) |
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
-| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series; `filings`: 13F filing events for the "just filed" strip + auto-resync; `stock_holders` + `stock_positions_summaries`: ALL-institutions reverse view per stock, lazily imported per quarter) |
+| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series; `filings`: 13F filing events for the "just filed" strip + auto-resync — full history backfilled per-quarter during filer sync (from the dates endpoint, `FilingDate` null), enriched with real filing dates by the daily `check-13f-filings` job when caught live; `stock_holders` + `stock_positions_summaries`: ALL-institutions reverse view per stock, lazily imported per quarter) |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
 | `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`/`Filing`, `ItemId` = the row's id) |
 | `alerts` | user-defined alerts on stocks — `alerts`: one row per alert, `Type` discriminator (`MetricThreshold` = MetricName/Operator/ThresholdValue/Frequency; `ReportEvent` = EventType), FK to `market.stocks` + `auth.users`. Definitions/CRUD only so far — evaluation + delivery are later cards |
@@ -206,6 +206,7 @@ dotnet ef migrations add MigrationName \
 | PATCH | `/alerts/{id}` | JWT. Update editable fields `{ name?, isEnabled?, deliveryChannels?[] }` (the rule is immutable). `200` returns the updated alert · `404` · `409` duplicate name. |
 | DELETE | `/alerts/{id}` | JWT. Delete the caller's alert. `204` · `404` if not the caller's. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
+| POST | `/admin/import/symbol-changes` | Refresh `market.symbol_changes` from FMP's rename feed (append-only; dedups on `(oldSymbol, newSymbol)`). Also worker job `import-symbol-changes`. Returns `{ fetched, inserted }`. |
 | POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
 | POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8. ⚠️ Production seeding needs a one-time **deep sync** (`maxQuarters=40`): `trackRecordYears` (scatter X axis), the Activity feed, and buy/sell chart markers only reach as far back as synced holdings — with the default 8, every investor shows ≤2y of track record. Performance series is exempt (full history in one call) |
 | POST | `/admin/investors/seed-featured-persons` | Reconcile the curated set from `FeaturedPersonSeed` — upserts persons + features their filers, and **removes** persons no longer in the seed (un-featuring their filer). The persons table is seed-owned. Seed `PhotoUrl` null = keep enriched photo |
