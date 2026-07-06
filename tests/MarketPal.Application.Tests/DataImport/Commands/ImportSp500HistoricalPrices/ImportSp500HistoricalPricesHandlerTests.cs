@@ -22,7 +22,7 @@ public class ImportSp500HistoricalPricesHandlerTests
             .ReturnsAsync(prices.ToList());
 
     [Fact]
-    public async Task Handle_NoStoredHistory_FetchesTenYearsBackToToday()
+    public async Task Handle_NoStoredHistory_BackfillsFifteenYearsToToday()
     {
         _repo.Setup(r => r.GetLatestDateAsync(KnownStocks.Sp500TrId, PriceWindow.Daily, It.IsAny<CancellationToken>()))
              .ReturnsAsync((DateOnly?)null);
@@ -31,9 +31,10 @@ public class ImportSp500HistoricalPricesHandlerTests
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         await CreateHandler().Handle(new ImportSp500HistoricalPricesCommand(), CancellationToken.None);
 
+        // Window must match ImportSp500HistoricalPricesHandler.BackfillYears (15).
         _fmp.Verify(f => f.GetHistoricalPriceEodAsync(
             KnownStocks.Sp500TrTicker,
-            today.AddYears(-10).ToString("yyyy-MM-dd"),
+            today.AddYears(-15).ToString("yyyy-MM-dd"),
             today.ToString("yyyy-MM-dd"),
             It.IsAny<CancellationToken>()), Times.Once);
     }

@@ -32,4 +32,22 @@ public class FilerPerformancePointRepository : RepositoryBase<FilerPerformancePo
             .ThenBy(p => p.Quarter)
             .ToListAsync(ct);
     }
+
+    public async Task<Dictionary<Guid, (int MinIndex, int MaxIndex)>> GetQuarterRangeByFilerIdsAsync(
+        IReadOnlyCollection<Guid> filerIds, CancellationToken ct = default)
+    {
+        var rows = await _context.FilerPerformancePoints
+            .AsNoTracking()
+            .Where(p => filerIds.Contains(p.FilerId))
+            .GroupBy(p => p.FilerId)
+            .Select(g => new
+            {
+                FilerId = g.Key,
+                MinIndex = g.Min(x => x.Year * 4 + x.Quarter),
+                MaxIndex = g.Max(x => x.Year * 4 + x.Quarter),
+            })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.FilerId, r => (r.MinIndex, r.MaxIndex));
+    }
 }

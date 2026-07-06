@@ -60,6 +60,10 @@ public class StockConfiguration : IEntityTypeConfiguration<Stock>
         builder.HasIndex(s => s.Ticker)
             .IsUnique();
 
+        // Non-unique (nullable, and dirty data possible) — supports CUSIP-based
+        // holding linkage, which survives ticker renames.
+        builder.HasIndex(s => s.Cusip);
+
         // Relationships
         builder.HasOne(s => s.Quote)
             .WithOne(q => q.Stock)

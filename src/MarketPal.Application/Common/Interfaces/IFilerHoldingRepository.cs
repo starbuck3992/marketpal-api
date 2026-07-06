@@ -38,6 +38,14 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
     Task<List<FilerHolding>> GetByFilerAndStockAsync(
         Guid filerId, Guid stockId, CancellationToken ct = default);
 
+    /// <summary>
+    /// A filer's holdings of a stock across quarters, matched by symbol OR the linked
+    /// stock's ticker — so unlinked holdings (StockId null, e.g. import didn't resolve
+    /// the symbol) still resolve. Includes the linked Stock + Quote when present.
+    /// </summary>
+    Task<List<FilerHolding>> GetByFilerAndTickerAsync(
+        Guid filerId, string ticker, CancellationToken ct = default);
+
     Task<List<FilerHolding>> GetForStockAsync(
         Guid? stockId, string ticker, int year, int quarter, CancellationToken ct = default);
 

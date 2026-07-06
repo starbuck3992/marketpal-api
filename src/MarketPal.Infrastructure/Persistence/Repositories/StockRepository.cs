@@ -58,6 +58,20 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
             .ToDictionaryAsync(s => s.Ticker.ToUpper(), s => s.Id, ct);
     }
 
+    public async Task<Dictionary<string, Guid>> GetCusipIdMapAsync(IEnumerable<string> cusips, CancellationToken ct = default)
+    {
+        var rows = await _context.Stocks
+            .AsNoTracking()
+            .Where(s => s.Cusip != null && cusips.Contains(s.Cusip))
+            .Select(s => new { Cusip = s.Cusip!, s.Id })
+            .ToListAsync(ct);
+
+        // One CUSIP → one security; dedupe defensively (keep first) in case of dirty data.
+        return rows
+            .GroupBy(r => r.Cusip)
+            .ToDictionary(g => g.Key, g => g.First().Id);
+    }
+
     public async Task<Dictionary<Guid, StockSummary>> GetSummariesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
     {
         if (ids.Count == 0) return new Dictionary<Guid, StockSummary>();

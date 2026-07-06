@@ -1023,9 +1023,12 @@ public class FmpClient : IFmpClient
     }
 
     public async Task<List<FmpSymbolChangeItemData>> GetSymbolChangeListAsync(
-        CancellationToken ct = default)
+        int limit, CancellationToken ct = default)
     {
-        var url = $"/api/v4/symbol_change?apikey={_apiKey}";
+        // /stable/symbol-change defaults to the ~100 most-recent renames; the caller sets the
+        // window. The daily import uses 250 (busiest rename day in 57y was 46 → many weeks of
+        // headroom); a one-time full-history seed (back to 1969) passes ~10000.
+        var url = $"/stable/symbol-change?limit={limit}&apikey={_apiKey}";
 
         try
         {
@@ -1039,7 +1042,7 @@ public class FmpClient : IFmpClient
                 .Where(r => !string.IsNullOrWhiteSpace(r.OldSymbol) && !string.IsNullOrWhiteSpace(r.NewSymbol))
                 .Select(r => new FmpSymbolChangeItemData(
                     Date: DateOnly.TryParse(r.Date, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : default,
-                    Name: r.Name ?? string.Empty,
+                    Name: r.CompanyName ?? string.Empty,
                     OldSymbol: r.OldSymbol!.Trim().ToUpperInvariant(),
                     NewSymbol: r.NewSymbol!.Trim().ToUpperInvariant()
                 ))
@@ -2215,7 +2218,8 @@ internal class FmpInstitutional13FPortfolioHoldingsResponseDto
 internal class FmpSymbolChangeResponseDto
 {
     public string? Date { get; set; }
-    public string? Name { get; set; }
+    // /stable/symbol-change names this `companyName` (v4 used `name`).
+    public string? CompanyName { get; set; }
     public string? OldSymbol { get; set; }
     public string? NewSymbol { get; set; }
 }

@@ -3114,6 +3114,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Cusip");
+
                     b.HasIndex("Ticker")
                         .IsUnique();
 
@@ -3229,6 +3231,45 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("stock_quotes", "market");
+                });
+
+            modelBuilder.Entity("MarketPal.Domain.Market.SymbolChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NewSymbol")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("OldSymbol")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OldSymbol");
+
+                    b.HasIndex("OldSymbol", "NewSymbol")
+                        .IsUnique();
+
+                    b.ToTable("symbol_changes", "market");
                 });
 
             modelBuilder.Entity("MarketPal.Domain.News.PressRelease", b =>

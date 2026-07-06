@@ -30,6 +30,7 @@ public class AppDbContext : DbContext
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
     public DbSet<StockImportState> StockImportStates => Set<StockImportState>();
     public DbSet<HistoricalPrice> HistoricalPrices => Set<HistoricalPrice>();
+    public DbSet<SymbolChange> SymbolChanges => Set<SymbolChange>();
 
     // Financials schema
     public DbSet<IncomeStatement> IncomeStatements => Set<IncomeStatement>();

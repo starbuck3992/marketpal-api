@@ -1,6 +1,7 @@
 using MarketPal.Application.DataImport.Commands.CheckNewFilings;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
 using MarketPal.Application.DataImport.Commands.ImportBulkStockHolders;
+using MarketPal.Application.DataImport.Commands.ImportSymbolChanges;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
@@ -108,6 +109,10 @@ public class JobRunner(
 
             case "renew-token-balances":
                 await SendInNewScope<RenewTokenBalancesCommand>(scopeFactory, new(), ct);
+                break;
+
+            case "import-symbol-changes":
+                await SendInNewScope<ImportSymbolChangesCommand, ImportSymbolChangesResult>(scopeFactory, new(), ct);
                 break;
 
             case "check-13f-filings":

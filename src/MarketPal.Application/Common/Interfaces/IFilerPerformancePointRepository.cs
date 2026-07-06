@@ -8,4 +8,12 @@ public interface IFilerPerformancePointRepository : IRepository<FilerPerformance
 
     /// <summary>All points of active + featured filers — one batched query for the aggregate series.</summary>
     Task<List<FilerPerformancePoint>> GetForFeaturedFilersAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Earliest and latest reported quarter (as year*4+quarter indices) per filer — one
+    /// batched query. Powers the true track-record length; performance_points holds the
+    /// FULL history (unlike holdings, which are truncated to the synced window).
+    /// </summary>
+    Task<Dictionary<Guid, (int MinIndex, int MaxIndex)>> GetQuarterRangeByFilerIdsAsync(
+        IReadOnlyCollection<Guid> filerIds, CancellationToken ct = default);
 }
