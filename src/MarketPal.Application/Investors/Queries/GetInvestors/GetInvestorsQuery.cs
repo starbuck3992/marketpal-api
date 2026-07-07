@@ -6,7 +6,12 @@ namespace MarketPal.Application.Investors.Queries.GetInvestors;
 
 public record GetInvestorsQuery(
     bool Featured,
-    GridifyQuery Grid
+    GridifyQuery Grid,
+    // Slim skips the holdings-derived enrichment (top positions + QoQ/YoY value changes),
+    // the two expensive queries. For callers that only need the scalar fields already on
+    // the filer/performance rows (e.g. the FE track-record scatter). Those enriched fields
+    // come back null/empty when slim.
+    bool Slim = false
 ) : IRequest<GetInvestorsResult>;
 
 public record GetInvestorsResult(

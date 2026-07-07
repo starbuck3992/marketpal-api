@@ -25,9 +25,10 @@ public class InvestorsController(ISender sender) : ControllerBase
     public async Task<IActionResult> List(
         [FromQuery] bool? featured,
         [FromQuery] GridifyQuery gridify,
+        [FromQuery] bool? slim,
         CancellationToken ct)
     {
-        var result = await sender.Send(new GetInvestorsQuery(featured ?? true, gridify), ct);
+        var result = await sender.Send(new GetInvestorsQuery(featured ?? true, gridify, slim ?? false), ct);
         if (!result.ValidGridQuery) return BadRequest(result.GridError);
         return Ok(result.List);
     }

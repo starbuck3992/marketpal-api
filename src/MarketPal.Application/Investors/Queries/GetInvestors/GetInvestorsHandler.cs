@@ -41,8 +41,14 @@ public class GetInvestorsHandler(
 
         var filerIds = filers.Select(f => f.Id).ToList();
         var personLookup = await personRepo.GetByPrimaryFilerIdsAsync(filerIds, ct);
-        var quarterSums = await holdingRepo.GetQuarterValueSumsAsync(filerIds, ct);
-        var topPositions = await holdingRepo.GetTopPositionsAsync(filerIds, TopPositionsCount, ct);
+        // Slim callers (e.g. the track-record scatter) skip the two expensive holdings
+        // aggregations; the enriched fields simply come back null/empty.
+        var quarterSums = request.Slim
+            ? []
+            : await holdingRepo.GetQuarterValueSumsAsync(filerIds, ct);
+        var topPositions = request.Slim
+            ? []
+            : await holdingRepo.GetTopPositionsAsync(filerIds, TopPositionsCount, ct);
         // Track record from the FULL performance history, not the truncated holdings window.
         var quarterRanges = await performancePointRepo.GetQuarterRangeByFilerIdsAsync(filerIds, ct);
 
