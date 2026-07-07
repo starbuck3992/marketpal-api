@@ -112,8 +112,11 @@ This keeps the handler layer simple and resilient to FMP outages.
 
 ## Gotchas
 
-### FMP numbers can overflow `decimal` at deserialization — parse suspect fields as `double`
-Some FMP numeric fields arrive as garbage magnitudes — e.g. `holder-performance-summary.performanceSinceInceptionPercentage = 6.24E+30`. `decimal` maxes at ~7.9E+28, so `ReadFromJsonAsync` into a `decimal?` property **throws before any `Clamp` runs** — and because the client's `catch` returns null, ONE bad field silently discards the ENTIRE row (that's how 14 featured investors lost their AUM + all performance even though `marketValue` was valid — same object). Rule: for any FMP field that could carry an out-of-range value (percentages, ratios, "since inception" anything), type the response DTO property `double?` (holds E+30) and map it with **`ClampDoubleNullable(value, precision, scale)`**, which nulls NaN/Infinity/out-of-decimal-range instead of throwing or clamping to a bogus max. `Clamp`/`ClampNullable` only guard values that *already* fit in `decimal`; they can't save you from the deserialization overflow.
+### FMP numbers can break deserialization — parse suspect numeric fields as `double`
+`ReadFromJsonAsync` throws (and the client's `catch` returns null, silently discarding the ENTIRE row) when a JSON number can't fit the CLR property type. Two variants seen on `holder-performance-summary`, both of which cost 14 featured investors their AUM + all performance:
+1. **Overflow of `decimal`** — `performanceSinceInceptionPercentage = 6.24E+30` (decimal maxes at ~7.9E+28) into a `decimal?` property throws before any `Clamp` runs.
+2. **Fractional value into an integer type** — `marketValue = 2660565.18` on older/small quarters into a `long?` throws (Int64 can't hold a fraction).
+Rule: for ANY FMP numeric field that could carry an out-of-range or non-integer value (percentages, ratios, "since inception" anything, and money like `marketValue`), type the response DTO property `double?` and map it with **`ClampDoubleNullable(value, precision, scale)`** (nulls NaN/Infinity/out-of-range instead of throwing). `Clamp`/`ClampNullable` only guard values that *already* fit — they can't save you from a deserialization throw. Don't type FMP money/quantity fields as `long?`/`int?` unless you're certain FMP always sends whole numbers.
 
 ### Per-ticker endpoints have multiple param shapes
 FMP isn't consistent. Some endpoints take `symbol=AAPL` (single), some take `symbols=AAPL,MSFT` (CSV-style). Check the FMP docs before assuming.

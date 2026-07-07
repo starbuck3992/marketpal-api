@@ -865,7 +865,7 @@ public class FmpClient : IFmpClient
                         Date: pd,
                         ReturnPct: ClampDoubleNullable(p.PerformancePercentage, 18, 6),
                         VsSpyPct: ClampDoubleNullable(p.PerformanceRelativeToSP500Percentage, 18, 6),
-                        MarketValue: ClampNullable(p.MarketValue, 24, 2))
+                        MarketValue: ClampDoubleNullable(p.MarketValue, 24, 2))
                     : null)
                 .Where(p => p is not null)
                 .Select(p => p!)
@@ -874,7 +874,9 @@ public class FmpClient : IFmpClient
             var r = items[0];
             return new FmpInstitutional13FPerformanceData(
                 Cik: cik,
-                PortfolioSize: r.MarketValue ?? 0,
+                // AUM in whole dollars; marketValue is real money (never near long range),
+                // so truncating the fractional cents to long is safe.
+                PortfolioSize: (long)(r.MarketValue ?? 0),
                 PositionsCount: r.PortfolioSize ?? 0,
                 AverageHoldingPeriodQuarters: ClampDoubleNullable(r.AverageHoldingPeriod, 18, 6),
                 Turnover: ClampDoubleNullable(r.Turnover, 18, 6),
@@ -2171,7 +2173,10 @@ internal class FmpInstitutional13FPerformanceResponseDto
     // FMP uses confusing names: portfolioSize is actually the count of positions.
     // The dollar value lives in marketValue.
     public int? PortfolioSize { get; set; }
-    public long? MarketValue { get; set; }
+    // FMP sometimes returns marketValue as a DECIMAL (e.g. 2660565.18 on older/small
+    // quarters). A `long?` deserialization throws on the fractional part and — as with the
+    // overflow fields below — one bad row nukes the whole performance object. Parse as double.
+    public double? MarketValue { get; set; }
     // These arrive as JSON numbers that FMP occasionally returns as garbage magnitudes
     // (e.g. performanceSinceInceptionPercentage = 6.24E+30). That overflows `decimal` at
     // DESERIALIZATION time and throws before any clamp runs — nuking the whole row (incl.
