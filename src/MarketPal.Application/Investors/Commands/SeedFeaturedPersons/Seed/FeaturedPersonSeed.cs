@@ -17,6 +17,16 @@ internal record FeaturedPersonSeedRecord(
 
 internal static class FeaturedPersonSeed
 {
+    // The subset of curated persons currently shown as featured (Filer.IsFeatured=true).
+    // Everyone else in Records stays fully defined and their synced 13F data is kept — they
+    // are only un-featured. Re-featuring is just adding a slug here; nothing is ever deleted,
+    // so an un-featured investor can be re-featured and re-synced at any time.
+    public static readonly HashSet<string> ActiveFeaturedSlugs =
+    [
+        "ray-dalio", "bill-ackman", "howard-marks", "ken-griffin", "warren-buffett",
+        "alexander-sacerdote", "leopold-aschenbrenner", "jpmorgan-am", "capital-research", "jeff-yass",
+    ];
+
     public static readonly IReadOnlyList<FeaturedPersonSeedRecord> Records =
     [
         new(
@@ -661,6 +671,56 @@ internal static class FeaturedPersonSeed
             StyleLabel: "Adaptive quality growth",
             Bio: "Founder and CIO of GQG Partners. Quality-growth investor known for pragmatically rotating between sectors and geographies rather than sticking to a fixed style box.",
             BioCs: "Zakladatel a CIO GQG Partners. Investor do kvalitního růstu známý pragmatickou rotací mezi sektory a regiony namísto držení fixního stylu."
+        ),
+        new(
+            Slug: "alexander-sacerdote",
+            Name: "Alexander Sacerdote",
+            PrimaryFilerCik: "0001387322",
+            Role: null,
+            Style: "growth",
+            StyleLabel: "Technology growth",
+            Bio: "Founder and CIO of Whale Rock Capital Management, a technology-focused hedge fund investing in TMT growth companies across public and private markets.",
+            BioCs: "Zakladatel a CIO Whale Rock Capital Management, technologicky zaměřeného hedge fondu investujícího do růstových firem z oblasti TMT na veřejných i soukromých trzích."
+        ),
+        new(
+            Slug: "leopold-aschenbrenner",
+            Name: "Leopold Aschenbrenner",
+            PrimaryFilerCik: "0002045724",
+            Role: null,
+            Style: "growth",
+            StyleLabel: "AI thematic",
+            Bio: "Founder of Situational Awareness LP, an investment firm focused on artificial intelligence and its second-order effects; a former OpenAI researcher.",
+            BioCs: "Zakladatel Situational Awareness LP, investiční firmy zaměřené na umělou inteligenci a její druhotné dopady; bývalý výzkumník OpenAI."
+        ),
+        new(
+            Slug: "jpmorgan-am",
+            Name: "JP Morgan AM",
+            PrimaryFilerCik: "0000019617",
+            Role: null,
+            Style: "quality",
+            StyleLabel: "Diversified institutional",
+            Bio: "The asset-management arm of JPMorgan Chase — one of the world's largest institutional investors, running broadly diversified equity strategies.",
+            BioCs: "Divize správy aktiv JPMorgan Chase — jeden z největších institucionálních investorů na světě se široce diverzifikovanými akciovými strategiemi."
+        ),
+        new(
+            Slug: "capital-research",
+            Name: "Capital Research",
+            PrimaryFilerCik: "0001422848",
+            Role: null,
+            Style: "growth",
+            StyleLabel: "Long-term active",
+            Bio: "Capital Research Global Investors, part of Capital Group — one of the oldest and largest active managers, known for deep fundamental research and long holding periods.",
+            BioCs: "Capital Research Global Investors, součást Capital Group — jeden z nejstarších a největších aktivních správců, známý hloubkovým fundamentálním výzkumem a dlouhými drženími."
+        ),
+        new(
+            Slug: "jeff-yass",
+            Name: "Jeff Yass",
+            PrimaryFilerCik: "0001446194",
+            Role: null,
+            Style: "quant",
+            StyleLabel: "Quantitative market maker",
+            Bio: "Co-founder and managing director of Susquehanna International Group (SIG), a global quantitative trading firm and one of the largest options market makers.",
+            BioCs: "Spoluzakladatel a managing director Susquehanna International Group (SIG), globální kvantitativní obchodní firmy a jednoho z největších tvůrců trhu s opcemi."
         )
     ];
 }

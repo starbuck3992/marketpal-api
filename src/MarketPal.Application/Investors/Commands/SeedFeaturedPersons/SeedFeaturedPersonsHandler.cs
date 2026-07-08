@@ -28,17 +28,26 @@ public class SeedFeaturedPersonsHandler(
         var ciks = records.Select(r => r.PrimaryFilerCik).Distinct().ToList();
         var trackedFilers = await filerRepo.GetTrackedByCiksAsync(ciks, ct);
 
+        // A filer is featured iff one of its seed records is in the active allowlist.
+        // Everyone else in the seed stays defined but un-featured (IsFeatured=false) — their
+        // person + synced 13F data is kept, so they can be re-featured/re-synced later.
+        var featuredCiks = records
+            .Where(r => FeaturedPersonSeed.ActiveFeaturedSlugs.Contains(r.Slug))
+            .Select(r => r.PrimaryFilerCik)
+            .ToHashSet();
+
         var now = DateTime.UtcNow;
         var flippedFilers = 0;
         var createdPlaceholderFilers = 0;
 
         foreach (var cik in ciks)
         {
+            var shouldFeature = featuredCiks.Contains(cik);
             if (trackedFilers.TryGetValue(cik, out var existing))
             {
-                if (!existing.IsFeatured)
+                if (existing.IsFeatured != shouldFeature)
                 {
-                    existing.IsFeatured = true;
+                    existing.IsFeatured = shouldFeature;
                     existing.UpdatedAt = now;
                     flippedFilers++;
                 }
@@ -51,7 +60,7 @@ public class SeedFeaturedPersonsHandler(
                 Cik = cik,
                 Slug = SlugUtility.Slugify($"cik-{cik}"),
                 Name = $"Unknown filer ({cik})",
-                IsFeatured = true,
+                IsFeatured = shouldFeature,
                 IsActive = true,
                 CreatedAt = now,
                 UpdatedAt = now
@@ -120,9 +129,9 @@ public class SeedFeaturedPersonsHandler(
             }
         }
 
-        // Reconcile removals: the persons table is seed-owned, so anyone no longer
-        // in the seed gets removed and their filer un-featured (unless another seed
-        // record still points at that filer) — dropping them from the curated list.
+        // Persons dropped from the seed are NEVER deleted — only their filer is un-featured
+        // (unless another seed record still points at it). Bio/photo + all synced 13F data
+        // survive so an investor can be re-featured and re-synced at any time.
         var seedSlugs = slugs.ToHashSet();
         var seededFilerIds = records.Select(r => trackedFilers[r.PrimaryFilerCik].Id).ToHashSet();
         var obsoletePersons = (await personRepo.GetAllAsync(ct))
@@ -130,10 +139,7 @@ public class SeedFeaturedPersonsHandler(
             .ToList();
 
         foreach (var obsolete in obsoletePersons)
-        {
-            personRepo.Remove(obsolete);
             repointedFilerIds.Add(obsolete.PrimaryFilerId);
-        }
 
         // Un-feature filers that lost their person (removed or repointed to a new CIK).
         foreach (var orphanedFilerId in repointedFilerIds.Where(id => !seededFilerIds.Contains(id)))
@@ -149,7 +155,7 @@ public class SeedFeaturedPersonsHandler(
         await personRepo.SaveChangesAsync(ct);
 
         logger.LogInformation(
-            "SeedFeaturedPersons completed — persons: +{Inserted}/~{Updated}/-{Removed}, filers flipped: {Flipped}, placeholder filers created: {Placeholder}",
+            "SeedFeaturedPersons completed — persons: +{Inserted}/~{Updated}, kept-but-off-seed: {OffSeed}, filers flipped: {Flipped}, placeholder filers created: {Placeholder}",
             insertedPersons, updatedPersons, obsoletePersons.Count, flippedFilers, createdPlaceholderFilers);
 
         return new SeedFeaturedPersonsResult(insertedPersons, updatedPersons, flippedFilers, createdPlaceholderFilers, obsoletePersons.Count);

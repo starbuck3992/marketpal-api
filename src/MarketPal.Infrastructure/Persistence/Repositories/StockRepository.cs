@@ -63,13 +63,40 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
         var rows = await _context.Stocks
             .AsNoTracking()
             .Where(s => s.Cusip != null && cusips.Contains(s.Cusip))
-            .Select(s => new { Cusip = s.Cusip!, s.Id })
+            .Select(s => new
+            {
+                Cusip = s.Cusip!,
+                s.Id,
+                s.Ticker,
+                MarketCap = s.Quote != null ? s.Quote.MarketCap : (decimal?)null
+            })
             .ToListAsync(ct);
 
-        // One CUSIP → one security; dedupe defensively (keep first) in case of dirty data.
+        // Among the colliding stocks (all the SAME company — same CUSIP), a ticker that appears
+        // as an OldSymbol in the rename history was renamed away, i.e. it's stale. Prefer the
+        // current one (ZI+GTM → GTM, AADI+WHWK → WHWK). This is SAFE — it only breaks ties within
+        // one company, so it can't cause a wrong-company link the way symbol-based *linking* did.
+        var candidateTickers = rows.Select(r => r.Ticker).Distinct().ToList();
+        var staleTickers = candidateTickers.Count == 0
+            ? new HashSet<string>()
+            : (await _context.SymbolChanges.AsNoTracking()
+                .Where(sc => candidateTickers.Contains(sc.OldSymbol))
+                .Select(sc => sc.OldSymbol)
+                .ToListAsync(ct)).ToHashSet();
+
+        // A CUSIP should be one security, but our stocks table has collisions (share classes,
+        // renamed tickers, a few dirty rows). Pick DETERMINISTICALLY — never GroupBy().First(),
+        // which returns an arbitrary row per run: current ticker first (not renamed away), then
+        // largest market cap (primary listing, nulls last), then Ticker, then Id (total order).
         return rows
             .GroupBy(r => r.Cusip)
-            .ToDictionary(g => g.Key, g => g.First().Id);
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderBy(r => staleTickers.Contains(r.Ticker) ? 1 : 0)
+                      .ThenByDescending(r => r.MarketCap ?? decimal.MinValue)
+                      .ThenBy(r => r.Ticker)
+                      .ThenBy(r => r.Id)
+                      .First().Id);
     }
 
     public async Task<Dictionary<Guid, StockSummary>> GetSummariesByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
