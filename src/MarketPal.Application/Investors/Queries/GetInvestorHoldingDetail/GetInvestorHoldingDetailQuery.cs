@@ -3,5 +3,5 @@ using MediatR;
 
 namespace MarketPal.Application.Investors.Queries.GetInvestorHoldingDetail;
 
-public record GetInvestorHoldingDetailQuery(string Slug, string Ticker)
+public record GetInvestorHoldingDetailQuery(string Slug, string Cusip)
     : IRequest<InvestorHoldingDetailDto?>;

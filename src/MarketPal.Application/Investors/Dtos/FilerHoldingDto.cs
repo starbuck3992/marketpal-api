@@ -4,6 +4,9 @@ public record FilerHoldingDto(
     Guid? StockId,
     string? Ticker,
     string? Symbol,
+    // Immutable per-holding key — the FE passes this to open the detail accordion, so even
+    // an unlinked / symbol-less holding (StockId null) still resolves its transactions.
+    string Cusip,
     string NameOfIssuer,
     string? LogoUrl,
     string? Industry,

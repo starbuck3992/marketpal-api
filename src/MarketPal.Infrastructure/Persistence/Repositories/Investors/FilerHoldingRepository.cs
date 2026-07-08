@@ -190,6 +190,18 @@ public class FilerHoldingRepository : RepositoryBase<FilerHolding>, IFilerHoldin
             .ToListAsync(ct);
     }
 
+    public async Task<List<FilerHolding>> GetByFilerAndCusipAsync(
+        Guid filerId, string cusip, CancellationToken ct = default)
+    {
+        return await _context.FilerHoldings
+            .AsNoTracking()
+            .Include(h => h.Stock!).ThenInclude(s => s.Quote)
+            .Where(h => h.FilerId == filerId && h.Cusip == cusip)
+            .OrderByDescending(h => h.Year)
+            .ThenByDescending(h => h.Quarter)
+            .ToListAsync(ct);
+    }
+
     public async Task<List<FilerHolding>> GetForStockAsync(
         Guid? stockId, string ticker, int year, int quarter, CancellationToken ct = default)
     {

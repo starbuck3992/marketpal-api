@@ -75,10 +75,10 @@ public class InvestorsController(ISender sender) : ControllerBase
         return Ok(result.List);
     }
 
-    [HttpGet("{slug}/holdings/{ticker}")]
-    public async Task<IActionResult> HoldingDetail(string slug, string ticker, CancellationToken ct)
+    [HttpGet("{slug}/holdings/{cusip}")]
+    public async Task<IActionResult> HoldingDetail(string slug, string cusip, CancellationToken ct)
     {
-        var result = await sender.Send(new GetInvestorHoldingDetailQuery(slug, ticker), ct);
+        var result = await sender.Send(new GetInvestorHoldingDetailQuery(slug, cusip), ct);
         return result is null ? NotFound() : Ok(result);
     }
 

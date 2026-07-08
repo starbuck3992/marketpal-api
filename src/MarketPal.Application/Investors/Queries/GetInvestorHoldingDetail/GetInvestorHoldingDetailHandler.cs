@@ -13,16 +13,16 @@ public class GetInvestorHoldingDetailHandler(
 {
     public async Task<InvestorHoldingDetailDto?> Handle(GetInvestorHoldingDetailQuery request, CancellationToken ct)
     {
-        var ticker = request.Ticker.Trim().ToUpperInvariant();
-        if (ticker.Length == 0) return null;
+        var cusip = request.Cusip.Trim().ToUpperInvariant();
+        if (cusip.Length == 0) return null;
 
         var ctx = await slugResolver.ResolveAsync(request.Slug, ct);
         if (ctx is null) return null;
 
-        // By symbol/ticker, not stock.Id — so an unlinked holding still opens. CUSIP
-        // linkage in the import keeps Stock populated for renamed tickers (ZI→GTM);
-        // Stock stays null only when the security isn't in our DB at all.
-        var holdings = await holdingRepo.GetByFilerAndTickerAsync(ctx.Filer.Id, ticker, ct);
+        // By CUSIP (the immutable per-holding key), not stock.Id — so an unlinked or
+        // symbol-less holding still opens its transactions. Stock is null when the security
+        // isn't in our DB / the CUSIP didn't match a stock; the FE placeholders that.
+        var holdings = await holdingRepo.GetByFilerAndCusipAsync(ctx.Filer.Id, cusip, ct);
         if (holdings.Count == 0) return null;
 
         var current = holdings[0];
