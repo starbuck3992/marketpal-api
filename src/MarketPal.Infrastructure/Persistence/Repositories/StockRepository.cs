@@ -85,14 +85,21 @@ public class StockRepository : RepositoryBase<Stock>, IStockRepository
                 .ToListAsync(ct)).ToHashSet();
 
         // A CUSIP should be one security, but our stocks table has collisions (share classes,
-        // renamed tickers, a few dirty rows). Pick DETERMINISTICALLY — never GroupBy().First(),
-        // which returns an arbitrary row per run: current ticker first (not renamed away), then
-        // largest market cap (primary listing, nulls last), then Ticker, then Id (total order).
+        // renamed tickers, foreign listings, a few dirty rows). Pick DETERMINISTICALLY — never
+        // GroupBy().First(), which returns an arbitrary row per run. Order:
+        //   1. clean ticker (no '.') first — 13F holdings are the US security, so the clean US
+        //      ticker (V) beats the foreign listing (V.BA / AAPL.NE / .L / .TO), which also
+        //      carries garbage market data. This must come FIRST: a reused ticker (V, renamed
+        //      away by Vivendi in 2006 but re-taken by Visa) is flagged stale below, so without
+        //      this the foreign V.BA would wrongly win.
+        //   2. current ticker (not renamed away) — ZI+GTM → GTM.
+        //   3. largest market cap (primary listing, nulls last), then Ticker, then Id.
         return rows
             .GroupBy(r => r.Cusip)
             .ToDictionary(
                 g => g.Key,
-                g => g.OrderBy(r => staleTickers.Contains(r.Ticker) ? 1 : 0)
+                g => g.OrderBy(r => r.Ticker.Contains('.') ? 1 : 0)
+                      .ThenBy(r => staleTickers.Contains(r.Ticker) ? 1 : 0)
                       .ThenByDescending(r => r.MarketCap ?? decimal.MinValue)
                       .ThenBy(r => r.Ticker)
                       .ThenBy(r => r.Id)
