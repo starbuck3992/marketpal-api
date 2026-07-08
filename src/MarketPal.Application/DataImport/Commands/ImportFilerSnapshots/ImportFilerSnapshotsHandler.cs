@@ -18,7 +18,6 @@ public class ImportFilerSnapshotsHandler(
     IFilerPerformancePointRepository performancePointRepo,
     IFilerFilingRepository filingRepo,
     IStockRepository stockRepo,
-    SymbolChangeResolver symbolChangeResolver,
     ILogger<ImportFilerSnapshotsHandler> logger)
     : IRequestHandler<ImportFilerSnapshotsCommand, ImportFilerSnapshotsResult>
 {
@@ -36,8 +35,6 @@ public class ImportFilerSnapshotsHandler(
             await filerRepo.SaveChangesAsync(ct);
             logger.LogInformation("Created placeholder Filer for unknown CIK={Cik} — next /list sync will populate Name", request.Cik);
         }
-
-        await symbolChangeResolver.LoadAsync(ct);
 
         var dates = await fmp.GetInstitutional13FDatesAsync(request.Cik, ct);
         var quarters = dates.Take(request.MaxQuarters).ToList();
@@ -119,18 +116,11 @@ public class ImportFilerSnapshotsHandler(
             .Select(g => g.OrderByDescending(h => h.ValueUsd).First())
             .ToList();
 
-        var symbols = dedup
-            .Where(h => !string.IsNullOrWhiteSpace(h.Symbol))
-            .Select(h => symbolChangeResolver.ResolveCurrent(h.Symbol))
-            .Distinct()
-            .ToList();
-
-        var tickerMap = symbols.Count == 0
-            ? new Dictionary<string, Guid>()
-            : await stockRepo.GetTickerIdMapAsync(symbols, ct);
-
-        // CUSIP fallback: immutable across ticker renames, so it links holdings whose
-        // symbol has since changed (e.g. ZI→GTM) and no longer matches a stock ticker.
+        // Linking is CUSIP-ONLY: the CUSIP immutably identifies the security, so it's the only
+        // signal we trust. The FMP `Symbol` field is deliberately NOT used to link — it suffers
+        // ticker reuse (V=Vivendi→Visa) and misattribution (ZoomInfo tagged "ZOM"=Zomedica),
+        // which produced thousands of wrong links. A holding whose CUSIP isn't in our stocks
+        // table stays unlinked (StockId null) — a correct null beats a guessed wrong link.
         var cusips = dedup.Select(h => h.Cusip).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
         var cusipMap = cusips.Count == 0
             ? new Dictionary<string, Guid>()
@@ -150,7 +140,9 @@ public class ImportFilerSnapshotsHandler(
             var key = (src.Cusip, src.PutCallShare);
             keptKeys.Add(key);
 
-            var stockId = ResolveStockId(src.Symbol, src.Cusip, tickerMap, cusipMap);
+            var stockId = !string.IsNullOrWhiteSpace(src.Cusip) && cusipMap.TryGetValue(src.Cusip, out var byCusip)
+                ? byCusip
+                : (Guid?)null;
 
             if (existing.TryGetValue(key, out var existingMeta))
             {
@@ -417,22 +409,6 @@ public class ImportFilerSnapshotsHandler(
             CreatedAt = now,
             UpdatedAt = now
         };
-    }
-
-    private Guid? ResolveStockId(
-        string symbol, string cusip,
-        Dictionary<string, Guid> tickerMap, Dictionary<string, Guid> cusipMap)
-    {
-        // Prefer the (rename-resolved) ticker; fall back to CUSIP, which survives renames.
-        if (!string.IsNullOrWhiteSpace(symbol))
-        {
-            var resolved = symbolChangeResolver.ResolveCurrent(symbol);
-            if (tickerMap.TryGetValue(resolved, out var byTicker)) return byTicker;
-        }
-
-        return !string.IsNullOrWhiteSpace(cusip) && cusipMap.TryGetValue(cusip, out var byCusip)
-            ? byCusip
-            : null;
     }
 
     private static void ApplyHolding(
