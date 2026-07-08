@@ -46,6 +46,14 @@ public interface IFilerHoldingRepository : IRepository<FilerHolding>
     Task<List<FilerHolding>> GetByFilerAndTickerAsync(
         Guid filerId, string ticker, CancellationToken ct = default);
 
+    /// <summary>
+    /// All quarters of one holding by its immutable CUSIP — resolves even for unlinked or
+    /// symbol-less holdings (StockId null), which ticker/symbol lookup can't. Includes the
+    /// linked Stock + Quote when present. Powers the holding-detail accordion.
+    /// </summary>
+    Task<List<FilerHolding>> GetByFilerAndCusipAsync(
+        Guid filerId, string cusip, CancellationToken ct = default);
+
     Task<List<FilerHolding>> GetForStockAsync(
         Guid? stockId, string ticker, int year, int quarter, CancellationToken ct = default);
 

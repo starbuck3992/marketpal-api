@@ -54,6 +54,7 @@ internal static class InvestorsMapper
             StockId: h.StockId,
             Ticker: h.Stock?.Ticker ?? h.Symbol,
             Symbol: h.Symbol,
+            Cusip: h.Cusip,
             NameOfIssuer: h.NameOfIssuer,
             LogoUrl: h.Stock?.LogoUrl,
             Industry: h.Stock?.Industry,

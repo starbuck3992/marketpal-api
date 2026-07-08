@@ -50,11 +50,11 @@ public class GetInvestorHoldingDetailHandlerTests
             Sector = "Technology", Industry = "Software", Country = "US",
             Cusip = "98980L101", Quote = new StockQuote { Price = 20m },
         };
-        _holdingRepo.Setup(r => r.GetByFilerAndTickerAsync(_filer.Id, "ZI", It.IsAny<CancellationToken>()))
+        _holdingRepo.Setup(r => r.GetByFilerAndCusipAsync(_filer.Id, "98980L101", It.IsAny<CancellationToken>()))
             .ReturnsAsync([Holding(stock)]);
 
         var result = await CreateHandler().Handle(
-            new GetInvestorHoldingDetailQuery("larry-robbins", "ZI"), CancellationToken.None);
+            new GetInvestorHoldingDetailQuery("larry-robbins", "98980L101"), CancellationToken.None);
 
         result.Should().NotBeNull();
         result!.Stock.Should().NotBeNull();
@@ -69,11 +69,11 @@ public class GetInvestorHoldingDetailHandlerTests
     {
         // Security not in our stocks table (foreign/delisted) → Stock null, but the
         // accordion still renders holding + transactions instead of erroring.
-        _holdingRepo.Setup(r => r.GetByFilerAndTickerAsync(_filer.Id, "ZI", It.IsAny<CancellationToken>()))
+        _holdingRepo.Setup(r => r.GetByFilerAndCusipAsync(_filer.Id, "98980L101", It.IsAny<CancellationToken>()))
             .ReturnsAsync([Holding(null)]);
 
         var result = await CreateHandler().Handle(
-            new GetInvestorHoldingDetailQuery("larry-robbins", "ZI"), CancellationToken.None);
+            new GetInvestorHoldingDetailQuery("larry-robbins", "98980L101"), CancellationToken.None);
 
         result.Should().NotBeNull();
         result!.Stock.Should().BeNull();
@@ -84,11 +84,11 @@ public class GetInvestorHoldingDetailHandlerTests
     [Fact]
     public async Task NoHoldings_ReturnsNull()
     {
-        _holdingRepo.Setup(r => r.GetByFilerAndTickerAsync(_filer.Id, "AAPL", It.IsAny<CancellationToken>()))
+        _holdingRepo.Setup(r => r.GetByFilerAndCusipAsync(_filer.Id, "037833100", It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var result = await CreateHandler().Handle(
-            new GetInvestorHoldingDetailQuery("larry-robbins", "AAPL"), CancellationToken.None);
+            new GetInvestorHoldingDetailQuery("larry-robbins", "037833100"), CancellationToken.None);
 
         result.Should().BeNull();
     }
