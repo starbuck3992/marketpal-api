@@ -86,15 +86,31 @@ public class GetStockAllInvestorsHandler(
             ? await personRepo.GetByPrimaryFilerIdsAsync(featuredFilers.Values.Select(f => f.Id).ToList(), ct)
             : null;
 
+        // FMP occasionally returns a holder row with a blank investorName (Vanguard is a
+        // frequent offender) — backfill the display name from the filer list by CIK so the
+        // row shows a name instead of a "?" avatar.
+        var blankCiks = holders
+            .Where(h => string.IsNullOrWhiteSpace(h.InvestorName))
+            .Select(h => h.Cik)
+            .Distinct()
+            .ToList();
+        var nameByCik = blankCiks.Count > 0
+            ? await filerRepo.GetNamesByCiksAsync(blankCiks, ct)
+            : new Dictionary<string, string>();
+
         return holders.Select(h =>
         {
             InvestorRefDto? refDto = null;
             if (featuredFilers.TryGetValue(h.Cik, out var filer))
                 refDto = InvestorsMapper.ToRefDto(filer, personLookup?[filer.Id].FirstOrDefault());
 
+            var investorName = !string.IsNullOrWhiteSpace(h.InvestorName)
+                ? h.InvestorName
+                : nameByCik.GetValueOrDefault(h.Cik, h.InvestorName);
+
             return new StockAllInvestorPositionDto(
                 Cik: h.Cik,
-                InvestorName: h.InvestorName,
+                InvestorName: investorName,
                 Slug: refDto?.Slug,
                 Kind: refDto?.Kind,
                 DisplayName: refDto?.DisplayName,

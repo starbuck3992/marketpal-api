@@ -9,7 +9,6 @@ using MarketPal.Application.DataImport.Commands.ImportBulkKeyMetricsTtm;
 using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
-using MarketPal.Application.DataImport.Commands.ImportBulkStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
 using MarketPal.Application.DataImport.Commands.ImportStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
@@ -47,21 +46,8 @@ public class AdminImportController(ISender sender) : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>
-    /// Pre-warm the all-holders cache for EVERY stock the curated filers hold (latest quarter,
-    /// already-cached symbols skipped). maxSymbols caps the run for rate-limited keys.
-    /// </summary>
-    [HttpPost("stock-holders-bulk")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportStockHoldersBulk(
-        [FromQuery] int? maxSymbols, [FromQuery] int? maxPagesPerSymbol, CancellationToken ct)
-    {
-        var result = await sender.Send(
-            new ImportBulkStockHoldersCommand(maxSymbols, maxPagesPerSymbol ?? 30), ct);
-        return Ok(result);
-    }
-
-    /// <summary>Pre-warm/refresh the all-holders cache for one stock+quarter (maxPages caps FMP calls for testing).</summary>
+    /// <summary>Manually import/refresh the all-holders cache for one stock+quarter — a debug/smoke
+    /// lever; the reverse-13F view otherwise imports lazily on first request (maxPages caps FMP calls).</summary>
     [HttpPost("stock-holders")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<IActionResult> ImportStockHolders(

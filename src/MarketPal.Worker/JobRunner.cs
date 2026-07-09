@@ -1,6 +1,5 @@
 using MarketPal.Application.DataImport.Commands.CheckNewFilings;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
-using MarketPal.Application.DataImport.Commands.ImportBulkStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportSymbolChanges;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
@@ -119,10 +118,6 @@ public class JobRunner(
 
             case "check-13f-filings":
                 await SendInNewScope<CheckNewFilingsCommand, CheckNewFilingsResult>(scopeFactory, new(), ct);
-                break;
-
-            case "import-stock-holders-bulk":
-                await SendInNewScope<ImportBulkStockHoldersCommand, ImportBulkStockHoldersResult>(scopeFactory, new(), ct);
                 break;
 
             // Alerting (Card 2): refresh the lazily-imported KM/Ratios for alerted stocks, then evaluate.
