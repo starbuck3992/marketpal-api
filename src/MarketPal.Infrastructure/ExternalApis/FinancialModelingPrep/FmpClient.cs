@@ -1028,8 +1028,8 @@ public class FmpClient : IFmpClient
         int limit, CancellationToken ct = default)
     {
         // /stable/symbol-change defaults to the ~100 most-recent renames; the caller sets the
-        // window. The daily import uses 250 (busiest rename day in 57y was 46 → many weeks of
-        // headroom); a one-time full-history seed (back to 1969) passes ~10000.
+        // window. The scheduled import passes 10000 to pull the ENTIRE history every run
+        // (append-only + deduped, so it's idempotent and a missed run never drops old renames).
         var url = $"/stable/symbol-change?limit={limit}&apikey={_apiKey}";
 
         try
