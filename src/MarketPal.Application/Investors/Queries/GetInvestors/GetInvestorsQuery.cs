@@ -11,7 +11,10 @@ public record GetInvestorsQuery(
     // the two expensive queries. For callers that only need the scalar fields already on
     // the filer/performance rows (e.g. the FE track-record scatter). Those enriched fields
     // come back null/empty when slim.
-    bool Slim = false
+    bool Slim = false,
+    // Tracked → ALL active filers with performance data (the featured 10 + previously-featured
+    // ones whose data is still in the DB), not just the starred list. Overrides Featured.
+    bool Tracked = false
 ) : IRequest<GetInvestorsResult>;
 
 public record GetInvestorsResult(

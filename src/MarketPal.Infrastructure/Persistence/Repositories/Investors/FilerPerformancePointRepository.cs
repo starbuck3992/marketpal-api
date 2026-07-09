@@ -23,11 +23,15 @@ public class FilerPerformancePointRepository : RepositoryBase<FilerPerformancePo
             .ToListAsync(ct);
     }
 
-    public async Task<List<FilerPerformancePoint>> GetForFeaturedFilersAsync(CancellationToken ct = default)
+    public async Task<List<FilerPerformancePoint>> GetForAggregateFilersAsync(CancellationToken ct = default)
     {
+        // The "our investors" aggregate covers ALL active tracked filers we've synced —
+        // not just the starred/featured list. Previously-featured filers (IsFeatured=false
+        // but still IsActive, data intact) stay in the index; only IsActive=false drops out.
+        // Only synced filers have performance points, so IsActive alone = the curated set.
         return await _context.FilerPerformancePoints
             .AsNoTracking()
-            .Where(p => p.Filer!.IsActive && p.Filer.IsFeatured)
+            .Where(p => p.Filer!.IsActive)
             .OrderBy(p => p.Year)
             .ThenBy(p => p.Quarter)
             .ToListAsync(ct);

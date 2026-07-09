@@ -24,11 +24,15 @@ public class InvestorsController(ISender sender) : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] bool? featured,
+        [FromQuery] bool? tracked,
         [FromQuery] GridifyQuery gridify,
         [FromQuery] bool? slim,
         CancellationToken ct)
     {
-        var result = await sender.Send(new GetInvestorsQuery(featured ?? true, gridify, slim ?? false), ct);
+        // tracked=true → all active filers we've synced (featured + previously-featured,
+        // anyone with performance data); powers the track-record scatter. Overrides featured.
+        var result = await sender.Send(
+            new GetInvestorsQuery(featured ?? true, gridify, slim ?? false, tracked ?? false), ct);
         if (!result.ValidGridQuery) return BadRequest(result.GridError);
         return Ok(result.List);
     }
