@@ -41,6 +41,23 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
         return matches.ToDictionary(f => f.Cik);
     }
 
+    public async Task<Dictionary<string, string>> GetNamesByCiksAsync(
+        IReadOnlyCollection<string> ciks, CancellationToken ct = default)
+    {
+        if (ciks.Count == 0) return new Dictionary<string, string>();
+
+        var rows = await _context.Filers
+            .AsNoTracking()
+            .Where(f => ciks.Contains(f.Cik) && f.Name != "")
+            .Select(f => new { f.Cik, f.Name })
+            .ToListAsync(ct);
+
+        // A CIK can appear once in the filer list; first-wins guards against any dupes.
+        return rows
+            .GroupBy(r => r.Cik)
+            .ToDictionary(g => g.Key, g => g.First().Name);
+    }
+
     public async Task<Filer?> GetTrackedByCikAsync(string cik, CancellationToken ct = default)
     {
         return await _context.Filers

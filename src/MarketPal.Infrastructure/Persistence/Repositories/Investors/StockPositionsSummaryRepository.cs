@@ -19,4 +19,14 @@ public class StockPositionsSummaryRepository : RepositoryBase<StockPositionsSumm
         return await _context.StockPositionsSummaries
             .SingleOrDefaultAsync(s => s.Symbol == symbol && s.Year == year && s.Quarter == quarter, ct);
     }
+
+    public async Task<List<StockPositionsSummary>> GetAllForSymbolAsync(
+        string symbol, CancellationToken ct = default)
+    {
+        return await _context.StockPositionsSummaries
+            .AsNoTracking()
+            .Where(s => s.Symbol == symbol)
+            .OrderBy(s => s.Year).ThenBy(s => s.Quarter)
+            .ToListAsync(ct);
+    }
 }
