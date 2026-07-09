@@ -104,6 +104,7 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
 
     public async Task<(List<Filer> Items, int Total)> GetListAsync(
         bool featuredOnly,
+        bool trackedOnly,
         GridifyQuery query,
         IGridifyMapper<Filer> mapper,
         CancellationToken ct = default)
@@ -113,7 +114,11 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
             .Include(f => f.Performance)
             .Where(f => f.IsActive);
 
-        if (featuredOnly)
+        if (trackedOnly)
+            // Everyone we've synced performance for (featured + previously-featured) — the
+            // track-record scatter's universe. Unsynced universe filers have no Performance row.
+            baseQuery = baseQuery.Where(f => f.Performance != null);
+        else if (featuredOnly)
             baseQuery = baseQuery.Where(f => f.IsFeatured);
 
         if (string.IsNullOrWhiteSpace(query.OrderBy))

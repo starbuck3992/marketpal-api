@@ -36,10 +36,15 @@ public class CheckNewFilingsHandler(
         var updated = 0;
         var ciksToSync = new List<string>();
 
+        // The cutoff is the REAL stop: page until the feed drops past the lookback
+        // window, which guarantees full coverage regardless of filing volume. MaxPages
+        // is only a runaway guard — track whether we actually reached the window's end
+        // so a backstop-triggered truncation is logged, never silent.
+        var coveredWindow = false;
         for (var page = 0; page < request.MaxPages; page++)
         {
             var rows = await fmp.GetInstitutional13FLatestFilingsAsync(page, PageLimit, ct);
-            if (rows.Count == 0) break;
+            if (rows.Count == 0) { coveredWindow = true; break; } // feed exhausted — nothing older exists
             scanned += rows.Count;
 
             foreach (var row in rows)
@@ -86,13 +91,21 @@ public class CheckNewFilingsHandler(
             }
 
             // Feed is newest-first: once a whole page is older than the lookback
-            // window, everything after it is too.
+            // window, everything after it is too — we've seen the entire window.
             var oldestAccepted = rows.Min(r => r.AcceptedDate ?? r.FilingDate);
-            if (oldestAccepted.HasValue && oldestAccepted.Value < cutoff) break;
+            if (oldestAccepted.HasValue && oldestAccepted.Value < cutoff) { coveredWindow = true; break; }
         }
 
         if (newFilings > 0 || updated > 0)
             await filingRepo.SaveChangesAsync(ct);
+
+        if (!coveredWindow)
+            // Ran out of pages before reaching the cutoff — the newest MaxPages*100 filings
+            // didn't span the lookback window (peak-season volume). A tracked filing beyond
+            // that depth would be missed. Raise MaxPages or shorten the schedule interval.
+            logger.LogWarning(
+                "CheckNewFilings: TRUNCATED — hit MaxPages={MaxPages} ({Scanned} rows) before the {LookbackDays}-day cutoff. A tracked filing in the window may have been missed.",
+                request.MaxPages, scanned, request.LookbackDays);
 
         logger.LogInformation(
             "CheckNewFilings: scanned {Scanned} feed rows — {New} new, {Updated} amended for tracked filers",

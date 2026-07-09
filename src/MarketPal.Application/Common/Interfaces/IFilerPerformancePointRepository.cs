@@ -6,8 +6,8 @@ public interface IFilerPerformancePointRepository : IRepository<FilerPerformance
 {
     Task<List<FilerPerformancePoint>> GetByFilerIdAsync(Guid filerId, CancellationToken ct = default);
 
-    /// <summary>All points of active + featured filers — one batched query for the aggregate series.</summary>
-    Task<List<FilerPerformancePoint>> GetForFeaturedFilersAsync(CancellationToken ct = default);
+    /// <summary>All points of active tracked filers (featured + previously-featured) — the aggregate series universe.</summary>
+    Task<List<FilerPerformancePoint>> GetForAggregateFilersAsync(CancellationToken ct = default);
 
     /// <summary>
     /// Earliest and latest reported quarter (as year*4+quarter indices) per filer — one

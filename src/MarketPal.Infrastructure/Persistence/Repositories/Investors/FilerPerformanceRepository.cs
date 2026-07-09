@@ -28,11 +28,13 @@ public class FilerPerformanceRepository : RepositoryBase<FilerPerformance>, IFil
             .SingleOrDefaultAsync(p => p.FilerId == filerId, ct);
     }
 
-    public async Task<List<FilerPerformance>> GetForFeaturedFilersAsync(CancellationToken ct = default)
+    public async Task<List<FilerPerformance>> GetForAggregateFilersAsync(CancellationToken ct = default)
     {
+        // Same universe as the aggregate series — all active tracked filers we've synced,
+        // including previously-featured ones (IsFeatured=false). See point repo for why.
         return await _context.FilerPerformances
             .AsNoTracking()
-            .Where(p => p.Filer!.IsActive && p.Filer.IsFeatured)
+            .Where(p => p.Filer!.IsActive)
             .ToListAsync(ct);
     }
 }

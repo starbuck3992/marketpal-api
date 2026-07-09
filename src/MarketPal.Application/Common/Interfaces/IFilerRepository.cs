@@ -28,6 +28,7 @@ public interface IFilerRepository : IRepository<Filer>
 
     Task<(List<Filer> Items, int Total)> GetListAsync(
         bool featuredOnly,
+        bool trackedOnly,
         Gridify.GridifyQuery query,
         Gridify.IGridifyMapper<Filer> mapper,
         CancellationToken ct = default);

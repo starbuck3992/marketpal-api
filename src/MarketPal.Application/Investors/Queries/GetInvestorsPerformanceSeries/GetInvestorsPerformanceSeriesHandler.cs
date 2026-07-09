@@ -11,7 +11,7 @@ public class GetInvestorsPerformanceSeriesHandler(
     public async Task<PerformanceSeriesDto> Handle(
         GetInvestorsPerformanceSeriesQuery request, CancellationToken ct)
     {
-        var rows = await pointRepo.GetForFeaturedFilersAsync(ct);
+        var rows = await pointRepo.GetForAggregateFilersAsync(ct);
 
         // Equal-weighted: each quarter's return is the plain mean over the filers
         // that reported that quarter (early quarters cover fewer filers by nature).

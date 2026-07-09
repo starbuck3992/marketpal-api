@@ -12,7 +12,7 @@ public class GetInvestorsPerformanceStatsHandler(
     public async Task<PerformanceStatsDto> Handle(
         GetInvestorsPerformanceStatsQuery request, CancellationToken ct)
     {
-        var rows = await performanceRepo.GetForFeaturedFilersAsync(ct);
+        var rows = await performanceRepo.GetForAggregateFilersAsync(ct);
 
         return new PerformanceStatsDto(
         [

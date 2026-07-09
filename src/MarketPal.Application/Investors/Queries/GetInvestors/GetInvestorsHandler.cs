@@ -25,7 +25,7 @@ public class GetInvestorsHandler(
         int total;
         try
         {
-            (filers, total) = await filerRepo.GetListAsync(request.Featured, request.Grid, gridifyMapper, ct);
+            (filers, total) = await filerRepo.GetListAsync(request.Featured, request.Tracked, request.Grid, gridifyMapper, ct);
         }
         catch (GridifyFilteringException ex)
         {
