@@ -1,6 +1,7 @@
 using System.Text;
 using MarketPal.Api.Auth;
 using MarketPal.Api.Binders;
+using MarketPal.Api.Conventions;
 using MarketPal.Api.Middleware;
 using MarketPal.Application;
 using MarketPal.Infrastructure;
@@ -22,6 +23,9 @@ builder.Services.AddControllers(options =>
     // (also consumed by the FE for model generation) shows a single, correct media type. Per-action
     // [ProducesResponseType(typeof(T), ...)] attributes then surface the actual response models.
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.ProducesAttribute("application/json"));
+
+    // Controllers marked [DevelopmentOnly] (e.g. TestController) are mapped only in Development.
+    options.Conventions.Add(new DevelopmentOnlyControllerConvention(builder.Environment.IsDevelopment()));
 });
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();

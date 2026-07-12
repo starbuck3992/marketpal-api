@@ -48,93 +48,52 @@ public class ImportBulkKeyMetricsTtmHandler(
         var existingByStockId = existing.ToDictionary(e => e.StockId);
 
         var toInsert = new List<KeyMetricsTtm>();
-        var updated = 0;
+        var toUpdate = new List<KeyMetricsTtm>();
         var now = DateTime.UtcNow;
 
         foreach (var data in matched)
         {
             var stockId = tickerIdMap[data.Symbol.ToUpper()];
+            var entity = CreateEntity(data, stockId, now);
 
-            if (existingByStockId.TryGetValue(stockId, out var entity))
+            if (existingByStockId.TryGetValue(stockId, out var current))
             {
-                UpdateEntity(entity, data, now);
-                updated++;
+                // Rebuild the row and carry the original Id + CreatedAt so EF issues a full-row UPDATE.
+                // (Existing rows are read AsNoTracking, so mutating them in place would never persist.)
+                entity.Id = current.Id;
+                entity.CreatedAt = current.CreatedAt;
+                toUpdate.Add(entity);
             }
             else
             {
-                toInsert.Add(CreateEntity(data, stockId, now));
+                toInsert.Add(entity);
             }
         }
 
-        if (toInsert.Count > 0)
-            keyMetricsTtmRepository.AddRange(toInsert);
-
-        await keyMetricsTtmRepository.SaveChangesAsync(ct);
+        const int batchSize = 2000;
+        await SaveInBatchesAsync(toInsert, batchSize, isUpdate: false, ct);
+        await SaveInBatchesAsync(toUpdate, batchSize, isUpdate: true, ct);
 
         sw.Stop();
         logger.LogInformation("ImportBulkKeyMetricsTtm: fetched {Fetched}, matched {Matched}, updated {Updated}, inserted {Inserted} — completed in {ElapsedMs}ms",
-            metricsData.Count, matched.Count, updated, toInsert.Count, sw.ElapsedMilliseconds);
+            metricsData.Count, matched.Count, toUpdate.Count, toInsert.Count, sw.ElapsedMilliseconds);
     }
 
-    private static void UpdateEntity(KeyMetricsTtm entity, FmpKeyMetricsTtmData data, DateTime now)
+    private async Task SaveInBatchesAsync(List<KeyMetricsTtm> entities, int batchSize, bool isUpdate, CancellationToken ct)
     {
-        entity.LastImportedAt = now;
-        entity.UpdatedAt = now;
+        if (entities.Count == 0) return;
 
-        entity.MarketCap = data.MarketCap;
-        entity.EnterpriseValue = data.EnterpriseValue;
-        entity.EvToSales = data.EvToSales;
-        entity.EvToOperatingCashFlow = data.EvToOperatingCashFlow;
-        entity.EvToFreeCashFlow = data.EvToFreeCashFlow;
-        entity.EvToEbitda = data.EvToEbitda;
-        entity.NetDebtToEbitda = data.NetDebtToEbitda;
+        for (var i = 0; i < entities.Count; i += batchSize)
+        {
+            var batch = entities.Skip(i).Take(batchSize).ToList();
+            if (isUpdate)
+                keyMetricsTtmRepository.UpdateRange(batch);
+            else
+                keyMetricsTtmRepository.AddRange(batch);
 
-        entity.CurrentRatio = data.CurrentRatio;
-        entity.IncomeQuality = data.IncomeQuality;
-
-        entity.GrahamNumber = data.GrahamNumber;
-        entity.GrahamNetNet = data.GrahamNetNet;
-
-        entity.TaxBurden = data.TaxBurden;
-        entity.InterestBurden = data.InterestBurden;
-
-        entity.WorkingCapital = data.WorkingCapital;
-        entity.InvestedCapital = data.InvestedCapital;
-
-        entity.ReturnOnAssets = data.ReturnOnAssets;
-        entity.OperatingReturnOnAssets = data.OperatingReturnOnAssets;
-        entity.ReturnOnTangibleAssets = data.ReturnOnTangibleAssets;
-        entity.ReturnOnEquity = data.ReturnOnEquity;
-        entity.ReturnOnInvestedCapital = data.ReturnOnInvestedCapital;
-        entity.ReturnOnCapitalEmployed = data.ReturnOnCapitalEmployed;
-
-        entity.EarningsYield = data.EarningsYield;
-        entity.FreeCashFlowYield = data.FreeCashFlowYield;
-
-        entity.CapexToOperatingCashFlow = data.CapexToOperatingCashFlow;
-        entity.CapexToDepreciation = data.CapexToDepreciation;
-        entity.CapexToRevenue = data.CapexToRevenue;
-
-        entity.SgaToRevenue = data.SgaToRevenue;
-        entity.RndToRevenue = data.RndToRevenue;
-        entity.StockBasedCompensationToRevenue = data.StockBasedCompensationToRevenue;
-        entity.IntangiblesToTotalAssets = data.IntangiblesToTotalAssets;
-
-        entity.AverageReceivables = data.AverageReceivables;
-        entity.AveragePayables = data.AveragePayables;
-        entity.AverageInventory = data.AverageInventory;
-
-        entity.DaysOfSalesOutstanding = data.DaysOfSalesOutstanding;
-        entity.DaysOfPayablesOutstanding = data.DaysOfPayablesOutstanding;
-        entity.DaysOfInventoryOutstanding = data.DaysOfInventoryOutstanding;
-        entity.OperatingCycle = data.OperatingCycle;
-        entity.CashConversionCycle = data.CashConversionCycle;
-
-        entity.FreeCashFlowToEquity = data.FreeCashFlowToEquity;
-        entity.FreeCashFlowToFirm = data.FreeCashFlowToFirm;
-
-        entity.TangibleAssetValue = data.TangibleAssetValue;
-        entity.NetCurrentAssetValue = data.NetCurrentAssetValue;
+            await keyMetricsTtmRepository.SaveChangesAsync(ct);
+            keyMetricsTtmRepository.ClearChangeTracker();
+        }
     }
 
     private static KeyMetricsTtm CreateEntity(FmpKeyMetricsTtmData data, Guid stockId, DateTime now) => new()

@@ -6,25 +6,27 @@ public class SymbolChangeResolver
 {
     private const int MaxRenameHops = 5;
 
-    private readonly IFmpClient _fmpClient;
+    private readonly ISymbolChangeRepository _repo;
     private Dictionary<string, string>? _map;
 
-    public SymbolChangeResolver(IFmpClient fmpClient)
+    public SymbolChangeResolver(ISymbolChangeRepository repo)
     {
-        _fmpClient = fmpClient;
+        _repo = repo;
     }
 
     public async Task LoadAsync(CancellationToken ct = default)
     {
         if (_map is not null) return;
 
-        var items = await _fmpClient.GetSymbolChangeListAsync(ct);
+        // Reads from market.symbol_changes (kept fresh by ImportSymbolChanges); empty
+        // until that import runs → identity resolution, and CUSIP still links renames.
+        var items = await _repo.GetAllAsync(ct);
 
         _map = items
             .GroupBy(i => i.OldSymbol)
             .ToDictionary(
                 g => g.Key,
-                g => g.OrderByDescending(i => i.Date).First().NewSymbol);
+                g => g.OrderByDescending(i => i.Date ?? DateOnly.MinValue).First().NewSymbol);
     }
 
     public string ResolveCurrent(string symbol)

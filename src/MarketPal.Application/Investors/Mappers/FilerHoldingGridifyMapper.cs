@@ -7,6 +7,8 @@ public class FilerHoldingGridifyMapper : GridifyMapper<FilerHolding>
 {
     public FilerHoldingGridifyMapper()
     {
+        AddMap("year", h => h.Year);
+        AddMap("quarter", h => h.Quarter);
         AddMap("symbol", h => h.Symbol!);
         AddMap("ticker", h => h.Symbol!);
         AddMap("cusip", h => h.Cusip);

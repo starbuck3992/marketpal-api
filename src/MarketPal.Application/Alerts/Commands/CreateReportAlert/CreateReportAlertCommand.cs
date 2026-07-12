@@ -1,0 +1,21 @@
+using MediatR;
+
+namespace MarketPal.Application.Alerts.Commands.CreateReportAlert;
+
+public record CreateReportAlertCommand(
+    Guid UserId,
+    string Ticker,
+    string EventType,
+    List<string>? DeliveryChannels,
+    string? Name) : IRequest<CreateReportAlertResult>;
+
+public enum CreateReportAlertOutcome
+{
+    Created,
+    InvalidInput,
+    DuplicateName,
+    DuplicateRule,
+    LimitReached
+}
+
+public record CreateReportAlertResult(CreateReportAlertOutcome Outcome, Guid? AlertId = null, string? Error = null);

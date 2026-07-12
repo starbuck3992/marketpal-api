@@ -40,6 +40,8 @@ public class GetInvestorHandler(
             StyleLabel: ctx.PrimaryPerson?.StyleLabel,
             Bio: ctx.PrimaryPerson?.Bio,
             BioCs: ctx.PrimaryPerson?.BioCs,
+            PhotoUrl: ctx.PrimaryPerson?.PhotoUrl,
+            PhotoAttribution: ctx.PrimaryPerson?.PhotoAttribution,
             AssetsUnderManagement: ctx.Filer.AssetsUnderManagement,
             LatestQuarter: latestQuarter,
             HoldingsCount: holdingsCount,

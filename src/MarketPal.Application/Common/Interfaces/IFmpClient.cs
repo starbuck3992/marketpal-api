@@ -67,9 +67,6 @@ public interface IFmpClient
     Task<List<FmpInstitutional13FDateData>> GetInstitutional13FDatesAsync(
         string cik, CancellationToken ct = default);
 
-    Task<FmpInstitutional13FPortfolioData?> GetInstitutional13FPortfolioAsync(
-        string cik, int year, int quarter, CancellationToken ct = default);
-
     Task<FmpInstitutional13FPerformanceData?> GetInstitutional13FPerformanceAsync(
         string cik, CancellationToken ct = default);
 
@@ -82,6 +79,15 @@ public interface IFmpClient
     Task<List<FmpInstitutional13FPortfolioHoldingData>> GetInstitutional13FPortfolioHoldingsAsync(
         string cik, DateOnly date, CancellationToken ct = default);
 
+    Task<List<FmpInstitutional13FLatestFilingData>> GetInstitutional13FLatestFilingsAsync(
+        int page, int limit = 100, CancellationToken ct = default);
+
+    Task<List<FmpStockInstitutionalHolderData>> GetStockInstitutionalHoldersAsync(
+        string symbol, int year, int quarter, int page, int limit = 100, CancellationToken ct = default);
+
+    Task<FmpStockPositionsSummaryData?> GetStockPositionsSummaryAsync(
+        string symbol, int year, int quarter, CancellationToken ct = default);
+
     Task<List<FmpSymbolChangeItemData>> GetSymbolChangeListAsync(
-        CancellationToken ct = default);
+        int limit, CancellationToken ct = default);
 }

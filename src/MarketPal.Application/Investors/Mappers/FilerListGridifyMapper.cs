@@ -9,6 +9,10 @@ public class FilerListGridifyMapper : GridifyMapper<Filer>
     {
         AddMap("name", f => f.Name);
         AddMap("filerName", f => f.Name);
+        // The card shows the person's display name ("Larry Robbins"), which lives on
+        // the related Person, not Filer.Name ("GLENVIEW CAPITAL MANAGEMENT"). Search
+        // must hit it — Gridify turns this Select into a Persons.Any(Contains) filter.
+        AddMap("investorName", f => f.Persons.Select(p => p.Name));
         AddMap("aum", f => f.AssetsUnderManagement!);
         AddMap("assetsUnderManagement", f => f.AssetsUnderManagement!);
         AddMap("positionsCount", f => f.Performance!.PositionsCount!);

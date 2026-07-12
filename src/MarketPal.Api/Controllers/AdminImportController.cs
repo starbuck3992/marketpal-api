@@ -10,9 +10,10 @@ using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingSearch;
-using MarketPal.Application.DataImport.Commands.ImportNotableInvestors;
+using MarketPal.Application.DataImport.Commands.ImportStockHolders;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
+using MarketPal.Application.DataImport.Commands.ImportSymbolChanges;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -31,11 +32,41 @@ public class AdminImportController(ISender sender) : ControllerBase
         return Ok();
     }
 
+    /// <summary>
+    /// Refresh the ticker-rename table from FMP (append-only). Also worker job `import-symbol-changes`.
+    /// `?limit=` sets how many most-recent renames to pull (default 250 for the daily run;
+    /// pass ~10000 for a one-time full-history seed back to 1969).
+    /// </summary>
+    [HttpPost("symbol-changes")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ImportSymbolChanges([FromQuery] int? limit, CancellationToken ct)
+    {
+        var command = limit.HasValue ? new ImportSymbolChangesCommand(limit.Value) : new ImportSymbolChangesCommand();
+        var result = await sender.Send(command, ct);
+        return Ok(result);
+    }
+
+    /// <summary>Manually import/refresh the all-holders cache for one stock+quarter — a debug/smoke
+    /// lever; the reverse-13F view otherwise imports lazily on first request (maxPages caps FMP calls).</summary>
+    [HttpPost("stock-holders")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ImportStockHolders(
+        [FromQuery] string symbol, [FromQuery] int year, [FromQuery] int quarter,
+        [FromQuery] int? maxPages, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(symbol)) return BadRequest("symbol query param is required");
+        if (quarter is < 1 or > 4) return BadRequest("quarter must be 1-4");
+
+        var result = await sender.Send(
+            new ImportStockHoldersCommand(symbol, year, quarter, maxPages ?? 30), ct);
+        return Ok(result);
+    }
+
     [HttpPost("stock-quotes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportStockQuotes(CancellationToken ct)
+    public async Task<IActionResult> ImportStockQuotes([FromQuery] int? maxParts, CancellationToken ct)
     {
-        await sender.Send(new ImportBulkStockQuotesCommand(), ct);
+        await sender.Send(new ImportBulkStockQuotesCommand(maxParts), ct);
         return Ok();
     }
 
@@ -133,15 +164,6 @@ public class AdminImportController(ISender sender) : ControllerBase
         [FromQuery] string symbol, [FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
     {
         await sender.Send(new ImportInsiderTradingSearchCommand(symbol, page ?? 0, limit ?? 100), ct);
-        return Ok();
-    }
-
-    [HttpPost("notable-investors")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> ImportNotableInvestors(
-        [FromQuery] string? cik, [FromQuery] int? maxQuarters, CancellationToken ct)
-    {
-        await sender.Send(new ImportNotableInvestorsCommand(cik, maxQuarters ?? 8), ct);
         return Ok();
     }
 
