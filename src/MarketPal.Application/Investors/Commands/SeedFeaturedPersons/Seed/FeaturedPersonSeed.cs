@@ -8,11 +8,25 @@ internal record FeaturedPersonSeedRecord(
     string? Style,
     string? StyleLabel,
     string? Bio,
-    string? BioCs
+    string? BioCs,
+    // Optional manual portrait override. Null = leave whatever the Wikipedia
+    // enricher filled (the seed never clears an enriched photo).
+    string? PhotoUrl = null,
+    string? PhotoAttribution = null
 );
 
 internal static class FeaturedPersonSeed
 {
+    // The subset of curated persons currently shown as featured (Filer.IsFeatured=true).
+    // Everyone else in Records stays fully defined and their synced 13F data is kept — they
+    // are only un-featured. Re-featuring is just adding a slug here; nothing is ever deleted,
+    // so an un-featured investor can be re-featured and re-synced at any time.
+    public static readonly HashSet<string> ActiveFeaturedSlugs =
+    [
+        "ray-dalio", "bill-ackman", "howard-marks", "ken-griffin", "warren-buffett",
+        "alexander-sacerdote", "leopold-aschenbrenner", "jpmorgan-am", "capital-research", "jeff-yass",
+    ];
+
     public static readonly IReadOnlyList<FeaturedPersonSeedRecord> Records =
     [
         new(
@@ -48,7 +62,9 @@ internal static class FeaturedPersonSeed
         new(
             Slug: "mohnish-pabrai",
             Name: "Mohnish Pabrai",
-            PrimaryFilerCik: "0001173334",
+            // Dalal Street, LLC — his firm's active filer. The personal CIK
+            // 0001173334 stopped filing 13Fs in 2012.
+            PrimaryFilerCik: "0001549575",
             Role: null,
             Style: "value",
             StyleLabel: "Heads-I-win value",
@@ -246,14 +262,15 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel a CEO Citadel. Jeden z největších multi-strategy hedge fondů na světě; kvantitativní akcie, fixed income, komodity a kreditní strategie."
         ),
         new(
-            Slug: "jim-simons",
-            Name: "Jim Simons",
+            // Institution entry (Jim Simons died in 2024; the firm keeps filing).
+            Slug: "renaissance-technologies",
+            Name: "Renaissance Technologies",
             PrimaryFilerCik: "0001037389",
             Role: null,
             Style: "quant",
             StyleLabel: "Systematic quant",
-            Bio: "Founder of Renaissance Technologies. Mathematician who pioneered fully systematic, signal-driven quantitative investing — Medallion is among the most successful funds ever.",
-            BioCs: "Zakladatel Renaissance Technologies. Matematik, který odstartoval plně systematické, signálem řízené kvantitativní investování — fond Medallion patří k nejúspěšnějším v historii."
+            Bio: "Quantitative manager founded by mathematician Jim Simons (1938–2024). Pioneered fully systematic, signal-driven investing — its Medallion fund is among the most successful ever.",
+            BioCs: "Kvantitativní správce založený matematikem Jimem Simonsem (1938–2024). Průkopník plně systematického, signálem řízeného investování — fond Medallion patří k nejúspěšnějším v historii."
         ),
         new(
             Slug: "david-shaw",
@@ -426,16 +443,6 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel Brave Warrior Advisors. Koncentrovaný hodnotový investor spravující 10–15 pozic s hlubokou analýzou každé."
         ),
         new(
-            Slug: "allan-mecham",
-            Name: "Allan Mecham",
-            PrimaryFilerCik: "0001568820",
-            Role: null,
-            Style: "value",
-            StyleLabel: "Reclusive concentrated",
-            Bio: "Founder of Arlington Value. Self-taught reclusive value investor operating from Salt Lake City; ultra-concentrated long-term portfolio.",
-            BioCs: "Zakladatel Arlington Value. Samouk a skrytý hodnotový investor operující ze Salt Lake City; ultra-koncentrované dlouhodobé portfolio."
-        ),
-        new(
             Slug: "bruce-berkowitz",
             Name: "Bruce Berkowitz",
             PrimaryFilerCik: "0001056831",
@@ -464,16 +471,6 @@ internal static class FeaturedPersonSeed
             StyleLabel: "Free-cash-flow value",
             Bio: "Founder of Yacktman Asset Management. Long-running value investor focused on free cash flow yield and management capital allocation discipline.",
             BioCs: "Zakladatel Yacktman Asset Management. Dlouhodobý hodnotový investor zaměřený na výnos volného cash flow a disciplinu alokace kapitálu vedení."
-        ),
-        new(
-            Slug: "charles-de-vaulx",
-            Name: "Charles de Vaulx",
-            PrimaryFilerCik: "0001456417",
-            Role: null,
-            Style: "value",
-            StyleLabel: "International value",
-            Bio: "Co-founder of International Value Advisers. Global value investor with significant cash and out-of-favor international equity exposure.",
-            BioCs: "Spoluzakladatel International Value Advisers. Globální hodnotový investor s významnou hotovostí a expozicí v nepopulárních zahraničních akciích."
         ),
         new(
             Slug: "mark-hillman",
@@ -616,16 +613,6 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel Saba Capital. Specialista na kredit a volatilitu známý zachycováním dislokací v CDS, closed-end fondech a tail-risk událostech."
         ),
         new(
-            Slug: "john-burbank",
-            Name: "John Burbank",
-            PrimaryFilerCik: "0001352428",
-            Role: null,
-            Style: "macro",
-            StyleLabel: "Thematic macro",
-            Bio: "Founder of Passport Capital. Global macro investor focused on long-term thematic trends across currencies, commodities, and equities.",
-            BioCs: "Zakladatel Passport Capital. Globální makro investor zaměřený na dlouhodobé tematické trendy napříč měnami, komoditami a akciemi."
-        ),
-        new(
             Slug: "roberto-mignone",
             Name: "Roberto Mignone",
             PrimaryFilerCik: "0001166309",
@@ -646,14 +633,94 @@ internal static class FeaturedPersonSeed
             BioCs: "Zakladatel Lakewood Capital Management. Long/short hodnotový investor s koncentrovaným portfoliem a detailními tezemi na úrovni firem."
         ),
         new(
-            Slug: "jeff-ubben",
-            Name: "Jeff Ubben",
-            PrimaryFilerCik: "0001817187",
+            Slug: "li-lu",
+            Name: "Li Lu",
+            PrimaryFilerCik: "0001709323",
+            Role: null,
+            Style: "value",
+            StyleLabel: "Concentrated value",
+            Bio: "Founder of Himalaya Capital. Charlie Munger's chosen manager, often called the \"Chinese Buffett\"; ultra-concentrated long-term value portfolio spanning US and Asian equities.",
+            BioCs: "Zakladatel Himalaya Capital. Manažer vybraný Charliem Mungerem, často nazývaný \"čínský Buffett\"; ultra-koncentrované dlouhodobé hodnotové portfolio napříč americkými a asijskými akciemi."
+        ),
+        new(
+            Slug: "terry-smith",
+            Name: "Terry Smith",
+            PrimaryFilerCik: "0001569205",
+            Role: null,
+            Style: "quality",
+            StyleLabel: "Quality compounder",
+            Bio: "Founder of Fundsmith. \"Buy good companies, don't overpay, do nothing\" — concentrated global quality-growth portfolio held for the very long term.",
+            BioCs: "Zakladatel Fundsmith. \"Kupuj dobré firmy, nepřeplácej, nic nedělej\" — koncentrované globální portfolio kvalitních rostoucích firem držené velmi dlouhodobě."
+        ),
+        new(
+            Slug: "chris-hohn",
+            Name: "Chris Hohn",
+            PrimaryFilerCik: "0001647251",
             Role: null,
             Style: "activist",
-            StyleLabel: "Sustainability activist",
-            Bio: "Founder of Inclusive Capital Partners. Former ValueAct CIO now focused on environmental and social transition through engaged ownership.",
-            BioCs: "Zakladatel Inclusive Capital Partners. Bývalý CIO ValueAct nyní zaměřený na environmentální a sociální transformaci skrze angažované vlastnictví."
+            StyleLabel: "Concentrated activist",
+            Bio: "Founder of TCI Fund Management. Runs one of the world's largest and most concentrated activist books — roughly a dozen high-moat positions held with an owner's mindset.",
+            BioCs: "Zakladatel TCI Fund Management. Spravuje jedno z největších a nejkoncentrovanějších aktivistických portfolií na světě — zhruba tucet pozic s vysokým příkopem držených s mentalitou vlastníka."
+        ),
+        new(
+            Slug: "rajiv-jain",
+            Name: "Rajiv Jain",
+            PrimaryFilerCik: "0001697233",
+            Role: null,
+            Style: "quality",
+            StyleLabel: "Adaptive quality growth",
+            Bio: "Founder and CIO of GQG Partners. Quality-growth investor known for pragmatically rotating between sectors and geographies rather than sticking to a fixed style box.",
+            BioCs: "Zakladatel a CIO GQG Partners. Investor do kvalitního růstu známý pragmatickou rotací mezi sektory a regiony namísto držení fixního stylu."
+        ),
+        new(
+            Slug: "alexander-sacerdote",
+            Name: "Alexander Sacerdote",
+            PrimaryFilerCik: "0001387322",
+            Role: null,
+            Style: "growth",
+            StyleLabel: "Technology growth",
+            Bio: "Founder and CIO of Whale Rock Capital Management, a technology-focused hedge fund investing in TMT growth companies across public and private markets.",
+            BioCs: "Zakladatel a CIO Whale Rock Capital Management, technologicky zaměřeného hedge fondu investujícího do růstových firem z oblasti TMT na veřejných i soukromých trzích."
+        ),
+        new(
+            Slug: "leopold-aschenbrenner",
+            Name: "Leopold Aschenbrenner",
+            PrimaryFilerCik: "0002045724",
+            Role: null,
+            Style: "growth",
+            StyleLabel: "AI thematic",
+            Bio: "Founder of Situational Awareness LP, an investment firm focused on artificial intelligence and its second-order effects; a former OpenAI researcher.",
+            BioCs: "Zakladatel Situational Awareness LP, investiční firmy zaměřené na umělou inteligenci a její druhotné dopady; bývalý výzkumník OpenAI."
+        ),
+        new(
+            Slug: "jpmorgan-am",
+            Name: "JP Morgan AM",
+            PrimaryFilerCik: "0000019617",
+            Role: null,
+            Style: "quality",
+            StyleLabel: "Diversified institutional",
+            Bio: "The asset-management arm of JPMorgan Chase — one of the world's largest institutional investors, running broadly diversified equity strategies.",
+            BioCs: "Divize správy aktiv JPMorgan Chase — jeden z největších institucionálních investorů na světě se široce diverzifikovanými akciovými strategiemi."
+        ),
+        new(
+            Slug: "capital-research",
+            Name: "Capital Research",
+            PrimaryFilerCik: "0001422848",
+            Role: null,
+            Style: "growth",
+            StyleLabel: "Long-term active",
+            Bio: "Capital Research Global Investors, part of Capital Group — one of the oldest and largest active managers, known for deep fundamental research and long holding periods.",
+            BioCs: "Capital Research Global Investors, součást Capital Group — jeden z nejstarších a největších aktivních správců, známý hloubkovým fundamentálním výzkumem a dlouhými drženími."
+        ),
+        new(
+            Slug: "jeff-yass",
+            Name: "Jeff Yass",
+            PrimaryFilerCik: "0001446194",
+            Role: null,
+            Style: "quant",
+            StyleLabel: "Quantitative market maker",
+            Bio: "Co-founder and managing director of Susquehanna International Group (SIG), a global quantitative trading firm and one of the largest options market makers.",
+            BioCs: "Spoluzakladatel a managing director Susquehanna International Group (SIG), globální kvantitativní obchodní firmy a jednoho z největších tvůrců trhu s opcemi."
         )
     ];
 }

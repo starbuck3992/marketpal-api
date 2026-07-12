@@ -8,4 +8,8 @@ namespace MarketPal.Application.Common;
 public static class ImportDataTypes
 {
     public const string InsiderTrades = "InsiderTrades";
+
+    // Gates the multi-quarter backfill of investors.stock_positions_summaries for the
+    // all-institutions ownership-history trend (throttled per stock, quarterly data).
+    public const string StockPositionsHistory = "StockPositionsHistory";
 }

@@ -27,16 +27,16 @@ public interface IEarningsCalendarRepository : IRepository<EarningsCalendar>
         IEnumerable<Guid> stockIds, int limit, CancellationToken ct = default);
 
     /// <summary>
-    /// Replaces earnings rows for the given stocks in the given date range.
-    /// Deletes all existing rows where StockId ∈ stockIds AND Date ∈ [from, to], then
-    /// inserts <paramref name="newRecords"/>. Used by the FMP import to handle date
-    /// shifts (FMP can move a ticker's earnings date between imports — without delete,
-    /// stale rows accumulate).
+    /// Upserts earnings rows for the given stocks in the given date range on the natural key (StockId, Date):
+    /// existing rows are updated in place (Id/CreatedAt preserved), new rows inserted, and in-range rows FMP no
+    /// longer reports are deleted (FMP can shift a ticker's earnings date). Stamps <c>ActualsLandedAt</c> the
+    /// moment a row's actuals first appear (null → non-null) and preserves any earlier stamp — the alert
+    /// evaluator's "earnings actuals landed" signal.
     /// </summary>
-    Task<(int Deleted, int Inserted)> ReplaceForStocksInRangeAsync(
+    Task<(int Deleted, int Inserted, int Updated)> UpsertForStocksInRangeAsync(
         IEnumerable<Guid> stockIds,
         DateOnly from,
         DateOnly to,
-        List<EarningsCalendar> newRecords,
+        List<EarningsCalendar> records,
         CancellationToken ct = default);
 }

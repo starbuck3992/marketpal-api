@@ -27,4 +27,14 @@ public class FilerPerformanceRepository : RepositoryBase<FilerPerformance>, IFil
             .AsNoTracking()
             .SingleOrDefaultAsync(p => p.FilerId == filerId, ct);
     }
+
+    public async Task<List<FilerPerformance>> GetForAggregateFilersAsync(CancellationToken ct = default)
+    {
+        // Same universe as the aggregate series — all active tracked filers we've synced,
+        // including previously-featured ones (IsFeatured=false). See point repo for why.
+        return await _context.FilerPerformances
+            .AsNoTracking()
+            .Where(p => p.Filer!.IsActive)
+            .ToListAsync(ct);
+    }
 }

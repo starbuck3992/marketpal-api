@@ -1,4 +1,6 @@
+using MarketPal.Application.DataImport.Commands.CheckNewFilings;
 using MarketPal.Application.DataImport.Commands.ImportBulkBalanceSheets;
+using MarketPal.Application.DataImport.Commands.ImportSymbolChanges;
 using MarketPal.Application.DataImport.Commands.ImportBulkCashFlowStatements;
 using MarketPal.Application.DataImport.Commands.ImportBulkCompanyProfiles;
 using MarketPal.Application.DataImport.Commands.ImportBulkStockQuotes;
@@ -8,8 +10,11 @@ using MarketPal.Application.DataImport.Commands.ImportBulkRatiosTtm;
 using MarketPal.Application.DataImport.Commands.ImportEarningsCalendar;
 using MarketPal.Application.DataImport.Commands.ImportInsiderTradingLatest;
 using MarketPal.Application.DataImport.Commands.ImportPressReleases;
+using MarketPal.Application.DataImport.Commands.ImportSp500HistoricalPrices;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MarketPal.Application.Tokens.Commands.RenewTokenBalances;
+using MarketPal.Application.Alerts.Commands.EvaluateAlerts;
+using MarketPal.Application.Alerts.Commands.ReimportAlertMetrics;
 using MediatR;
 
 namespace MarketPal.Worker;
@@ -99,8 +104,29 @@ public class JobRunner(
                     ct);
                 break;
 
+            case "import-sp500-historical-prices":
+                await SendInNewScope<ImportSp500HistoricalPricesCommand, ImportSp500HistoricalPricesResult>(scopeFactory, new(), ct);
+                break;
+
             case "renew-token-balances":
                 await SendInNewScope<RenewTokenBalancesCommand>(scopeFactory, new(), ct);
+                break;
+
+            case "import-symbol-changes":
+                await SendInNewScope<ImportSymbolChangesCommand, ImportSymbolChangesResult>(scopeFactory, new(), ct);
+                break;
+
+            case "check-13f-filings":
+                await SendInNewScope<CheckNewFilingsCommand, CheckNewFilingsResult>(scopeFactory, new(), ct);
+                break;
+
+            // Alerting (Card 2): refresh the lazily-imported KM/Ratios for alerted stocks, then evaluate.
+            case "reimport-alert-metrics":
+                await SendInNewScope<ReimportAlertMetricsCommand, ReimportAlertMetricsResult>(scopeFactory, new(), ct);
+                break;
+
+            case "evaluate-alerts":
+                await SendInNewScope<EvaluateAlertsCommand>(scopeFactory, new(), ct);
                 break;
 
             default:
@@ -122,6 +148,16 @@ public class JobRunner(
 
     private static async Task SendInNewScope<TRequest>(IServiceScopeFactory scopeFactory, TRequest request, CancellationToken ct)
         where TRequest : IRequest
+    {
+        using var scope = scopeFactory.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        await sender.Send(request, ct);
+    }
+
+    // Overload for commands that return a result (the job only cares about completion; the
+    // handler logs its own summary).
+    private static async Task SendInNewScope<TRequest, TResponse>(IServiceScopeFactory scopeFactory, TRequest request, CancellationToken ct)
+        where TRequest : IRequest<TResponse>
     {
         using var scope = scopeFactory.CreateScope();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();

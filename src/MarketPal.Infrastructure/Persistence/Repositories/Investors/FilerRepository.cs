@@ -41,6 +41,23 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
         return matches.ToDictionary(f => f.Cik);
     }
 
+    public async Task<Dictionary<string, string>> GetNamesByCiksAsync(
+        IReadOnlyCollection<string> ciks, CancellationToken ct = default)
+    {
+        if (ciks.Count == 0) return new Dictionary<string, string>();
+
+        var rows = await _context.Filers
+            .AsNoTracking()
+            .Where(f => ciks.Contains(f.Cik) && f.Name != "")
+            .Select(f => new { f.Cik, f.Name })
+            .ToListAsync(ct);
+
+        // A CIK can appear once in the filer list; first-wins guards against any dupes.
+        return rows
+            .GroupBy(r => r.Cik)
+            .ToDictionary(g => g.Key, g => g.First().Name);
+    }
+
     public async Task<Filer?> GetTrackedByCikAsync(string cik, CancellationToken ct = default)
     {
         return await _context.Filers
@@ -52,6 +69,17 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
         var rows = await _context.Filers
             .AsNoTracking()
             .Where(f => f.IsActive)
+            .Select(f => new { f.Cik, f.Id })
+            .ToListAsync(ct);
+
+        return rows.ToDictionary(r => r.Cik, r => r.Id);
+    }
+
+    public async Task<Dictionary<string, Guid>> GetFeaturedCikIdMapAsync(CancellationToken ct = default)
+    {
+        var rows = await _context.Filers
+            .AsNoTracking()
+            .Where(f => f.IsActive && f.IsFeatured)
             .Select(f => new { f.Cik, f.Id })
             .ToListAsync(ct);
 
@@ -76,6 +104,7 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
 
     public async Task<(List<Filer> Items, int Total)> GetListAsync(
         bool featuredOnly,
+        bool trackedOnly,
         GridifyQuery query,
         IGridifyMapper<Filer> mapper,
         CancellationToken ct = default)
@@ -85,7 +114,11 @@ public class FilerRepository : RepositoryBase<Filer>, IFilerRepository
             .Include(f => f.Performance)
             .Where(f => f.IsActive);
 
-        if (featuredOnly)
+        if (trackedOnly)
+            // Everyone we've synced performance for (featured + previously-featured) — the
+            // track-record scatter's universe. Unsynced universe filers have no Performance row.
+            baseQuery = baseQuery.Where(f => f.Performance != null);
+        else if (featuredOnly)
             baseQuery = baseQuery.Where(f => f.IsFeatured);
 
         if (string.IsNullOrWhiteSpace(query.OrderBy))

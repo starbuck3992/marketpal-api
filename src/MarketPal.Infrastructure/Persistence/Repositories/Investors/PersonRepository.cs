@@ -56,4 +56,13 @@ public class PersonRepository : RepositoryBase<Person>, IPersonRepository
 
         return rows.ToLookup(p => p.PrimaryFilerId);
     }
+
+    public async Task<List<Person>> GetAllAsync(CancellationToken ct = default)
+    {
+        return await _context.Persons
+            .OrderBy(p => p.Name)
+            .ToListAsync(ct);
+    }
+
+    public void Remove(Person person) => _context.Persons.Remove(person);
 }

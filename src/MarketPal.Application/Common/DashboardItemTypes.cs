@@ -9,4 +9,5 @@ public static class DashboardItemTypes
 {
     public const string Earnings = "Earnings";
     public const string Insider = "Insider";
+    public const string Filing = "Filing";
 }

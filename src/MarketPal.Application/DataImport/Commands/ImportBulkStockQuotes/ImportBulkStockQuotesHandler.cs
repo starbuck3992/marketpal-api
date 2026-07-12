@@ -31,7 +31,7 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
         var sw = Stopwatch.StartNew();
         var part = 0;
 
-        while (true)
+        while (request.MaxParts is null || part < request.MaxParts)
         {
             var quotes = await _fmpClient.GetBulkStockQuotesAsync(part, ct);
 
@@ -70,6 +70,11 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
             quote.Change = data.Change;
             quote.ChangePct = data.ChangePct;
             quote.MarketCap = data.MarketCap;
+            quote.YearLow = data.YearLow;
+            quote.YearHigh = data.YearHigh;
+            // FMP's stable quote/profile endpoints don't return shares outstanding;
+            // MarketCap / Price is exact enough for percentage displays.
+            quote.SharesOutstanding = ComputeSharesOutstanding(data.MarketCap, data.Price);
             quote.UpdatedAt = now;
             updated++;
         }
@@ -78,5 +83,17 @@ public class ImportBulkStockQuotesHandler : IRequestHandler<ImportBulkStockQuote
 
         _logger.LogInformation("Part {Part}: fetched {Fetched}, matched {Matched}, updated {Updated}",
             part, quotes.Count, tickerIdMap.Count, updated);
+    }
+
+    // No real issuer has anywhere near a trillion shares — beyond that the input is
+    // penny-stock garbage (price ~0.0001 against a junk market cap), which would also
+    // overflow the numeric(18,4) column and sink the whole batch save.
+    private const decimal MaxPlausibleSharesOutstanding = 1_000_000_000_000m;
+
+    public static decimal? ComputeSharesOutstanding(decimal marketCap, decimal price)
+    {
+        if (price <= 0 || marketCap <= 0) return null;
+        var shares = decimal.Round(marketCap / price);
+        return shares < MaxPlausibleSharesOutstanding ? shares : null;
     }
 }

@@ -38,6 +38,7 @@ Each major module has its own `CLAUDE.md` with conventions, gotchas, and reasoni
 | Persistence | `src/MarketPal.Infrastructure/Persistence/CLAUDE.md` | EF configs, repositories, migrations |
 | API controllers | `src/MarketPal.Api/Controllers/CLAUDE.md` | Endpoint conventions, auth, error responses |
 | Worker | `src/MarketPal.Worker/CLAUDE.md` | JobRunner pattern, Cloud Run Jobs |
+| Investors pipeline | `docs/investors/pipeline.md` | 13F data flow, GCP jobs, lazy imports — with diagrams |
 
 ## Recipes (step-by-step playbooks)
 
@@ -119,15 +120,16 @@ Handlers use **primary constructor injection**. Keep handlers thin — orchestra
 
 | Schema | Purpose |
 |--------|---------|
-| `market` | stocks, stock_quotes, company_profiles |
+| `market` | tradeable instruments + their quote/profile/history — `stocks` (`AssetType` discriminator Stock/Etf/Index; ^SP500TR seeded as Index and excluded from equity surfaces), `stock_quotes`, `company_profiles`, `historical_prices` (daily EOD series, unique `(StockId, Window, Date)`; powers the S&P 500 benchmark, extensible to more indices/windows), `symbol_changes` (ticker-rename history from FMP, unique `(OldSymbol, NewSymbol)`; feeds `SymbolChangeResolver` so 13F imports link renamed tickers) |
 | `financials` | income statements, balance sheets (planned) |
 | `news` | articles, sentiment (planned) |
 | `portfolio` | per-user holdings — the stocks a user owns (tickers only for now) |
 | `watchlist` | user watchlists (planned) |
 | `auth` | identity tables (planned) |
-| `notable` | notable investors (~30 curated 13F filers), per-quarter portfolios, sectors, performance |
+| `investors` | curated 13F investors — filers, persons (managers), per-quarter holdings, sectors, performance (+ `performance_points`: per-quarter return/AUM series; `filings`: 13F filing events for the "just filed" strip + auto-resync — full history backfilled per-quarter during filer sync (from the dates endpoint, `FilingDate` null), enriched with real filing dates by the daily `check-13f-filings` job when caught live; `stock_holders` + `stock_positions_summaries`: ALL-institutions reverse view per stock, lazily imported per quarter) |
 | `ai` | shared AI summaries (generated once per event, e.g. earnings, insider activity; English-canonical `Content` + a lazily-filled Czech `ContentCs`, both shared across users) + per-user unlock records |
-| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`, `ItemId` = the row's id) |
+| `dashboard` | per-user dashboard state — `dashboard_reads`: read markers (presence = read) keyed `(UserId, ItemType, ItemId)`, generic over section (`Earnings`/`Insider`/`Filing`, `ItemId` = the row's id) |
+| `alerts` | user-defined alerts on stocks + the evaluation engine — `alerts`: one row per alert (`Type` discriminator: `MetricThreshold` = MetricName/Operator/ThresholdValue/Frequency, `ReportEvent` = EventType), FK to `market.stocks` + `auth.users`. `alert_fires`: recorded firings (Pending queue for delivery; UNIQUE `(AlertId, EventKey)` = exactly-once). `alert_watermarks`: per-`(StockId, DataType)` evaluation cursor. `alert_eval_states`: per-alert transition memory (rising-edge). The `evaluate-alerts` worker job (watermark-driven pull) records fires; **delivery is a later card** |
 
 All entity configurations must set `ToTable("table_name", "schema_name")`.
 Use `HasPrecision` for all decimal columns. Use `HasMaxLength` on all strings.
@@ -158,11 +160,21 @@ dotnet ef migrations add MigrationName \
 | GET | `/health` | Health check |
 | GET | `/stocks/{ticker}` | JWT. Single stock — full detail (Stock + Quote + Profile). `description` is localized to the caller's language (English canonical; Czech lazily translated + cached on first request). The old `descriptionCs` field is gone — read `description`. |
 | GET | `/stocks/search?query=` | Search by ticker or name, min 2 chars, returns 20 results |
-| GET | `/stocks/{ticker}/notable-investors` | JWT. Notable investors currently holding this stock (latest quarter, sold-out filtered out) |
-| GET | `/notable-investors` | JWT. Curated 13F filers list with portfolio size + 1Y performance |
-| GET | `/notable-investors/{slug}` | JWT. Detail with performance + latest snapshot (positions + sectors) |
-| GET | `/notable-investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
-| GET | `/notable-investors/{slug}/portfolio?year=&quarter=` | JWT. Snapshot for a specific quarter |
+| GET | `/stocks/{ticker}/investors` | JWT. Tracked investors currently holding this stock (latest quarter, sold-out filtered out). Carries `pctHeldByInstitutions` + per-holder `ownershipPct` (both null when the stock has no quote/shares-outstanding; computed from `StockQuote.SharesOutstanding`, itself approximated as MarketCap/Price during import) |
+| GET | `/stocks/{ticker}/investors/all?page=&pageSize=` | JWT. ALL institutional holders (reverse 13F, latest quarter), paged by position value desc. First request per (stock, quarter) lazily imports from FMP (~1 call/100 holders, capped 30 pages); curated investors carry non-null `slug`/`kind`/`displayName` (no "tracked" flag — the word is reserved for the future followed-investors feature). Top-level `summary` = FMP's all-institutions aggregate (true `ownershipPercent`, holder counts, put/call ratio). `404` unknown ticker |
+| GET | `/stocks/{ticker}/investors/history` | JWT. Institutional ownership trend — per-quarter `holdersCount`/`totalShares`/`totalValueUsd`/`pctHeldByInstitutions` over **tracked/featured** filers, chronological. `404` unknown ticker; known-but-never-held → `200` with empty `points`. Pct uses *current* shares outstanding for all quarters (splits skew older points) |
+| GET | `/stocks/{ticker}/investors/history/all` | JWT. Same shape, but the **ALL-institutions** trend from FMP's per-quarter positions-summary aggregate (`investors.stock_positions_summaries`) — `pctHeldByInstitutions` is FMP's true `ownershipPercent` (not the featured approximation). First request per stock lazily backfills the last 20 quarters of summaries (~1 FMP call/quarter), throttled per stock via `market.stock_import_state` (`StockPositionsHistory` data type, 1-day staleness). `404` unknown ticker |
+| GET | `/investors?page=&pageSize=&orderBy=&filter=&featured=&tracked=&slim=` | JWT. Curated 13F investors list (Gridify paging/sorting: `aum`, `positionsCount`, `perf1y`, `name`). Items enriched with `topPositions` (top-5 chips), `portfolioValueUsd`, `changeQoQPct`/`changeYoYPct` (portfolio value vs 1/4 quarters back), `perfVsSpySinceInception`, `trackRecordYears` — computed per page via two batched holdings queries. `featured=true` (default) = the starred list; `tracked=true` = **all active filers we've synced** (featured + previously-featured, anyone with a performance row — overrides `featured`; powers the track-record scatter); `slim=true` skips the two holdings-enrichment queries |
+| GET | `/investors/{slug}` | JWT. Investor detail — person or filer slug (AUM, style, bio, related managers) |
+| GET | `/investors/{slug}/quarters` | JWT. Available `(year, quarter)` snapshots for this investor |
+| GET | `/investors/{slug}/holdings?year=&quarter=&page=&pageSize=&orderBy=` | JWT. Holdings snapshot for a quarter (Gridify: `valueUsd`, `weightPct`, `changeInWeightPct`, `sharesDelta`) + sector allocation. Rows carry `reportedPrice` (FMP quarter-end price; null until the filer is resynced) + `yearLow`/`yearHigh` (from the stock's quote) |
+| GET | `/investors/{slug}/holdings/{ticker}` | JWT. Single-holding detail (per-quarter trades incl. `reportedPrice`, avg buy price, unrealized gain) |
+| GET | `/investors/{slug}/transactions?page=&pageSize=&orderBy=` | JWT. Portfolio-wide transaction feed — every changed holding across all stocks/quarters (Gridify: `year`, `quarter`, `valueUsd`, `changeInWeightPct`; default sort `year desc,quarter desc,valueUsd desc`) |
+| GET | `/investors/{slug}/performance` | JWT. Performance scalars (1Y/3Y/5Y/inception, vs S&P 500, turnover, avg holding period) |
+| GET | `/investors/{slug}/performance/series` | JWT. Cumulative quarterly return series vs S&P 500 — `{ points: [{ year, quarter, label, cumulativeReturnPct, spyCumulativeReturnPct }] }`, oldest first. Compounded from FMP's per-quarter `performancePercentage`; SPY derived as return − relativeToSP500. Empty until filers are resynced |
+| GET | `/investors/performance/series` | JWT. Aggregate "our investors vs S&P 500" — equal-weighted mean of **all active tracked filers'** quarterly returns (the featured 10 **plus previously-featured filers** whose data is still in the DB — anyone `IsActive`, not just `IsFeatured`), compounded. Same shape. Outlier quarters (|return| > 300%, FMP inflow-as-return artifacts) are dropped from means and series |
+| GET | `/investors/{slug}/performance/quarterly` | JWT. Per-quarter (non-cumulative) returns vs S&P 500 — `{ points: [{ year, quarter, label, returnPct, spyReturnPct }] }`, oldest first, same outlier filter as the series. Powers the FE's quarterly bar chart (its mock switches off automatically) |
+| GET | `/investors/performance/stats` | JWT. "X of N investors beat the S&P 500" per horizon — `{ horizons: [{ period: "1Y"\|"3Y"\|"5Y"\|"SinceInception", beating, total }] }`; `total` counts only filers with data for that horizon. Same universe as the aggregate series (all active tracked filers, incl. previously-featured) |
 | GET | `/portfolio` | JWT. The user's holdings (tickers only) |
 | POST | `/portfolio/stocks` | JWT. Add tickers to holdings `{ tickers }` |
 | DELETE | `/portfolio/stocks` | JWT. Remove tickers from holdings `{ tickers }` |
@@ -181,13 +193,28 @@ dotnet ef migrations add MigrationName \
 | GET | `/dashboard/insider/highlights?watchlistId=&limit=` | JWT. Slim conviction strip — most-significant-by-value **open-market** insider trades (purchases/sales only; RSU vesting, option exercises, awards & gifts excluded) in the last 90d filings, for the dashboard source (portfolio default, or a watchlist via `watchlistId`). Each item carries `isRead`. |
 | POST | `/dashboard/insider/read` | JWT. Mark insider trades as read `{ ids: [insiderTradeId,…] }` (idempotent; ≤500 ids/call). Returns `{ count }` (newly marked). Each `/dashboard/insider` item carries `isRead`. |
 | DELETE | `/dashboard/insider/read` | JWT. Clear the read marker on insider trades (mark-as-unread) `{ ids }` (≤500 ids/call). Returns `{ count }` (removed). |
+| GET | `/dashboard/filings/highlights?limit=` | JWT. Recent 13F filings by the curated investors ("X just filed") — global, not portfolio-scoped; each item carries `isRead` + `isAmendment` and links via `slug` |
+| POST | `/dashboard/filings/read` | JWT. Mark filings as read `{ ids }` (idempotent; ≤500). Returns `{ count }` |
+| DELETE | `/dashboard/filings/read` | JWT. Clear filing read markers `{ ids }`. Returns `{ count }` |
 | POST | `/ai/insider/{insiderTradeId}/summary` | JWT. Generate/unlock the AI insider-activity summary (the stock's trades in the 90d up to this trade's transaction date) — spends tokens; `402` if insufficient. All same-day trades for the stock share one summary. |
 | GET | `/ai/insider/{insiderTradeId}/summary` | JWT. Read an already-unlocked insider summary (free) |
 | GET | `/auth/me` | JWT. Current user — includes `language` (locale code `"en"`/`"cs"`, defaults `"cs"`). |
 | PUT | `/auth/language` | JWT. Set the user's UI/AI language `{ language }` (`"en"` or `"cs"`); `400` on unsupported. `204` on success. |
+| GET | `/alerts` | JWT. List the caller's alerts (both kinds; each carries a `type` discriminator). |
+| GET | `/alerts/metrics` | JWT. Catalog of alertable metric names, grouped by source (income/balance/cashflow/key-metrics/ratios, period-based, no TTM) — powers the metric-alert picker. |
+| GET | `/alerts/{id}` | JWT. Single alert; `404` if not the caller's. |
+| POST | `/alerts/metric` | JWT. Create a metric-threshold alert `{ ticker, metricName, operator, thresholdValue, frequency, deliveryChannels[], name }`. `201 { id }` · `400` invalid · `409` duplicate name/rule or alert limit. |
+| POST | `/alerts/report` | JWT. Create a report-event alert `{ ticker, eventType (Earnings\|Insider), deliveryChannels[], name }`. Same status codes as `/alerts/metric`. |
+| PATCH | `/alerts/{id}` | JWT. Update editable fields `{ name?, isEnabled?, deliveryChannels?[] }` (the rule is immutable). `200` returns the updated alert · `404` · `409` duplicate name. |
+| DELETE | `/alerts/{id}` | JWT. Delete the caller's alert. `204` · `404` if not the caller's. |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
-| POST | `/admin/notable-investors/seed` | Upsert the 30 curated investors from the static seed list (idempotent by CIK) |
-| POST | `/admin/import/notable-investors?cik=&maxQuarters=` | Sync 13F data (portfolios, sectors, performance) for one or all notable investors |
+| POST | `/admin/import/symbol-changes?limit=` | Refresh `market.symbol_changes` from FMP's rename feed (append-only; dedups on `(oldSymbol, newSymbol)`). Also worker job `import-symbol-changes` — pulls the **full history** each run (`limit` default 10000; `?limit=` overrides). Returns `{ fetched, inserted }`. |
+| POST | `/admin/investors/sync-list` | Sync the full FMP institutional-ownership filer list into `investors.filers` |
+| POST | `/admin/investors/sync?cik=&maxQuarters=` | Sync 13F data (holdings, sectors, performance) for one filer — `cik` required, `maxQuarters` default 8. ⚠️ Production seeding needs a one-time **deep sync** (`maxQuarters=40`): `trackRecordYears` (scatter X axis), the Activity feed, and buy/sell chart markers only reach as far back as synced holdings — with the default 8, every investor shows ≤2y of track record. Performance series is exempt (full history in one call) |
+| POST | `/admin/investors/seed-featured-persons` | Reconcile the curated set from `FeaturedPersonSeed` — upserts persons + features their filers, and **removes** persons no longer in the seed (un-featuring their filer). The persons table is seed-owned. Seed `PhotoUrl` null = keep enriched photo |
+| POST | `/admin/investors/enrich-photos?force=` | Best-effort fill investor portraits from Wikipedia lead images (hotlinked, attribution stored per row — same pattern as FMP-hosted stock logos). Skips already-photographed persons unless `force`; ambiguous/missing articles reported in `noMatchSlugs` for manual seed overrides |
+| POST | `/admin/investors/check-filings?lookbackDays=&maxPages=&sync=` | Scan FMP's latest-13F feed for curated-filer filings; records `investors.filings` and auto-resyncs affected filers (also a worker job: `check-13f-filings`) |
+| POST | `/admin/import/stock-holders?symbol=&year=&quarter=&maxPages=` | Manually import/refresh the all-holders cache for one stock+quarter — a debug/smoke lever (`maxPages=1` for cheap tests). The reverse-13F view otherwise imports **lazily on first request**; there is no bulk pre-warm job (removed 2026-07 — first load per stock/quarter is slightly slow, then served from DB) |
 
 ### DTO philosophy
 - `StockDetailDto` — rich, all fields from all 3 tables, nullable quote/profile fields
@@ -250,13 +277,12 @@ ASP.NET Core maps `__` to `:` in env var names, e.g.:
 - ASP.NET Core Identity + JWT authentication
 - Financials, News, Portfolio, Watchlist domain entities and endpoints
 - Scheduled import via Cloud Run Jobs (currently manual trigger)
-- Scheduled notable-investors sync (manual admin trigger only for now; sync command exists)
+- Scheduled investors 13F sync (manual admin trigger only for now; sync command exists)
 - GitHub Actions CI/CD with Workload Identity Federation
 - Local docker-compose for development
 - Pagination/filtering on stock list endpoint
 - Automated tests (test projects exist but contain only placeholders; team conventions TBD)
-- Notable investors: derived 13F metrics (`weight`, `lastWeight`, `isNew`, `isSoldOut`, `changeInWeight`) — FMP's `/extract` doesn't supply these on the free tier; would come from `/extract-analytics/holder` or be computed handler-side
-- Notable investors: put/call line items — currently dedupe-collapsed by CUSIP in import (keep largest by value)
+- Investors module: all items from `docs/frontend/investors-module.md` have shipped (P2-6 series endpoints exist; FE charts for them are not built yet — deliberately deferred on the FE side)
 
 ---
 

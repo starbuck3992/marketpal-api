@@ -3,7 +3,7 @@ using MarketPal.Domain.Market;
 
 namespace MarketPal.Domain.Financials;
 
-public class CashFlowStatement : BaseEntity
+public class CashFlowStatement : BaseEntity, IPeriodStatement
 {
     // ── Reporting metadata ───────────────────────────────────────────────
     public Guid StockId { get; set; }

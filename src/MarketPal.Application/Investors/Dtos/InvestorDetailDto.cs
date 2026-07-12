@@ -9,6 +9,8 @@ public record InvestorDetailDto(
     string? StyleLabel,
     string? Bio,
     string? BioCs,
+    string? PhotoUrl,
+    string? PhotoAttribution,
     decimal? AssetsUnderManagement,
     QuarterDto? LatestQuarter,
     int? HoldingsCount,

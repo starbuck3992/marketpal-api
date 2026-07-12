@@ -19,6 +19,8 @@ public class PersonConfiguration : IEntityTypeConfiguration<Person>
         builder.Property(e => e.StyleLabel).HasMaxLength(64);
         builder.Property(e => e.Bio).HasMaxLength(2000);
         builder.Property(e => e.BioCs).HasMaxLength(2000);
+        builder.Property(e => e.PhotoUrl).HasMaxLength(512);
+        builder.Property(e => e.PhotoAttribution).HasMaxLength(512);
 
         builder.HasIndex(e => e.Slug).IsUnique();
         builder.HasIndex(e => e.PrimaryFilerId);

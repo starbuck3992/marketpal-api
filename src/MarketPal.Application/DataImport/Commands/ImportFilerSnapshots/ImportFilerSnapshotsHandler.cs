@@ -15,8 +15,9 @@ public class ImportFilerSnapshotsHandler(
     IFilerHoldingRepository holdingRepo,
     IFilerSectorRepository sectorRepo,
     IFilerPerformanceRepository performanceRepo,
+    IFilerPerformancePointRepository performancePointRepo,
+    IFilerFilingRepository filingRepo,
     IStockRepository stockRepo,
-    SymbolChangeResolver symbolChangeResolver,
     ILogger<ImportFilerSnapshotsHandler> logger)
     : IRequestHandler<ImportFilerSnapshotsCommand, ImportFilerSnapshotsResult>
 {
@@ -35,8 +36,6 @@ public class ImportFilerSnapshotsHandler(
             logger.LogInformation("Created placeholder Filer for unknown CIK={Cik} — next /list sync will populate Name", request.Cik);
         }
 
-        await symbolChangeResolver.LoadAsync(ct);
-
         var dates = await fmp.GetInstitutional13FDatesAsync(request.Cik, ct);
         var quarters = dates.Take(request.MaxQuarters).ToList();
         if (quarters.Count == 0)
@@ -46,6 +45,12 @@ public class ImportFilerSnapshotsHandler(
             logger.LogWarning("ImportFilerSnapshots — no quarters returned for Cik={Cik}", request.Cik);
             return new ImportFilerSnapshotsResult(true, 0, 0, 0, 0, 0, 0, false, stopwatch.ElapsedMilliseconds);
         }
+
+        // Record a filing event for EVERY quarter the filer ever reported (the full
+        // dates list, not the MaxQuarters-truncated holdings window) so the "just
+        // filed" strip has complete history. Real FilingDate is null here — the
+        // daily CheckNewFilings job enriches recent quarters with it when caught live.
+        await SyncFilingsAsync(filer.Id, dates, ct);
 
         var holdingsInserted = 0;
         var holdingsUpdated = 0;
@@ -111,15 +116,15 @@ public class ImportFilerSnapshotsHandler(
             .Select(g => g.OrderByDescending(h => h.ValueUsd).First())
             .ToList();
 
-        var symbols = dedup
-            .Where(h => !string.IsNullOrWhiteSpace(h.Symbol))
-            .Select(h => symbolChangeResolver.ResolveCurrent(h.Symbol))
-            .Distinct()
-            .ToList();
-
-        var tickerMap = symbols.Count == 0
+        // Linking is CUSIP-ONLY: the CUSIP immutably identifies the security, so it's the only
+        // signal we trust. The FMP `Symbol` field is deliberately NOT used to link — it suffers
+        // ticker reuse (V=Vivendi→Visa) and misattribution (ZoomInfo tagged "ZOM"=Zomedica),
+        // which produced thousands of wrong links. A holding whose CUSIP isn't in our stocks
+        // table stays unlinked (StockId null) — a correct null beats a guessed wrong link.
+        var cusips = dedup.Select(h => h.Cusip).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToList();
+        var cusipMap = cusips.Count == 0
             ? new Dictionary<string, Guid>()
-            : await stockRepo.GetTickerIdMapAsync(symbols, ct);
+            : await stockRepo.GetCusipIdMapAsync(cusips, ct);
 
         var existing = await holdingRepo.GetExistingKeyMapAsync(filerId, year, quarter, ct);
 
@@ -135,7 +140,9 @@ public class ImportFilerSnapshotsHandler(
             var key = (src.Cusip, src.PutCallShare);
             keptKeys.Add(key);
 
-            var stockId = ResolveStockId(src.Symbol, tickerMap);
+            var stockId = !string.IsNullOrWhiteSpace(src.Cusip) && cusipMap.TryGetValue(src.Cusip, out var byCusip)
+                ? byCusip
+                : (Guid?)null;
 
             if (existing.TryGetValue(key, out var existingMeta))
             {
@@ -291,8 +298,88 @@ public class ImportFilerSnapshotsHandler(
         trackedFiler.LastQuarter = lastQuarter;
         trackedFiler.UpdatedAt = now;
 
+        UpsertPerformancePoints(trackedFiler.Id, perf.Points, await performancePointRepo.GetByFilerIdAsync(trackedFiler.Id, ct), now);
+
         await performanceRepo.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Mirrors FMP's per-quarter performance history onto investors.performance_points.
+    /// ~30 filers × ~60 quarters keeps this small enough for entity-level upserts.
+    /// </summary>
+    private async Task SyncFilingsAsync(Guid filerId, List<FmpInstitutional13FDateData> dates, CancellationToken ct)
+    {
+        var existing = (await filingRepo.GetByFilerIdAsync(filerId, ct))
+            .Select(f => (f.Year, f.Quarter))
+            .ToHashSet();
+
+        var now = DateTime.UtcNow;
+        var added = 0;
+
+        foreach (var date in dates)
+        {
+            // Insert-only: never overwrite a row the live CheckNewFilings job may
+            // have enriched with a real FilingDate/AcceptedDate/FormType.
+            if (!existing.Add((date.Year, date.Quarter))) continue;
+
+            filingRepo.Add(new FilerFiling
+            {
+                Id = Guid.NewGuid(),
+                FilerId = filerId,
+                Year = date.Year,
+                Quarter = date.Quarter,
+                FormType = "13F-HR",
+                CreatedAt = now,
+                UpdatedAt = now,
+            });
+            added++;
+        }
+
+        if (added > 0)
+            await filingRepo.SaveChangesAsync(ct);
+    }
+
+    private void UpsertPerformancePoints(
+        Guid filerId,
+        List<FmpInstitutional13FPerformancePointData> points,
+        List<FilerPerformancePoint> existing,
+        DateTime now)
+    {
+        var existingByQuarter = existing.ToDictionary(p => (p.Year, p.Quarter));
+
+        foreach (var point in points)
+        {
+            var year = point.Date.Year;
+            var quarter = (point.Date.Month + 2) / 3;
+
+            if (existingByQuarter.TryGetValue((year, quarter), out var entity))
+            {
+                if (entity.ReturnPct == point.ReturnPct
+                    && entity.VsSpyPct == point.VsSpyPct
+                    && entity.MarketValue == point.MarketValue) continue;
+                entity.ReturnPct = point.ReturnPct;
+                entity.VsSpyPct = point.VsSpyPct;
+                entity.MarketValue = point.MarketValue;
+                entity.UpdatedAt = now;
+                performancePointRepo.Update(entity);
+            }
+            else
+            {
+                performancePointRepo.Add(new FilerPerformancePoint
+                {
+                    Id = Guid.NewGuid(),
+                    FilerId = filerId,
+                    Year = year,
+                    Quarter = quarter,
+                    ReturnPct = point.ReturnPct,
+                    VsSpyPct = point.VsSpyPct,
+                    MarketValue = point.MarketValue,
+                    CreatedAt = now,
+                    UpdatedAt = now,
+                });
+            }
+        }
     }
 
     private async Task MarkSyncStatusAsync(Filer filer, string status, CancellationToken ct)
@@ -324,13 +411,6 @@ public class ImportFilerSnapshotsHandler(
         };
     }
 
-    private Guid? ResolveStockId(string symbol, Dictionary<string, Guid> tickerMap)
-    {
-        if (string.IsNullOrWhiteSpace(symbol)) return null;
-        var resolved = symbolChangeResolver.ResolveCurrent(symbol);
-        return tickerMap.TryGetValue(resolved, out var id) ? id : null;
-    }
-
     private static void ApplyHolding(
         FilerHolding target,
         FmpInstitutional13FPortfolioHoldingData src,
@@ -352,6 +432,7 @@ public class ImportFilerSnapshotsHandler(
         target.OwnershipPct = src.OwnershipPct;
         target.ChangeInOwnershipPct = src.ChangeInOwnershipPct;
         target.AvgPricePaid = src.AvgPricePaid;
+        target.QuarterEndPrice = src.QuarterEndPrice;
         target.SharesDelta = src.SharesDelta;
         target.Action = ClassifyAction(src.IsNew, src.IsSoldOut, src.SharesDelta);
         target.UpdatedAt = now;
