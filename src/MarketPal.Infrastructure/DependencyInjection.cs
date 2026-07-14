@@ -4,6 +4,7 @@ using MarketPal.Infrastructure.Auth;
 using MarketPal.Infrastructure.ExternalApis.Anthropic;
 using MarketPal.Infrastructure.ExternalApis.Discord;
 using MarketPal.Infrastructure.ExternalApis.FinancialModelingPrep;
+using MarketPal.Infrastructure.ExternalApis.Resend;
 using MarketPal.Infrastructure.ExternalApis.Stripe;
 using MarketPal.Infrastructure.ExternalApis.Wikipedia;
 using MarketPal.Infrastructure.Persistence;
@@ -104,6 +105,19 @@ public static class DependencyInjection
         {
             client.BaseAddress = new Uri(configuration["discord:BaseUrl"]
                                          ?? "https://discord.com");
+        });
+
+        // Alert delivery senders (Card 3). Bot client is separate from the OAuth client above.
+        services.AddHttpClient<IDiscordNotifier, DiscordBotNotifier>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["discord:BaseUrl"]
+                                         ?? "https://discord.com");
+        });
+
+        services.AddHttpClient<IEmailSender, ResendEmailSender>(client =>
+        {
+            client.BaseAddress = new Uri(configuration["Resend:BaseUrl"]
+                                         ?? "https://api.resend.com");
         });
 
         services.AddSingleton<IJwtService, JwtService>();
