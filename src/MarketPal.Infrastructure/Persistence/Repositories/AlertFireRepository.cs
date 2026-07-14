@@ -69,13 +69,29 @@ public class AlertFireRepository : RepositoryBase<AlertFire>, IAlertFireReposito
             .ToListAsync(ct);
     }
 
+    public async Task<bool> TryClaimForDeliveryAsync(
+        Guid fireId, int expectedAttemptCount, DateTime now, DateTime leaseUntil, CancellationToken ct = default)
+    {
+        // Conditional UPDATE = the claim. If a concurrent run already leased it (NextAttemptAt bumped) or
+        // advanced its AttemptCount, the WHERE matches 0 rows and this run skips the fire.
+        var claimed = await _context.AlertFires
+            .Where(f => f.Id == fireId
+                        && f.Status == AlertFireStatus.Pending
+                        && f.AttemptCount == expectedAttemptCount
+                        && (f.NextAttemptAt == null || f.NextAttemptAt <= now))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(f => f.NextAttemptAt, leaseUntil)
+                .SetProperty(f => f.UpdatedAt, DateTime.UtcNow), ct);
+        return claimed > 0;
+    }
+
     public async Task ApplyDeliveryStateAsync(
         Guid fireId, AlertFireStatus status, int attemptCount, DateTime? nextAttemptAt, string? lastError,
         CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         await _context.AlertFires
-            .Where(f => f.Id == fireId)
+            .Where(f => f.Id == fireId && f.Status == AlertFireStatus.Pending)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(f => f.Status, status)
                 .SetProperty(f => f.AttemptCount, attemptCount)

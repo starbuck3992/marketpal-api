@@ -51,7 +51,9 @@ public class AlertsController(ISender sender) : ControllerBase
     {
         if (!TryGetUserId(out var userId)) return Unauthorized();
 
-        var pageNumber = Math.Max(1, page ?? 1);
+        // Clamp the page too: an unbounded page number would overflow (pageNumber-1)*pageSize to a
+        // negative OFFSET → a Postgres error / 500 from attacker-controlled input.
+        var pageNumber = Math.Clamp(page ?? 1, 1, int.MaxValue / MaxFiresLimit);
         var pageSize = Math.Clamp(limit ?? DefaultFiresLimit, 1, MaxFiresLimit);
 
         var result = await sender.Send(
