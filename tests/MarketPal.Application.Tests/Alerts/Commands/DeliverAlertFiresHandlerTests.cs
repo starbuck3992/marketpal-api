@@ -35,8 +35,11 @@ public class DeliverAlertFiresHandlerTests
               .Callback<Guid, AlertFireStatus, int, DateTime?, string?, CancellationToken>(
                   (id, status, attempts, next, error, _) => _applied.Add((id, status, attempts, next, error)))
               .Returns(Task.CompletedTask);
-        _users.Setup(u => u.GetByIdsAsync(It.IsAny<List<Guid>>(), It.IsAny<CancellationToken>()))
-              .ReturnsAsync(new List<User>());
+        _fires.Setup(f => f.TryClaimForDeliveryAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<DateTime>(),
+                  It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(true);
+        _users.Setup(u => u.GetDeliveryRecipientsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new List<DeliveryRecipient>());
         _email.Setup(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
               .ReturnsAsync(DeliveryAttempt.Ok);
         _discord.Setup(d => d.SendDirectMessageAsync(It.IsAny<string>(), It.IsAny<DiscordDmMessage>(), It.IsAny<CancellationToken>()))
@@ -52,8 +55,8 @@ public class DeliverAlertFiresHandlerTests
         _earnings.Object, _summaries.Object, _generator.Object, _localizer.Object,
         Mock.Of<ILogger<DeliverAlertFiresHandler>>());
 
-    private static User UserWith(Guid id, string? email, string? discordId) =>
-        new() { Id = id, Username = "tester", Email = email, DiscordId = discordId, Language = UserLanguages.English };
+    private static DeliveryRecipient UserWith(Guid id, string? email, string? discordId) =>
+        new(id, email, discordId, UserLanguages.English);
 
     private static AlertFire FireFor(Alert alert, string channels, int attemptCount = 0, string? firedForPeriod = "FY-2025") =>
         new()
@@ -77,8 +80,8 @@ public class DeliverAlertFiresHandlerTests
         var fire = FireFor(alert, channels, attemptCount);
         _fires.Setup(f => f.GetDuePendingAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
               .ReturnsAsync(new List<AlertFire> { fire });
-        _users.Setup(u => u.GetByIdsAsync(It.IsAny<List<Guid>>(), It.IsAny<CancellationToken>()))
-              .ReturnsAsync(new List<User> { UserWith(alert.UserId, email, discordId) });
+        _users.Setup(u => u.GetDeliveryRecipientsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new List<DeliveryRecipient> { UserWith(alert.UserId, email, discordId) });
         return fire;
     }
 
@@ -215,21 +218,62 @@ public class DeliverAlertFiresHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ClaimLost_SkipsFireWithoutSending()
+    {
+        SetupSingleFire("Email,Discord");
+        _fires.Setup(f => f.TryClaimForDeliveryAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<DateTime>(),
+                  It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(false); // another overlapping execution owns this fire
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Should().Be(new DeliverAlertFiresResult(0, 0, 0));
+        _email.Verify(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _discord.Verify(d => d.SendDirectMessageAsync(It.IsAny<string>(), It.IsAny<DiscordDmMessage>(), It.IsAny<CancellationToken>()), Times.Never);
+        _fires.Verify(f => f.ApplyDeliveryStateAsync(It.IsAny<Guid>(), It.IsAny<AlertFireStatus>(), It.IsAny<int>(), It.IsAny<DateTime?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_DiscordRateLimited_StopsHittingDiscordForRestOfBatch()
+    {
+        var fireList = new List<AlertFire>();
+        var recipientList = new List<DeliveryRecipient>();
+        for (var i = 0; i < 2; i++)
+        {
+            var alert = AlertTestFactory.MetricAlert(Guid.NewGuid(), AlertTestFactory.StockWith("AAPL"));
+            fireList.Add(FireFor(alert, "Discord"));
+            recipientList.Add(UserWith(alert.UserId, null, "d" + i));
+        }
+        _fires.Setup(f => f.GetDuePendingAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(fireList);
+        _users.Setup(u => u.GetDeliveryRecipientsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(recipientList);
+        _discord.Setup(d => d.SendDirectMessageAsync(It.IsAny<string>(), It.IsAny<DiscordDmMessage>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(DeliveryAttempt.RateLimit("Discord send HTTP 429"));
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        // First fire hits the 429; the drain must not call Discord again this run.
+        _discord.Verify(d => d.SendDirectMessageAsync(It.IsAny<string>(), It.IsAny<DiscordDmMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+        result.Retried.Should().Be(2); // both deferred to the next run
+    }
+
+    [Fact]
     public async Task Handle_AllSendsFailAcrossBatch_ThrowsAfterPersistingEveryFire()
     {
         // 3 fires × 2 channels = 6 real attempts, all failing → systemic outage must page ops,
         // but only AFTER each fire's state landed.
         var fireList = new List<AlertFire>();
-        var userList = new List<User>();
+        var recipientList = new List<DeliveryRecipient>();
         for (var i = 0; i < 3; i++)
         {
             var alert = AlertTestFactory.MetricAlert(Guid.NewGuid(), AlertTestFactory.StockWith("AAPL"));
             fireList.Add(FireFor(alert, "Email,Discord"));
-            userList.Add(UserWith(alert.UserId, "u@x.io", "111"));
+            recipientList.Add(UserWith(alert.UserId, "u@x.io", "111"));
         }
         _fires.Setup(f => f.GetDuePendingAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
               .ReturnsAsync(fireList);
-        _users.Setup(u => u.GetByIdsAsync(It.IsAny<List<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(userList);
+        _users.Setup(u => u.GetDeliveryRecipientsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(recipientList);
         _email.Setup(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
               .ReturnsAsync(DeliveryAttempt.Transient("Resend HTTP 500"));
         _discord.Setup(d => d.SendDirectMessageAsync(It.IsAny<string>(), It.IsAny<DiscordDmMessage>(), It.IsAny<CancellationToken>()))
@@ -251,8 +295,8 @@ public class DeliverAlertFiresHandlerTests
         fire.ThresholdValueAtFire = null;
         _fires.Setup(f => f.GetDuePendingAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
               .ReturnsAsync(new List<AlertFire> { fire });
-        _users.Setup(u => u.GetByIdsAsync(It.IsAny<List<Guid>>(), It.IsAny<CancellationToken>()))
-              .ReturnsAsync(new List<User> { UserWith(alert.UserId, "u@x.io", null) });
+        _users.Setup(u => u.GetDeliveryRecipientsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new List<DeliveryRecipient> { UserWith(alert.UserId, "u@x.io", null) });
 
         var earnings = new EarningsCalendar
         {
