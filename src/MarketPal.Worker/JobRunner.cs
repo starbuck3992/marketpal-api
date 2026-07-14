@@ -13,6 +13,7 @@ using MarketPal.Application.DataImport.Commands.ImportPressReleases;
 using MarketPal.Application.DataImport.Commands.ImportSp500HistoricalPrices;
 using MarketPal.Application.DataImport.Commands.ImportStockNews;
 using MarketPal.Application.Tokens.Commands.RenewTokenBalances;
+using MarketPal.Application.Alerts.Commands.DeliverAlertFires;
 using MarketPal.Application.Alerts.Commands.EvaluateAlerts;
 using MarketPal.Application.Alerts.Commands.ReimportAlertMetrics;
 using MediatR;
@@ -127,6 +128,10 @@ public class JobRunner(
 
             case "evaluate-alerts":
                 await SendInNewScope<EvaluateAlertsCommand>(scopeFactory, new(), ct);
+                break;
+
+            case "deliver-alert-fires":
+                await SendInNewScope<DeliverAlertFiresCommand, DeliverAlertFiresResult>(scopeFactory, new(), ct);
                 break;
 
             default:
