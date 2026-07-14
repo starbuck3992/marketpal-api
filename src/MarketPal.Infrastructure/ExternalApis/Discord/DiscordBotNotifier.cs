@@ -23,11 +23,16 @@ public class DiscordBotNotifier : IDiscordNotifier
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly HttpClient _httpClient;
+    private readonly string? _dmOverrideRecipientId;
 
     public DiscordBotNotifier(HttpClient httpClient, IConfiguration configuration)
     {
         var botToken = configuration["Discord:BotToken"]
                        ?? throw new InvalidOperationException("Discord:BotToken is not configured.");
+
+        // Dev/test safety net: when set (gitignored Development config only — NEVER in production),
+        // every DM is redirected to this Discord account instead of the real recipient.
+        _dmOverrideRecipientId = configuration["Discord:DmOverrideRecipientId"];
 
         _httpClient = httpClient;
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bot", botToken);
@@ -36,11 +41,13 @@ public class DiscordBotNotifier : IDiscordNotifier
     public async Task<DeliveryAttempt> SendDirectMessageAsync(
         string discordUserId, DiscordDmMessage message, CancellationToken ct = default)
     {
+        var recipientId = _dmOverrideRecipientId ?? discordUserId;
+
         try
         {
             // 1. Open (or fetch the existing) DM channel with the user.
             using var channelResponse = await _httpClient.PostAsJsonAsync(
-                "/api/v10/users/@me/channels", new { recipient_id = discordUserId }, JsonOptions, ct);
+                "/api/v10/users/@me/channels", new { recipient_id = recipientId }, JsonOptions, ct);
 
             if (!channelResponse.IsSuccessStatusCode)
                 return MapFailure("Discord create-DM", channelResponse.StatusCode);
