@@ -263,6 +263,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status", "TriggeredAt");
 
+                    b.HasIndex("UserId", "TriggeredAt");
+
                     b.ToTable("alert_fires", "alerts");
                 });
 

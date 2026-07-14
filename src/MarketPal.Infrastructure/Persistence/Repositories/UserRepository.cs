@@ -74,6 +74,16 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<List<DeliveryRecipient>> GetDeliveryRecipientsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => ids.Contains(u.Id))
+            .Select(u => new DeliveryRecipient(u.Id, u.Email, u.DiscordId, u.Language))
+            .ToListAsync(ct);
+    }
+
     public async Task<bool> SetLanguageAsync(Guid id, string language, CancellationToken ct = default)
     {
         var rowsAffected = await _context.Users

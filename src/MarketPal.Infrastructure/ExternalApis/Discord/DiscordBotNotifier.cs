@@ -30,9 +30,18 @@ public class DiscordBotNotifier : IDiscordNotifier
         var botToken = configuration["Discord:BotToken"]
                        ?? throw new InvalidOperationException("Discord:BotToken is not configured.");
 
-        // Dev/test safety net: when set (gitignored Development config only — NEVER in production),
-        // every DM is redirected to this Discord account instead of the real recipient.
-        _dmOverrideRecipientId = configuration["Discord:DmOverrideRecipientId"];
+        // Dev/test safety net: when set, every DM is redirected to this Discord account instead of the
+        // real recipient. Honored ONLY in the Development environment; if it leaks into any other
+        // environment (e.g. a stray Discord__DmOverrideRecipientId env var) we fail fast rather than
+        // silently misroute every user's alerts to one inbox.
+        var environment = configuration["DOTNET_ENVIRONMENT"] ?? configuration["ASPNETCORE_ENVIRONMENT"];
+        var isDevelopment = string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase);
+        var dmOverride = configuration["Discord:DmOverrideRecipientId"];
+        if (!string.IsNullOrEmpty(dmOverride) && !isDevelopment)
+            throw new InvalidOperationException(
+                "Discord:DmOverrideRecipientId must not be set outside the Development environment — " +
+                "it redirects every alert DM to one account.");
+        _dmOverrideRecipientId = isDevelopment ? dmOverride : null;
 
         _httpClient = httpClient;
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bot", botToken);
@@ -54,9 +63,11 @@ public class DiscordBotNotifier : IDiscordNotifier
 
             await using var channelStream = await channelResponse.Content.ReadAsStreamAsync(ct);
             using var channelJson = await JsonDocument.ParseAsync(channelStream, cancellationToken: ct);
-            var channelId = channelJson.RootElement.GetProperty("id").GetString();
-            if (string.IsNullOrEmpty(channelId))
+            if (!channelJson.RootElement.TryGetProperty("id", out var idProp)
+                || idProp.ValueKind != JsonValueKind.String
+                || string.IsNullOrEmpty(idProp.GetString()))
                 return DeliveryAttempt.Permanent("Discord create-DM: no channel id in response");
+            var channelId = idProp.GetString();
 
             // 2. Send the embed into the DM channel.
             var payload = new
@@ -100,7 +111,11 @@ public class DiscordBotNotifier : IDiscordNotifier
         if (statusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
             return DeliveryAttempt.Permanent($"{step} HTTP {status}");
 
-        // 429 / 5xx / 401 (token misconfigured — deliver once ops fixes it) → retry later.
+        // 429 = rate limited: transient, but flagged so the drain stops hitting Discord for the rest of the run.
+        if (statusCode == HttpStatusCode.TooManyRequests)
+            return DeliveryAttempt.RateLimit($"{step} HTTP {status}");
+
+        // 5xx / 401 (token misconfigured — deliver once ops fixes it) → retry later.
         return DeliveryAttempt.Transient($"{step} HTTP {status}");
     }
 }

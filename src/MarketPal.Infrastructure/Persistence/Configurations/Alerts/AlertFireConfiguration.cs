@@ -28,6 +28,9 @@ public class AlertFireConfiguration : IEntityTypeConfiguration<AlertFire>
         // Card 3's outbox drain: pending fires oldest-first.
         builder.HasIndex(e => new { e.Status, e.TriggeredAt });
 
+        // GET /alerts/fires: a user's notification history, newest-first.
+        builder.HasIndex(e => new { e.UserId, e.TriggeredAt });
+
         builder.HasOne(e => e.Alert)
             .WithMany()
             .HasForeignKey(e => e.AlertId)

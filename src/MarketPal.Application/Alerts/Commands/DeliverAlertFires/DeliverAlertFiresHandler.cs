@@ -39,6 +39,9 @@ public class DeliverAlertFiresHandler(
     private const int MaxAttempts = 5;
     private const int MaxLastErrorLength = 500;
     private static readonly TimeSpan BaseBackoff = TimeSpan.FromMinutes(5);
+    // How long a claimed-but-unfinished fire stays leased before another run may retry it (covers the
+    // per-fire work: AI enrichment with a 5-min model timeout + the sends).
+    private static readonly TimeSpan ClaimLease = TimeSpan.FromMinutes(15);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<DeliverAlertFiresResult> Handle(DeliverAlertFiresCommand request, CancellationToken ct)
@@ -48,16 +51,24 @@ public class DeliverAlertFiresHandler(
         if (fires.Count == 0)
             return new DeliverAlertFiresResult(0, 0, 0);
 
-        var users = (await userRepository.GetByIdsAsync(fires.Select(f => f.UserId).Distinct().ToList(), ct))
-            .ToDictionary(u => u.Id);
+        var recipients = (await userRepository.GetDeliveryRecipientsAsync(
+                fires.Select(f => f.UserId).Distinct().ToList(), ct))
+            .ToDictionary(r => r.Id);
 
         int sent = 0, retried = 0, failed = 0, sendAttempts = 0, sentChannels = 0;
+        var discordRateLimited = false;
 
         foreach (var fire in fires)
         {
             ct.ThrowIfCancellationRequested();
 
-            if (!users.TryGetValue(fire.UserId, out var user))
+            // Claim the fire so an overlapping execution cannot also send it. Losing the claim means
+            // another run already owns this fire → skip it (no double-send).
+            if (!await fireRepository.TryClaimForDeliveryAsync(
+                    fire.Id, fire.AttemptCount, now, DateTime.UtcNow + ClaimLease, ct))
+                continue;
+
+            if (!recipients.TryGetValue(fire.UserId, out var user))
             {
                 await fireRepository.ApplyDeliveryStateAsync(
                     fire.Id, AlertFireStatus.Failed, fire.AttemptCount + 1, null, "user not found", ct);
@@ -88,8 +99,19 @@ public class DeliverAlertFiresHandler(
                 else if (string.Equals(channel, nameof(DeliveryChannel.Discord), StringComparison.OrdinalIgnoreCase))
                 {
                     if (string.IsNullOrEmpty(user.DiscordId)) { errors.Add("Discord: not linked"); continue; }
+
+                    // A prior fire this run hit Discord's rate limit — stop hitting the exhausted route;
+                    // defer the rest to the next execution instead of hammering it.
+                    if (discordRateLimited)
+                    {
+                        anyTransient = true;
+                        errors.Add("Discord: rate-limited (deferred to next run)");
+                        continue;
+                    }
+
                     sendAttempts++;
                     attempt = await discordNotifier.SendDirectMessageAsync(user.DiscordId, message.Discord, ct);
+                    if (attempt.RateLimited) discordRateLimited = true;
                 }
                 else
                 {
@@ -124,7 +146,9 @@ public class DeliverAlertFiresHandler(
             }
             else if (anyTransient && attempts < MaxAttempts)
             {
-                var nextAttemptAt = now + BaseBackoff * Math.Pow(2, attempts - 1); // 5, 10, 20, 40 min
+                // Anchor to the write-time clock, not batch-start, so a long batch can't schedule the
+                // retry in the past.
+                var nextAttemptAt = DateTime.UtcNow + BaseBackoff * Math.Pow(2, attempts - 1); // 5, 10, 20, 40 min
                 await fireRepository.ApplyDeliveryStateAsync(
                     fire.Id, AlertFireStatus.Pending, attempts, nextAttemptAt, lastError, ct);
                 retried++;
