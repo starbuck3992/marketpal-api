@@ -205,6 +205,11 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AlertId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -221,6 +226,13 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<string>("FiredForPeriod")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal?>("ObservedValue")
                         .HasPrecision(24, 6)
