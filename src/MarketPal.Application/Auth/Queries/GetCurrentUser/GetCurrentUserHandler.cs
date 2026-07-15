@@ -15,9 +15,7 @@ public class GetCurrentUserHandler(
         var user = await userRepository.GetByIdAsync(request.UserId, ct);
         if (user is null) return null;
 
-        var avatarUrl = user.DiscordId is not null && user.Avatar is not null
-            ? $"https://cdn.discordapp.com/avatars/{user.DiscordId}/{user.Avatar}.png"
-            : null;
+        var avatarUrl = AvatarUrls.Discord(user.DiscordId, user.Avatar);
 
         var subscription = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
         var plan = EffectivePlanResolver.Resolve(user, subscription);
