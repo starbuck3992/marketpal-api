@@ -312,6 +312,9 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("DiscordId")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
