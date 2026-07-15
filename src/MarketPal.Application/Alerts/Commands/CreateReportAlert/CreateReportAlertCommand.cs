@@ -7,7 +7,8 @@ public record CreateReportAlertCommand(
     string Ticker,
     string EventType,
     List<string>? DeliveryChannels,
-    string? Name) : IRequest<CreateReportAlertResult>;
+    string? Name,
+    bool GenerateAiSummary = true) : IRequest<CreateReportAlertResult>;
 
 public enum CreateReportAlertOutcome
 {

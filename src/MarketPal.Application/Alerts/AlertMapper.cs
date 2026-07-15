@@ -18,5 +18,6 @@ public static class AlertMapper
         alert.ThresholdValue,
         alert.Frequency?.ToString(),
         alert.EventType?.ToString(),
+        alert.Type == AlertType.ReportEvent ? alert.GenerateAiSummary : null,
         alert.CreatedAt);
 }
