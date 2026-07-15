@@ -35,6 +35,9 @@ public class AlertConfiguration : IEntityTypeConfiguration<Alert>
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        // Report-event AI-summary toggle (default on; meaningless for metric alerts).
+        builder.Property(e => e.GenerateAiSummary).IsRequired().HasDefaultValue(true);
+
         // A user's alert names are unique.
         builder.HasIndex(e => new { e.UserId, e.Name }).IsUnique();
 
