@@ -55,6 +55,27 @@ public class CreateReportAlertHandlerTests
     }
 
     [Fact]
+    public async Task Handle_DefaultCommand_GenerateAiSummaryTrue()
+    {
+        SetupHappyPath();
+
+        await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x => x.GenerateAiSummary), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_GenerateAiSummaryFalse_PersistsToggleOff()
+    {
+        SetupHappyPath();
+
+        var result = await CreateHandler().Handle(ValidCommand() with { GenerateAiSummary = false }, CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.Created);
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x => !x.GenerateAiSummary), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_UnknownEventType_ReturnsInvalidInput()
     {
         // "Filing13F" is reserved / not selectable yet — not a valid ReportEventType.

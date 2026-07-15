@@ -143,6 +143,24 @@ public class AlertMessageComposerTests
     }
 
     [Fact]
+    public void Compose_InsiderWithAiText_IncludesAiSection()
+    {
+        var alert = AlertTestFactory.ReportAlert(Guid.NewGuid(), AlertTestFactory.StockWith("MSFT"));
+        alert.EventType = ReportEventType.Insider;
+        var fire = new AlertFire
+        {
+            Id = Guid.NewGuid(), AlertId = alert.Id, Alert = alert, UserId = alert.UserId,
+            EventKey = "insider:t", DeliveryChannelsSnapshot = "Discord", TriggeredAt = DateTime.UtcNow
+        };
+
+        var message = AlertMessageComposer.Compose(fire, UserLanguages.English, null, "Cluster of insider buys.");
+
+        message.EmailSubject.Should().Be("MSFT: new insider filing");
+        message.Discord.Description.Should().Contain("Form 4/5").And.Contain("Cluster of insider buys.");
+        message.EmailHtml.Should().Contain("AI summary").And.Contain("Cluster of insider buys.");
+    }
+
+    [Fact]
     public void Compose_NullObservedValue_RendersDash()
     {
         var fire = MetricFire();
