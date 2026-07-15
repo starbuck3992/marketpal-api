@@ -18,4 +18,7 @@ public record AlertDto(
     decimal? ThresholdValue,
     string? Frequency,
     string? EventType,
+    // Report-event alerts only: whether the delivered notification includes an AI summary. Null for
+    // metric alerts (not applicable).
+    bool? GenerateAiSummary,
     DateTime CreatedAt);

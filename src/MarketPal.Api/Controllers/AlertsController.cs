@@ -117,7 +117,8 @@ public class AlertsController(ISender sender) : ControllerBase
             body.Ticker ?? string.Empty,
             body.EventType ?? string.Empty,
             body.DeliveryChannels,
-            body.Name), ct);
+            body.Name,
+            body.GenerateAiSummary ?? true), ct);
 
         return result.Outcome switch
         {
@@ -130,7 +131,7 @@ public class AlertsController(ISender sender) : ControllerBase
         };
     }
 
-    /// <summary>Updates editable fields (name / enabled / delivery channels). The rule itself is immutable.</summary>
+    /// <summary>Updates editable fields (name / enabled / delivery channels / AI-summary toggle). The rule itself is immutable.</summary>
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -142,7 +143,7 @@ public class AlertsController(ISender sender) : ControllerBase
         if (!TryGetUserId(out var userId)) return Unauthorized();
 
         var result = await sender.Send(new UpdateAlertCommand(
-            userId, id, body.Name, body.IsEnabled, body.DeliveryChannels), ct);
+            userId, id, body.Name, body.IsEnabled, body.DeliveryChannels, body.GenerateAiSummary), ct);
 
         return result.Outcome switch
         {
@@ -187,9 +188,12 @@ public record CreateReportAlertRequest(
     string? Ticker,
     string? EventType,
     List<string>? DeliveryChannels,
-    string? Name);
+    string? Name,
+    // Optional; defaults to true. Whether delivered earnings/insider notifications include an AI summary.
+    bool? GenerateAiSummary);
 
-public record UpdateAlertRequest(string? Name, bool? IsEnabled, List<string>? DeliveryChannels);
+public record UpdateAlertRequest(
+    string? Name, bool? IsEnabled, List<string>? DeliveryChannels, bool? GenerateAiSummary);
 
 /// <summary>createdDisabled = true when the alert was saved but left OFF because the user is at their
 /// plan's active-alert limit (they can enable it after upgrading / freeing a slot).</summary>

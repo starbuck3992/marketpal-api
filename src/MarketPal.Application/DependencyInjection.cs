@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardSourceResolver, DashboardSourceResolver>();
         services.AddScoped<ISummaryLocalizer, SummaryLocalizer>();
         services.AddScoped<IEarningsSummaryGenerator, EarningsSummaryGenerator>();
+        services.AddScoped<IInsiderSummaryGenerator, InsiderSummaryGenerator>();
         services.AddScoped<SymbolChangeResolver>();
         services.AddScoped<InvestorSlugResolver>();
 

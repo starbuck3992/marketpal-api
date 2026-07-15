@@ -140,6 +140,33 @@ public class UpdateAlertHandlerTests
         _limits.Verify(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task Handle_GenerateAiSummaryProvided_Applied()
+    {
+        var alert = AlertTestFactory.ReportAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.GenerateAiSummary = true;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, null, null, GenerateAiSummary: false), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.Updated);
+        alert.GenerateAiSummary.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_GenerateAiSummaryNull_LeavesToggleUnchanged()
+    {
+        var alert = AlertTestFactory.ReportAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.GenerateAiSummary = true;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, null, null, GenerateAiSummary: null), CancellationToken.None);
+
+        alert.GenerateAiSummary.Should().BeTrue();
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

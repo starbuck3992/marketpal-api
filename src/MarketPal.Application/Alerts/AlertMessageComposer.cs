@@ -7,11 +7,12 @@ using MarketPal.Domain.Auth;
 
 namespace MarketPal.Application.Alerts;
 
-/// <summary>Everything the earnings message adds on top of the base alert: the reported numbers + optional AI prose.</summary>
+/// <summary>The reported earnings numbers an earnings message adds on top of the base alert. The AI
+/// prose (if any) is passed separately to <see cref="AlertMessageComposer.Compose"/> since it applies
+/// to both earnings and insider alerts.</summary>
 public record EarningsEnrichment(
     decimal? EpsActual, decimal? EpsEstimated, decimal? EpsSurprisePct,
-    decimal? RevenueActual, decimal? RevenueEstimated, decimal? RevenueSurprisePct,
-    string? AiSummaryText);
+    decimal? RevenueActual, decimal? RevenueEstimated, decimal? RevenueSurprisePct);
 
 /// <summary>One composed notification, shaped for both channels.</summary>
 public record ComposedAlertMessage(string EmailSubject, string EmailHtml, DiscordDmMessage Discord);
@@ -23,7 +24,8 @@ public record ComposedAlertMessage(string EmailSubject, string EmailHtml, Discor
 /// </summary>
 public static class AlertMessageComposer
 {
-    public static ComposedAlertMessage Compose(AlertFire fire, string language, EarningsEnrichment? earnings = null)
+    public static ComposedAlertMessage Compose(
+        AlertFire fire, string language, EarningsEnrichment? earnings = null, string? aiSummaryText = null)
     {
         var cs = language == UserLanguages.Czech;
         var alert = fire.Alert;
@@ -91,8 +93,8 @@ public static class AlertMessageComposer
 
         return new ComposedAlertMessage(
             EmailSubject: title,
-            EmailHtml: BuildEmailHtml(title, lines, earnings?.AiSummaryText, footer, cs),
-            Discord: BuildDiscordMessage(title, lines, fields, earnings?.AiSummaryText, footer));
+            EmailHtml: BuildEmailHtml(title, lines, aiSummaryText, footer, cs),
+            Discord: BuildDiscordMessage(title, lines, fields, aiSummaryText, footer));
     }
 
     // ── shaping ──────────────────────────────────────────────────────────
