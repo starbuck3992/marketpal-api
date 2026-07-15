@@ -12,8 +12,10 @@ Existing integrations that define the house pattern — copy the closest one:
 |---|---|---|---|
 | FMP (data) | `IFmpClient` | `ExternalApis/FinancialModelingPrep/FmpClient` | `AddHttpClient` |
 | Discord (OAuth) | `IDiscordAuthService` | `ExternalApis/Discord/DiscordAuthService` | `AddHttpClient` |
+| Discord (bot DMs) | `IDiscordNotifier` | `ExternalApis/Discord/DiscordBotNotifier` | `AddHttpClient` (secret `Discord:BotToken`) |
+| Resend (email) | `IEmailSender` | `ExternalApis/Resend/ResendEmailSender` | `AddHttpClient` (secret `Resend:ApiKey`) |
 | Anthropic (LLM) | `IAnthropicClient` | `ExternalApis/Anthropic/AnthropicClientWrapper` | `AddSingleton` |
-| OpenAI (translate) | `ITranslationService` | `ExternalApis/OpenAi/OpenAiTranslationService` | `AddSingleton` |
+| Anthropic (translate) | `ITranslationService` | `ExternalApis/Anthropic/AnthropicTranslationService` | `AddSingleton` |
 | Stripe (billing) | `IStripeService` | `ExternalApis/Stripe/StripeService` | `AddSingleton` + `Configure<StripeOptions>` |
 
 ---

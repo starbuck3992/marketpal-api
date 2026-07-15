@@ -24,6 +24,12 @@ public class AlertFire : BaseEntity
 
     public DateTime TriggeredAt { get; set; }
 
+    // Delivery retry state (Card 3): a transiently-failed send stays Pending and is retried with
+    // backoff until MaxAttempts, then Failed. LastError holds the outcome reason (never PII).
+    public int AttemptCount { get; set; }
+    public DateTime? NextAttemptAt { get; set; }
+    public string? LastError { get; set; }
+
     // Navigation
     public Alert Alert { get; set; } = null!;
 }

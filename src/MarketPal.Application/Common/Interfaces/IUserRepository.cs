@@ -37,9 +37,20 @@ public interface IUserRepository : IRepository<User>
     /// <summary>The user's UI/content language (locale code), or null if no such user exists.</summary>
     Task<string?> GetLanguageAsync(Guid id, CancellationToken ct = default);
 
+    /// <summary>
+    /// Delivery targets (email, Discord id, language) for a set of user ids — an AsNoTracking projection
+    /// for the alert-delivery drain, which must not hold entities in the change tracker (it clears the
+    /// tracker mid-loop during AI-summary persistence).
+    /// </summary>
+    Task<List<DeliveryRecipient>> GetDeliveryRecipientsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
+
     /// <summary>Sets the user's UI/content language. Returns false if no such user exists.</summary>
     Task<bool> SetLanguageAsync(Guid id, string language, CancellationToken ct = default);
 }
 
 /// <summary>Minimal user identity for auth + observability. A null lookup result means no such user.</summary>
 public record UserAuthInfo(string? Email, string Username);
+
+/// <summary>A user's alert-delivery targets. Email / DiscordId are null when that channel isn't linked.</summary>
+public record DeliveryRecipient(Guid Id, string? Email, string? DiscordId, string Language);
