@@ -13,6 +13,14 @@ public class User : BaseEntity
     public bool PatreonMember { get; set; }
     public DateTime? LastLoginAt { get; set; }
 
+    /// <summary>
+    /// Set when the account has been deleted via anonymization. A non-null value means the row is a
+    /// tombstone: all identifiers (<see cref="Email"/>, <see cref="DiscordId"/>, <see cref="Username"/>)
+    /// have been scrambled to random <c>deleted_*</c> values and the password cleared. Auth lookups
+    /// exclude these rows, so any outstanding JWT stops working immediately.
+    /// </summary>
+    public DateTime? DeletedAt { get; set; }
+
     public int TokenBalance { get; set; }
     public DateTime? LastTokenGrantAt { get; set; }
     public DateTime? NextTokenGrantAt { get; set; }

@@ -33,6 +33,13 @@ public interface IAlertRepository : IRepository<Alert>
     /// <summary>Deletes the alert only if it belongs to the user. Returns rows deleted (0 = not found/not owner).</summary>
     Task<int> DeleteForUserAsync(Guid alertId, Guid userId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Disables every enabled alert owned by the user (bulk <c>IsEnabled = false</c>). Called when an
+    /// account is deleted/anonymized so the evaluation engine stops generating fires for it. Returns
+    /// rows updated.
+    /// </summary>
+    Task<int> DisableAllForUserAsync(Guid userId, CancellationToken ct = default);
+
     // ── Evaluation engine (Card 2) ────────────────────────────────────────
 
     /// <summary>Distinct stock ids that have at least one enabled alert of the given kind.</summary>
