@@ -207,8 +207,8 @@ dotnet ef migrations add MigrationName \
 | GET | `/alerts/metrics` | JWT. Catalog of alertable metric names, grouped by source (income/balance/cashflow/key-metrics/ratios, period-based, no TTM) — powers the metric-alert picker. |
 | GET | `/alerts/{id}` | JWT. Single alert; `404` if not the caller's. |
 | POST | `/alerts/metric` | JWT. Create a metric-threshold alert `{ ticker, metricName, operator, thresholdValue, frequency, deliveryChannels[], name }`. `201 { id }` · `400` invalid · `409` duplicate name/rule or alert limit. |
-| POST | `/alerts/report` | JWT. Create a report-event alert `{ ticker, eventType (Earnings\|Insider), deliveryChannels[], name }`. Same status codes as `/alerts/metric`. |
-| PATCH | `/alerts/{id}` | JWT. Update editable fields `{ name?, isEnabled?, deliveryChannels?[] }` (the rule is immutable). `200` returns the updated alert · `404` · `409` duplicate name. |
+| POST | `/alerts/report` | JWT. Create a report-event alert `{ ticker, eventType (Earnings\|Insider), deliveryChannels[], name, generateAiSummary? (default true) }`. Same status codes as `/alerts/metric`. |
+| PATCH | `/alerts/{id}` | JWT. Update editable fields `{ name?, isEnabled?, deliveryChannels?[], generateAiSummary? }` (the rule is immutable). `200` returns the updated alert · `404` · `409` duplicate name / active-alert limit. |
 | DELETE | `/alerts/{id}` | JWT. Delete the caller's alert. `204` · `404` if not the caller's. |
 | GET | `/alerts/fires?page=&limit=` | JWT. The caller's notification history — fired alerts newest-first, paged (limit ≤100, default 20). Returns `{ totalCount, items }`; each item carries alert name/ticker/type + the fire's snapshot values and `status` (`Pending`/`Sent`/`Failed`). |
 | POST | `/admin/import/profiles` | Trigger FMP bulk import (unsecured, temporary) |
