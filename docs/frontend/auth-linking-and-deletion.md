@@ -17,6 +17,7 @@
   - On `200`, refresh user state (now `discordId`, `avatarUrl`, `globalName`, and possibly `patreonMember`/`plan` are populated).
   - Handle `409` (this account already has Discord, or that Discord identity belongs to another account).
 - **"Delete account" action** → `DELETE /auth/me` (no body).
+  - **Guard against misclicks — required:** the user must type the exact word `DELETE` (all caps, case-sensitive, trimmed) into a text field before the confirm button becomes enabled. A single click must never trigger the deletion. This is a **FE-only** safeguard — the API deletes immediately on the authenticated call and does **not** enforce any typed confirmation, so the gate has to live in the UI.
   - On `204`, the auth cookie is **cleared server-side** → treat the user as logged out: clear local state and redirect to the logged-out landing/login page.
   - On `409` (active subscription), route the user to **cancel their subscription first** (the existing customer-portal flow), then let them retry.
 - **Gate which button you show** from `GET /auth/me`: offer "Add email" only when `email == null`; offer "Link Discord" only when `discordId == null`. A user with both has nothing to link.
@@ -136,6 +137,11 @@ Delete the currently authenticated account by **anonymization**: all identifiers
 
 **Auth:** JWT required. **No request body.**
 
+> **Client-side confirmation is required (misclick guard).** Before calling this endpoint, the FE
+> must make the user type the exact word `DELETE` (all caps, case-sensitive) into a confirmation
+> field; keep the confirm button disabled until it matches. The API does **not** enforce this — it
+> deletes on the authenticated call — so a single stray click would otherwise wipe the account.
+
 ### Responses
 | Status | Body | Meaning |
 |---|---|---|
@@ -202,8 +208,8 @@ The `200` body of **both** link endpoints (identical to login/register/discord):
 2. Tell the user that email belongs to another account and there's no merge. They log into that other account → `DELETE /auth/me` (frees the email) → log back into the first account → retry the link → `200`.
 
 **Delete account**
-1. User clicks "Delete my account" (confirm in a modal — the API does not double-confirm).
-2. `DELETE /auth/me`. If `409`, surface "cancel your subscription first" and link them to billing; after cancel, retry. On `204`, clear all local state and redirect to the logged-out home.
+1. User clicks "Delete my account" → open a confirmation modal that requires them to **type `DELETE`** (all caps) to enable the confirm button. The API does not double-confirm, so this typed gate is the only protection against a misclick.
+2. On confirm, `DELETE /auth/me`. If `409`, surface "cancel your subscription first" and link them to billing; after cancel, retry. On `204`, clear all local state and redirect to the logged-out home.
 
 ---
 
