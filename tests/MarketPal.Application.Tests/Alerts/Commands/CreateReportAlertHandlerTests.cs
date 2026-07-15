@@ -104,6 +104,30 @@ public class CreateReportAlertHandlerTests
     }
 
     [Fact]
+    public async Task Handle_AtEnabledLimit_CreatesDisabled()
+    {
+        SetupHappyPath();
+        _limits.Setup(l => l.CanEnableMoreAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.Created);
+        result.CreatedDisabled.Should().BeTrue();
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x => !x.IsEnabled), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_HasEnabledRoom_CreatesEnabled()
+    {
+        SetupHappyPath(); // CanEnableMore = true by default
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.CreatedDisabled.Should().BeFalse();
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x => x.IsEnabled), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_DuplicateName_ReturnsDuplicateName()
     {
         SetupHappyPath();
