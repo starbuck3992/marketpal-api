@@ -18,4 +18,5 @@ public enum CreateReportAlertOutcome
     LimitReached
 }
 
-public record CreateReportAlertResult(CreateReportAlertOutcome Outcome, Guid? AlertId = null, string? Error = null);
+public record CreateReportAlertResult(
+    CreateReportAlertOutcome Outcome, Guid? AlertId = null, string? Error = null, bool CreatedDisabled = false);
