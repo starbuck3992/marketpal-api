@@ -450,4 +450,42 @@ public class DeliverAlertFiresHandlerTests
         result.Sent.Should().Be(1);
         _applied[0].Status.Should().Be(AlertFireStatus.Sent);
     }
+
+    [Fact]
+    public async Task Handle_InsiderEventKeyUnparseable_SkipsAiButStillDelivers()
+    {
+        var (fire, _) = SetupInsiderFire(generateAiSummary: true);
+        fire.EventKey = "insider:not-a-guid";
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Sent.Should().Be(1);
+        _insiderTrades.Verify(r => r.GetByIdWithStockAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _insiderGenerator.Verify(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_InsiderAnchorNotFound_StillDelivers()
+    {
+        var (_, tradeId) = SetupInsiderFire(generateAiSummary: true);
+        _insiderTrades.Setup(r => r.GetByIdWithStockAsync(tradeId, It.IsAny<CancellationToken>())).ReturnsAsync((InsiderTrade?)null);
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Sent.Should().Be(1);
+        _insiderGenerator.Verify(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_InsiderCachedSummary_DoesNotRegenerate()
+    {
+        SetupInsiderFire(generateAiSummary: true);
+        _summaries.Setup(s => s.FindAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new AiSummary { Id = Guid.NewGuid(), SummaryType = "Insider", TargetKey = "k", Content = "{}" });
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Sent.Should().Be(1);
+        _insiderGenerator.Verify(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 }
