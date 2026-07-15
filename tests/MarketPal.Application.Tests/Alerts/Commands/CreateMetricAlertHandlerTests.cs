@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Alerts.Commands.CreateMetricAlert;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
@@ -10,10 +11,17 @@ public class CreateMetricAlertHandlerTests
 {
     private readonly Mock<IStockRepository> _stocks = new();
     private readonly Mock<IAlertRepository> _alerts = new();
+    private readonly Mock<IAlertLimitService> _limits = new();
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _stockId = Guid.NewGuid();
 
-    private CreateMetricAlertHandler CreateHandler() => new(_stocks.Object, _alerts.Object);
+    public CreateMetricAlertHandlerTests()
+    {
+        _limits.Setup(l => l.TotalAlertCap).Returns(100);
+        _limits.Setup(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+    }
+
+    private CreateMetricAlertHandler CreateHandler() => new(_stocks.Object, _alerts.Object, _limits.Object);
 
     private CreateMetricAlertCommand ValidCommand(string? name = "AAPL revenue") =>
         new(_userId, "AAPL", "Revenue", "GreaterThan", 1_000_000_000m, "Annual", ["Email"], name);
