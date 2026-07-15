@@ -76,9 +76,7 @@ public class DiscordLoginHandler(
 
         var token = jwtService.GenerateToken(user.Id, user.DiscordId);
 
-        var avatarUrl = discordUser.Avatar is not null
-            ? $"https://cdn.discordapp.com/avatars/{discordUser.Id}/{discordUser.Avatar}.png"
-            : null;
+        var avatarUrl = AvatarUrls.Discord(discordUser.Id, discordUser.Avatar);
 
         var subscription = await subscriptionRepository.GetByUserIdAsync(user.Id, ct);
         var plan = EffectivePlanResolver.Resolve(user, subscription);
