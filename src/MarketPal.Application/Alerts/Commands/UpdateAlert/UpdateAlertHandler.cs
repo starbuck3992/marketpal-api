@@ -47,6 +47,11 @@ public class UpdateAlertHandler(IAlertRepository alertRepository, IAlertLimitSer
             alert.DeliveryChannels = channels;
         }
 
+        // AI-summary toggle — only meaningful for report alerts; setting it on a metric alert is harmless
+        // (it's ignored at delivery and nulled in the DTO).
+        if (request.GenerateAiSummary is not null)
+            alert.GenerateAiSummary = request.GenerateAiSummary.Value;
+
         alert.UpdatedAt = DateTime.UtcNow;
         await alertRepository.SaveChangesAsync(ct);
 

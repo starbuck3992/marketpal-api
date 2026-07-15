@@ -58,6 +58,7 @@ public class CreateReportAlertHandler(
             IsEnabled = canEnable,
             DeliveryChannels = channels,
             EventType = eventType,
+            GenerateAiSummary = request.GenerateAiSummary,
             CreatedAt = now,
             UpdatedAt = now
         };
