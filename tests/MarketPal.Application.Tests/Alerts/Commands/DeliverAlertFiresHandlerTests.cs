@@ -20,8 +20,10 @@ public class DeliverAlertFiresHandlerTests
     private readonly Mock<IEmailSender> _email = new();
     private readonly Mock<IDiscordNotifier> _discord = new();
     private readonly Mock<IEarningsCalendarRepository> _earnings = new();
+    private readonly Mock<IInsiderTradeRepository> _insiderTrades = new();
     private readonly Mock<IAiSummaryRepository> _summaries = new();
     private readonly Mock<IEarningsSummaryGenerator> _generator = new();
+    private readonly Mock<IInsiderSummaryGenerator> _insiderGenerator = new();
     private readonly Mock<ISummaryLocalizer> _localizer = new();
 
     private readonly List<(Guid FireId, AlertFireStatus Status, int Attempts, DateTime? NextAt, string? Error)> _applied = [];
@@ -52,7 +54,8 @@ public class DeliverAlertFiresHandlerTests
 
     private DeliverAlertFiresHandler CreateHandler() => new(
         _fires.Object, _users.Object, _email.Object, _discord.Object,
-        _earnings.Object, _summaries.Object, _generator.Object, _localizer.Object,
+        _earnings.Object, _insiderTrades.Object, _summaries.Object, _generator.Object,
+        _insiderGenerator.Object, _localizer.Object,
         Mock.Of<ILogger<DeliverAlertFiresHandler>>());
 
     private static DeliveryRecipient UserWith(Guid id, string? email, string? discordId) =>
