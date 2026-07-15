@@ -1,3 +1,4 @@
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models.Stripe;
@@ -15,6 +16,7 @@ public class HandleStripeWebhookHandler(
     IStripeWebhookEventRepository eventRepository,
     ISubscriptionRepository subscriptionRepository,
     IUserRepository userRepository,
+    IAlertLimitService alertLimitService,
     IOptions<StripeOptions> stripeOptions,
     ILogger<HandleStripeWebhookHandler> logger)
     : IRequestHandler<HandleStripeWebhookCommand, HandleStripeWebhookResult>
@@ -163,6 +165,12 @@ public class HandleStripeWebhookHandler(
         {
             EntitlementGrants.GrantStripe(user, plan, _stripeOptions, subData.CurrentPeriodEnd);
             userRepository.Update(user);
+
+            // Reconcile the enabled-alert limit against the STATUS-AWARE effective plan (existing now
+            // carries the new status). A lapse to a non-entitled status (unpaid/canceled/incomplete)
+            // arrives as an update, not a delete, and must drop the limit — the raw price tier would not.
+            await alertLimitService.ReconcileEnabledAsync(
+                existing.UserId, EffectivePlanResolver.Resolve(user, existing), ct);
         }
 
         return HandleStripeWebhookOutcome.Processed;
@@ -192,6 +200,14 @@ public class HandleStripeWebhookHandler(
                 EntitlementGrants.RevokeAll(user);
 
             userRepository.Update(user);
+        }
+
+        // After cancellation the effective plan drops to Patreon-Tier1 (if still Patreon) or no-sub —
+        // reconcile the enabled-alert limit down.
+        if (user is not null)
+        {
+            var newPlan = user.PatreonMember ? SubscriptionPlan.Tier1 : (SubscriptionPlan?)null;
+            await alertLimitService.ReconcileEnabledAsync(existing.UserId, newPlan, ct);
         }
 
         return HandleStripeWebhookOutcome.Processed;

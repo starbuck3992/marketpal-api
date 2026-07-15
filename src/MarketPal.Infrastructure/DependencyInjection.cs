@@ -128,6 +128,8 @@ public static class DependencyInjection
         services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
         services.AddSingleton<IStripeService, StripeService>();
 
+        services.Configure<AlertOptions>(configuration.GetSection(AlertOptions.SectionName));
+
         return services;
     }
 }

@@ -147,6 +147,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId", "IsEnabled");
+
                     b.HasIndex("UserId", "Name")
                         .IsUnique();
 

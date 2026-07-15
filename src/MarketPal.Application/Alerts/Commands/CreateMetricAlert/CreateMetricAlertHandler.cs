@@ -4,11 +4,13 @@ using MediatR;
 
 namespace MarketPal.Application.Alerts.Commands.CreateMetricAlert;
 
-public class CreateMetricAlertHandler(IStockRepository stockRepository, IAlertRepository alertRepository)
+public class CreateMetricAlertHandler(
+    IStockRepository stockRepository,
+    IAlertRepository alertRepository,
+    IAlertLimitService alertLimitService)
     : IRequestHandler<CreateMetricAlertCommand, CreateMetricAlertResult>
 {
     private const int MaxNameLength = 100;
-    private const int MaxAlertsPerUser = 100;
 
     public async Task<CreateMetricAlertResult> Handle(CreateMetricAlertCommand request, CancellationToken ct)
     {
@@ -36,9 +38,9 @@ public class CreateMetricAlertHandler(IStockRepository stockRepository, IAlertRe
 
         // Best-effort per-user cap: under a rare concurrent-create race two requests can both pass this
         // read and overshoot by a row or two. A soft limit doesn't warrant a serializable transaction here.
-        if (await alertRepository.CountByUserIdAsync(request.UserId, ct) >= MaxAlertsPerUser)
+        if (await alertRepository.CountByUserIdAsync(request.UserId, ct) >= alertLimitService.TotalAlertCap)
             return new CreateMetricAlertResult(CreateMetricAlertOutcome.LimitReached,
-                Error: $"You have reached the maximum of {MaxAlertsPerUser} alerts.");
+                Error: $"You have reached the maximum of {alertLimitService.TotalAlertCap} alerts.");
 
         if (await alertRepository.ExistsByNameAsync(request.UserId, name, null, ct))
             return new CreateMetricAlertResult(CreateMetricAlertOutcome.DuplicateName,
@@ -49,6 +51,10 @@ public class CreateMetricAlertHandler(IStockRepository stockRepository, IAlertRe
             return new CreateMetricAlertResult(CreateMetricAlertOutcome.DuplicateRule,
                 Error: "You already have this metric alert.");
 
+        // Enabled only if the user's tier has room; otherwise created DISABLED (the config is saved,
+        // ready to enable after they upgrade / free a slot). No-sub users (limit 0) always land disabled.
+        var canEnable = await alertLimitService.CanEnableMoreAsync(request.UserId, ct);
+
         var now = DateTime.UtcNow;
         var alert = new Alert
         {
@@ -57,7 +63,7 @@ public class CreateMetricAlertHandler(IStockRepository stockRepository, IAlertRe
             StockId = stockId,
             Type = AlertType.MetricThreshold,
             Name = name,
-            IsEnabled = true,
+            IsEnabled = canEnable,
             DeliveryChannels = channels,
             MetricName = metricName,
             Operator = op,
@@ -78,7 +84,7 @@ public class CreateMetricAlertHandler(IStockRepository stockRepository, IAlertRe
                     Error: "You already have this metric alert.");
         }
 
-        return new CreateMetricAlertResult(CreateMetricAlertOutcome.Created, alert.Id);
+        return new CreateMetricAlertResult(CreateMetricAlertOutcome.Created, alert.Id, CreatedDisabled: !canEnable);
 
         static CreateMetricAlertResult Invalid(string error) =>
             new(CreateMetricAlertOutcome.InvalidInput, Error: error);

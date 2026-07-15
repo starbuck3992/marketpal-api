@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Alerts.Commands.UpdateAlert;
 
-public class UpdateAlertHandler(IAlertRepository alertRepository)
+public class UpdateAlertHandler(IAlertRepository alertRepository, IAlertLimitService alertLimitService)
     : IRequestHandler<UpdateAlertCommand, UpdateAlertResult>
 {
     private const int MaxNameLength = 100;
@@ -30,7 +30,15 @@ public class UpdateAlertHandler(IAlertRepository alertRepository)
         }
 
         if (request.IsEnabled is not null)
+        {
+            // Enabling a currently-disabled alert must respect the tier's enabled-alert limit.
+            if (request.IsEnabled.Value && !alert.IsEnabled
+                && !await alertLimitService.CanEnableMoreAsync(request.UserId, ct))
+                return new UpdateAlertResult(UpdateAlertOutcome.EnabledLimitReached,
+                    Error: "You've reached the number of active alerts your plan allows. Upgrade or disable another alert first.");
+
             alert.IsEnabled = request.IsEnabled.Value;
+        }
 
         if (request.DeliveryChannels is not null)
         {
