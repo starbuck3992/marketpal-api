@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Alerts.Commands.UpdateAlert;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
@@ -9,9 +10,16 @@ namespace MarketPal.Application.Tests.Alerts.Commands;
 public class UpdateAlertHandlerTests
 {
     private readonly Mock<IAlertRepository> _alerts = new();
+    private readonly Mock<IAlertLimitService> _limits = new();
     private readonly Guid _userId = Guid.NewGuid();
 
-    private UpdateAlertHandler CreateHandler() => new(_alerts.Object);
+    public UpdateAlertHandlerTests()
+    {
+        // Default: room to enable. Tier-limit-specific behavior is covered in the new tests.
+        _limits.Setup(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+    }
+
+    private UpdateAlertHandler CreateHandler() => new(_alerts.Object, _limits.Object);
 
     [Fact]
     public async Task Handle_AlertNotFound_ReturnsNotFound()
