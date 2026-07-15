@@ -22,6 +22,16 @@ public interface IAlertRepository : IRepository<Alert>
 
     Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default);
 
+    /// <summary>Count of the user's ENABLED alerts — for the tiered enabled-alert limit check.</summary>
+    Task<int> CountEnabledByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Disables all but the newest <paramref name="keep"/> ENABLED alerts of the user (by CreatedAt desc);
+    /// <paramref name="keep"/> ≤ 0 disables every enabled alert. Enforces the tier limit on downgrade.
+    /// Returns rows disabled (0 when the user is already within the limit).
+    /// </summary>
+    Task<int> DisableEnabledExceptNewestAsync(Guid userId, int keep, CancellationToken ct = default);
+
     Task<bool> ExistsByNameAsync(Guid userId, string name, Guid? excludeAlertId = null, CancellationToken ct = default);
 
     Task<bool> MetricAlertExistsAsync(
