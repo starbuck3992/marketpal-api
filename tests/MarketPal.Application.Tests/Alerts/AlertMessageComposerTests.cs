@@ -78,10 +78,9 @@ public class AlertMessageComposerTests
     {
         var enrichment = new EarningsEnrichment(
             EpsActual: 1.64m, EpsEstimated: 1.60m, EpsSurprisePct: 2.5m,
-            RevenueActual: 402_000_000_000m, RevenueEstimated: 400_000_000_000m, RevenueSurprisePct: 0.5m,
-            AiSummaryText: "Solid quarter overall.");
+            RevenueActual: 402_000_000_000m, RevenueEstimated: 400_000_000_000m, RevenueSurprisePct: 0.5m);
 
-        var message = AlertMessageComposer.Compose(EarningsFire(), UserLanguages.English, enrichment);
+        var message = AlertMessageComposer.Compose(EarningsFire(), UserLanguages.English, enrichment, "Solid quarter overall.");
 
         message.EmailSubject.Should().Be("AAPL: earnings results are out");
         message.Discord.Description.Should().Contain("1.64").And.Contain("est. 1.6").And.Contain("+2.5%");
@@ -93,7 +92,7 @@ public class AlertMessageComposerTests
     [Fact]
     public void Compose_EarningsCzech_LocalizesLabels()
     {
-        var enrichment = new EarningsEnrichment(1.64m, 1.60m, 2.5m, null, null, null, null);
+        var enrichment = new EarningsEnrichment(1.64m, 1.60m, 2.5m, null, null, null);
 
         var message = AlertMessageComposer.Compose(EarningsFire(), UserLanguages.Czech, enrichment);
 
@@ -114,7 +113,7 @@ public class AlertMessageComposerTests
     [Fact]
     public void Compose_NegativeSurprise_HasNoPlusSign()
     {
-        var enrichment = new EarningsEnrichment(1.50m, 1.60m, -6.25m, null, null, null, null);
+        var enrichment = new EarningsEnrichment(1.50m, 1.60m, -6.25m, null, null, null);
 
         var message = AlertMessageComposer.Compose(EarningsFire(), UserLanguages.English, enrichment);
 
