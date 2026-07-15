@@ -360,4 +360,94 @@ public class DeliverAlertFiresHandlerTests
         _email.Verify(e => e.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
         _applied[0].Status.Should().Be(AlertFireStatus.Sent);
     }
+
+    [Fact]
+    public async Task Handle_EarningsToggleOff_SkipsAiButStillDelivers()
+    {
+        var (fire, _) = SetupEarningsFire();
+        fire.Alert.GenerateAiSummary = false;
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Sent.Should().Be(1);
+        // Toggle off → no AI lookup/generation (the numbers still ship).
+        _generator.Verify(g => g.GenerateAsync(It.IsAny<EarningsCalendar>(), It.IsAny<CancellationToken>()), Times.Never);
+        _summaries.Verify(s => s.FindAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // ── insider enrichment (new) ────────────────────────────────────────────
+
+    private (AlertFire Fire, Guid TradeId) SetupInsiderFire(bool generateAiSummary)
+    {
+        var stock = AlertTestFactory.StockWith("AAPL");
+        var alert = AlertTestFactory.ReportAlert(Guid.NewGuid(), stock);
+        alert.EventType = ReportEventType.Insider;
+        alert.GenerateAiSummary = generateAiSummary;
+
+        var tradeId = Guid.NewGuid();
+        var fire = FireFor(alert, "Email", firedForPeriod: null);
+        fire.EventKey = $"insider:{tradeId}";
+
+        _fires.Setup(f => f.GetDuePendingAsync(It.IsAny<int>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new List<AlertFire> { fire });
+        _users.Setup(u => u.GetDeliveryRecipientsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new List<DeliveryRecipient> { UserWith(alert.UserId, "u@x.io", null) });
+
+        var anchor = new InsiderTrade
+        {
+            Id = tradeId,
+            StockId = stock.Id,
+            Stock = stock,
+            FilingDate = new DateTime(2026, 2, 2, 0, 0, 0, DateTimeKind.Utc),
+            TransactionDate = new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+            ReportingCik = "0001", TransactionType = "P-Purchase", ReportingName = "Jane Insider",
+            TypeOfOwner = "officer", AcquisitionOrDisposition = "A", DirectOrIndirect = "D",
+            FormType = "4", Url = "https://sec.gov/x"
+        };
+        _insiderTrades.Setup(r => r.GetByIdWithStockAsync(tradeId, It.IsAny<CancellationToken>())).ReturnsAsync(anchor);
+        _insiderGenerator.Setup(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+                         .ReturnsAsync(new InsiderSummaryContentDto("Insider AI", [], [], [], "Neutral"));
+        _localizer.Setup(l => l.LocalizeAsync<InsiderSummaryContentDto>(It.IsAny<AiSummary>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                  .ReturnsAsync(new InsiderSummaryContentDto("Insider AI", [], [], [], "Neutral"));
+        return (fire, tradeId);
+    }
+
+    [Fact]
+    public async Task Handle_InsiderToggleOn_ResolvesTradeFromEventKeyAndGenerates()
+    {
+        var (_, tradeId) = SetupInsiderFire(generateAiSummary: true);
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Sent.Should().Be(1);
+        // The trade id is parsed out of the fire's "insider:{id}" EventKey.
+        _insiderTrades.Verify(r => r.GetByIdWithStockAsync(tradeId, It.IsAny<CancellationToken>()), Times.Once);
+        _insiderGenerator.Verify(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_InsiderToggleOff_SkipsInsiderAi()
+    {
+        SetupInsiderFire(generateAiSummary: false);
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        result.Sent.Should().Be(1);
+        _insiderTrades.Verify(r => r.GetByIdWithStockAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _insiderGenerator.Verify(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_InsiderAiGenerationThrows_StillDelivers()
+    {
+        SetupInsiderFire(generateAiSummary: true);
+        _insiderGenerator.Setup(g => g.GenerateAsync(It.IsAny<InsiderTrade>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+                         .ThrowsAsync(new InvalidOperationException("model down"));
+
+        var result = await CreateHandler().Handle(new DeliverAlertFiresCommand(), CancellationToken.None);
+
+        // Fail-soft: the base insider filing message still goes out.
+        result.Sent.Should().Be(1);
+        _applied[0].Status.Should().Be(AlertFireStatus.Sent);
+    }
 }
