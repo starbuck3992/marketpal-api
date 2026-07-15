@@ -5,6 +5,7 @@ using MarketPal.Application.Alerts.Commands.DeleteAlert;
 using MarketPal.Application.Alerts.Commands.UpdateAlert;
 using MarketPal.Application.Alerts.Dtos;
 using MarketPal.Application.Alerts.Queries.GetAlert;
+using MarketPal.Application.Alerts.Queries.GetAlertFires;
 using MarketPal.Application.Alerts.Queries.GetAlertMetricCatalog;
 using MarketPal.Application.Alerts.Queries.GetAlerts;
 using MediatR;
@@ -18,6 +19,9 @@ namespace MarketPal.Api.Controllers;
 [Route("alerts")]
 public class AlertsController(ISender sender) : ControllerBase
 {
+    private const int DefaultFiresLimit = 20;
+    private const int MaxFiresLimit = 100;
+
     [HttpGet]
     [ProducesResponseType(typeof(List<AlertDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -36,6 +40,24 @@ public class AlertsController(ISender sender) : ControllerBase
     public async Task<IActionResult> GetMetricCatalog(CancellationToken ct)
     {
         var result = await sender.Send(new GetAlertMetricCatalogQuery(), ct);
+        return Ok(result);
+    }
+
+    /// <summary>The caller's notification history — fired alerts, newest first, paged.</summary>
+    [HttpGet("fires")]
+    [ProducesResponseType(typeof(GetAlertFiresResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetFires([FromQuery] int? page, [FromQuery] int? limit, CancellationToken ct)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+
+        // Clamp the page too: an unbounded page number would overflow (pageNumber-1)*pageSize to a
+        // negative OFFSET → a Postgres error / 500 from attacker-controlled input.
+        var pageNumber = Math.Clamp(page ?? 1, 1, int.MaxValue / MaxFiresLimit);
+        var pageSize = Math.Clamp(limit ?? DefaultFiresLimit, 1, MaxFiresLimit);
+
+        var result = await sender.Send(
+            new GetAlertFiresQuery(userId, (pageNumber - 1) * pageSize, pageSize), ct);
         return Ok(result);
     }
 
