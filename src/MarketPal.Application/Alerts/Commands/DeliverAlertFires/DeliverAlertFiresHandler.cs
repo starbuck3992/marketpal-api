@@ -20,8 +20,10 @@ namespace MarketPal.Application.Alerts.Commands.DeliverAlertFires;
 /// attempt a no-op). Fires are loaded read-only; state goes back via a single UPDATE per fire.
 /// Semantics: ≥1 channel delivered → Sent (partial noted in LastError; the failed channel is NOT
 /// retried, as that would double-send the delivered one); all failures transient → backoff retry up
-/// to MaxAttempts; otherwise Failed. Earnings fires are enriched (numbers + shared AI summary)
-/// fail-soft — enrichment can never block delivery. No recipient address or message body is logged.
+/// to MaxAttempts; otherwise Failed. Report-event fires are enriched fail-soft — earnings get the
+/// reported numbers plus (if the alert's GenerateAiSummary toggle is on) a shared AI summary; insider
+/// fires get a shared AI summary when the toggle is on. Enrichment can never block delivery. No
+/// recipient address or message body is logged.
 /// </summary>
 public class DeliverAlertFiresHandler(
     IAlertFireRepository fireRepository,
@@ -29,8 +31,10 @@ public class DeliverAlertFiresHandler(
     IEmailSender emailSender,
     IDiscordNotifier discordNotifier,
     IEarningsCalendarRepository earningsCalendarRepository,
+    IInsiderTradeRepository insiderTradeRepository,
     IAiSummaryRepository aiSummaryRepository,
-    IEarningsSummaryGenerator summaryGenerator,
+    IEarningsSummaryGenerator earningsSummaryGenerator,
+    IInsiderSummaryGenerator insiderSummaryGenerator,
     ISummaryLocalizer localizer,
     ILogger<DeliverAlertFiresHandler> logger)
     : IRequestHandler<DeliverAlertFiresCommand, DeliverAlertFiresResult>
@@ -77,8 +81,8 @@ public class DeliverAlertFiresHandler(
             }
 
             var language = string.IsNullOrEmpty(user.Language) ? UserLanguages.Default : user.Language;
-            var enrichment = await TryEnrichEarningsAsync(fire, language, ct);
-            var message = AlertMessageComposer.Compose(fire, language, enrichment);
+            var (enrichment, aiSummaryText) = await BuildEnrichmentAsync(fire, language, ct);
+            var message = AlertMessageComposer.Compose(fire, language, enrichment, aiSummaryText);
 
             var anySent = false;
             var anyTransient = false;
@@ -176,89 +180,151 @@ public class DeliverAlertFiresHandler(
         return new DeliverAlertFiresResult(sent, retried, failed);
     }
 
-    // ── earnings enrichment (fail-soft) ─────────────────────────────────────
+    // ── report-event enrichment (fail-soft) ─────────────────────────────────
 
-    private async Task<EarningsEnrichment?> TryEnrichEarningsAsync(AlertFire fire, string language, CancellationToken ct)
+    /// <summary>
+    /// Builds a report-event fire's enrichment: earnings numbers (always, for earnings) + the AI-summary
+    /// prose (earnings or insider), the latter only when the alert's GenerateAiSummary toggle is on.
+    /// Fully fail-soft — any failure returns what it has so the base message still sends.
+    /// </summary>
+    private async Task<(EarningsEnrichment? Enrichment, string? AiSummaryText)> BuildEnrichmentAsync(
+        AlertFire fire, string language, CancellationToken ct)
     {
-        if (fire.Alert.Type != AlertType.ReportEvent || fire.Alert.EventType != ReportEventType.Earnings)
-            return null;
+        if (fire.Alert.Type != AlertType.ReportEvent)
+            return (null, null);
 
+        if (fire.Alert.EventType == ReportEventType.Earnings)
+            return await BuildEarningsEnrichmentAsync(fire, language, ct);
+
+        if (fire.Alert.EventType == ReportEventType.Insider && fire.Alert.GenerateAiSummary)
+            return (null, await TryGetInsiderAiTextAsync(fire, language, ct));
+
+        return (null, null);
+    }
+
+    private async Task<(EarningsEnrichment? Enrichment, string? AiSummaryText)> BuildEarningsEnrichmentAsync(
+        AlertFire fire, string language, CancellationToken ct)
+    {
         try
         {
             if (!DateOnly.TryParseExact(fire.FiredForPeriod, "yyyy-MM-dd", CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out var date))
-                return null;
+                return (null, null);
 
             var earnings = await earningsCalendarRepository.GetByStockAndDateAsync(fire.Alert.StockId, date, ct);
-            if (earnings is null) return null;
+            if (earnings is null) return (null, null);
 
-            string? aiSummaryText = null;
-            try
+            // The numbers always ship; the AI prose only when the user left the toggle on.
+            string? aiText = null;
+            if (fire.Alert.GenerateAiSummary)
             {
-                aiSummaryText = await GetOrGenerateSummaryTextAsync(earnings, language, ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // AI prose is a bonus — the numbers still go out.
-                logger.LogWarning(ex, "Alert fire {FireId}: AI summary enrichment failed", fire.Id);
+                try
+                {
+                    aiText = await GetOrGenerateEarningsSummaryTextAsync(earnings, language, ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "Alert fire {FireId}: earnings AI summary failed", fire.Id);
+                }
             }
 
-            return new EarningsEnrichment(
+            var enrichment = new EarningsEnrichment(
                 earnings.EpsActual, earnings.EpsEstimated,
                 EarningsSurpriseCalculator.SurprisePct(earnings.EpsActual, earnings.EpsEstimated),
                 earnings.RevenueActual, earnings.RevenueEstimated,
-                EarningsSurpriseCalculator.SurprisePct(earnings.RevenueActual, earnings.RevenueEstimated),
-                aiSummaryText);
+                EarningsSurpriseCalculator.SurprisePct(earnings.RevenueActual, earnings.RevenueEstimated));
+            return (enrichment, aiText);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "Alert fire {FireId}: earnings enrichment failed", fire.Id);
+            return (null, null);
+        }
+    }
+
+    private async Task<string?> TryGetInsiderAiTextAsync(AlertFire fire, string language, CancellationToken ct)
+    {
+        try
+        {
+            // The insider fire's EventKey is "insider:{tradeId}" — the anchor trade's row id.
+            const string prefix = "insider:";
+            if (!fire.EventKey.StartsWith(prefix, StringComparison.Ordinal)
+                || !Guid.TryParse(fire.EventKey[prefix.Length..], out var tradeId))
+                return null;
+
+            var anchor = await insiderTradeRepository.GetByIdWithStockAsync(tradeId, ct);
+            if (anchor is null) return null;
+
+            return await GetOrGenerateInsiderSummaryTextAsync(anchor, language, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "Alert fire {FireId}: insider AI summary failed", fire.Id);
             return null;
         }
     }
 
     /// <summary>
-    /// The shared get-or-generate: reuses a cached earnings summary or generates + persists one
-    /// (system-paid — no token debit, no unlock; in-app viewing stays a paid unlock). Localized via
-    /// the existing prose localizer. A concurrent-generation unique-index race falls back to the
-    /// winner's row — safe to clear the tracker here because fires are loaded without tracking.
+    /// System-paid (no token debit, no unlock) get-or-generate for the earnings summary — reuses a cached
+    /// row or generates + persists one, localized. In-app viewing stays a paid unlock.
     /// </summary>
-    private async Task<string?> GetOrGenerateSummaryTextAsync(
+    private async Task<string?> GetOrGenerateEarningsSummaryTextAsync(
         Domain.Financials.EarningsCalendar earnings, string language, CancellationToken ct)
     {
         var targetKey = AiSummaryTypes.EarningsTargetKey(earnings.StockId, earnings.Date);
-        var summary = await aiSummaryRepository.FindAsync(AiSummaryTypes.Earnings, targetKey, ct);
-
-        if (summary is null)
-        {
-            var content = await summaryGenerator.GenerateAsync(earnings, ct);
-            var now = DateTime.UtcNow;
-            summary = new AiSummary
-            {
-                Id = Guid.NewGuid(),
-                SummaryType = AiSummaryTypes.Earnings,
-                TargetKey = targetKey,
-                Content = JsonSerializer.Serialize(content, JsonOptions),
-                CreatedAt = now,
-                UpdatedAt = now
-            };
-            aiSummaryRepository.AddSummary(summary);
-            try
-            {
-                await aiSummaryRepository.SaveChangesAsync(ct);
-            }
-            catch (Exception)
-            {
-                // Concurrent first-generation hit the unique (SummaryType, TargetKey) index — drop our
-                // tracked insert and use the winner's row.
-                aiSummaryRepository.ClearChangeTracker();
-                summary = await aiSummaryRepository.FindAsync(AiSummaryTypes.Earnings, targetKey, ct);
-                if (summary is null) throw;
-            }
-        }
+        var summary = await aiSummaryRepository.FindAsync(AiSummaryTypes.Earnings, targetKey, ct)
+                      ?? await PersistSharedSummaryAsync(
+                          AiSummaryTypes.Earnings, targetKey, await earningsSummaryGenerator.GenerateAsync(earnings, ct), ct);
 
         var localized = await localizer.LocalizeAsync<EarningsSummaryContentDto>(summary, language, ct);
         return localized.Summary;
+    }
+
+    /// <summary>System-paid get-or-generate for the insider summary, mirroring the earnings one.</summary>
+    private async Task<string?> GetOrGenerateInsiderSummaryTextAsync(
+        Domain.Financials.InsiderTrade anchor, string language, CancellationToken ct)
+    {
+        var anchorDate = DateOnly.FromDateTime(anchor.TransactionDate);
+        var targetKey = AiSummaryTypes.InsiderTargetKey(anchor.StockId, anchorDate);
+        var summary = await aiSummaryRepository.FindAsync(AiSummaryTypes.Insider, targetKey, ct)
+                      ?? await PersistSharedSummaryAsync(
+                          AiSummaryTypes.Insider, targetKey, await insiderSummaryGenerator.GenerateAsync(anchor, anchorDate, ct), ct);
+
+        var localized = await localizer.LocalizeAsync<InsiderSummaryContentDto>(summary, language, ct);
+        return localized.Summary;
+    }
+
+    /// <summary>
+    /// Persists a shared (system-paid, no unlock) AiSummary. On a concurrent-first-generation unique-index
+    /// race, drops the tracked insert and returns the winner's row (safe to clear the tracker — fires are
+    /// loaded without tracking).
+    /// </summary>
+    private async Task<AiSummary> PersistSharedSummaryAsync<T>(
+        string summaryType, string targetKey, T content, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var summary = new AiSummary
+        {
+            Id = Guid.NewGuid(),
+            SummaryType = summaryType,
+            TargetKey = targetKey,
+            Content = JsonSerializer.Serialize(content, JsonOptions),
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        aiSummaryRepository.AddSummary(summary);
+        try
+        {
+            await aiSummaryRepository.SaveChangesAsync(ct);
+            return summary;
+        }
+        catch (Exception)
+        {
+            aiSummaryRepository.ClearChangeTracker();
+            var winner = await aiSummaryRepository.FindAsync(summaryType, targetKey, ct);
+            if (winner is null) throw;
+            return winner;
+        }
     }
 
     private static string? Truncate(string? value) =>
