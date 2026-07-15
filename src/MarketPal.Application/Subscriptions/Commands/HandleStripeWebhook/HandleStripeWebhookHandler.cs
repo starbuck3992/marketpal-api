@@ -1,3 +1,4 @@
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Models.Stripe;
@@ -15,6 +16,7 @@ public class HandleStripeWebhookHandler(
     IStripeWebhookEventRepository eventRepository,
     ISubscriptionRepository subscriptionRepository,
     IUserRepository userRepository,
+    IAlertLimitService alertLimitService,
     IOptions<StripeOptions> stripeOptions,
     ILogger<HandleStripeWebhookHandler> logger)
     : IRequestHandler<HandleStripeWebhookCommand, HandleStripeWebhookResult>
@@ -165,6 +167,9 @@ public class HandleStripeWebhookHandler(
             userRepository.Update(user);
         }
 
+        // A tier switch (up or down) may change the enabled-alert limit — disable any excess (keep newest N).
+        await alertLimitService.ReconcileEnabledAsync(existing.UserId, plan, ct);
+
         return HandleStripeWebhookOutcome.Processed;
     }
 
@@ -192,6 +197,14 @@ public class HandleStripeWebhookHandler(
                 EntitlementGrants.RevokeAll(user);
 
             userRepository.Update(user);
+        }
+
+        // After cancellation the effective plan drops to Patreon-Tier1 (if still Patreon) or no-sub —
+        // reconcile the enabled-alert limit down.
+        if (user is not null)
+        {
+            var newPlan = user.PatreonMember ? SubscriptionPlan.Tier1 : (SubscriptionPlan?)null;
+            await alertLimitService.ReconcileEnabledAsync(existing.UserId, newPlan, ct);
         }
 
         return HandleStripeWebhookOutcome.Processed;
