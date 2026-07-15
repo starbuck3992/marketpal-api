@@ -165,10 +165,13 @@ public class HandleStripeWebhookHandler(
         {
             EntitlementGrants.GrantStripe(user, plan, _stripeOptions, subData.CurrentPeriodEnd);
             userRepository.Update(user);
-        }
 
-        // A tier switch (up or down) may change the enabled-alert limit — disable any excess (keep newest N).
-        await alertLimitService.ReconcileEnabledAsync(existing.UserId, plan, ct);
+            // Reconcile the enabled-alert limit against the STATUS-AWARE effective plan (existing now
+            // carries the new status). A lapse to a non-entitled status (unpaid/canceled/incomplete)
+            // arrives as an update, not a delete, and must drop the limit — the raw price tier would not.
+            await alertLimitService.ReconcileEnabledAsync(
+                existing.UserId, EffectivePlanResolver.Resolve(user, existing), ct);
+        }
 
         return HandleStripeWebhookOutcome.Processed;
     }
