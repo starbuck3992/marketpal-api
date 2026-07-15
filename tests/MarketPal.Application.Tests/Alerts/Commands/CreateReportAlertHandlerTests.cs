@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Alerts.Commands.CreateReportAlert;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
@@ -10,10 +11,17 @@ public class CreateReportAlertHandlerTests
 {
     private readonly Mock<IStockRepository> _stocks = new();
     private readonly Mock<IAlertRepository> _alerts = new();
+    private readonly Mock<IAlertLimitService> _limits = new();
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _stockId = Guid.NewGuid();
 
-    private CreateReportAlertHandler CreateHandler() => new(_stocks.Object, _alerts.Object);
+    public CreateReportAlertHandlerTests()
+    {
+        _limits.Setup(l => l.TotalAlertCap).Returns(100);
+        _limits.Setup(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+    }
+
+    private CreateReportAlertHandler CreateHandler() => new(_stocks.Object, _alerts.Object, _limits.Object);
 
     private CreateReportAlertCommand ValidCommand(string? name = "AAPL earnings") =>
         new(_userId, "AAPL", "Earnings", ["Email"], name);
@@ -93,6 +101,30 @@ public class CreateReportAlertHandlerTests
 
         result.Outcome.Should().Be(CreateReportAlertOutcome.LimitReached);
         _alerts.Verify(a => a.TryInsertAsync(It.IsAny<Alert>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_AtEnabledLimit_CreatesDisabled()
+    {
+        SetupHappyPath();
+        _limits.Setup(l => l.CanEnableMoreAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.Outcome.Should().Be(CreateReportAlertOutcome.Created);
+        result.CreatedDisabled.Should().BeTrue();
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x => !x.IsEnabled), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_HasEnabledRoom_CreatesEnabled()
+    {
+        SetupHappyPath(); // CanEnableMore = true by default
+
+        var result = await CreateHandler().Handle(ValidCommand(), CancellationToken.None);
+
+        result.CreatedDisabled.Should().BeFalse();
+        _alerts.Verify(a => a.TryInsertAsync(It.Is<Alert>(x => x.IsEnabled), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

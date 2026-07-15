@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Auth.Commands.LinkDiscord;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
@@ -19,6 +20,7 @@ public class LinkDiscordHandlerTests
     private readonly Mock<ISubscriptionRepository> _subscriptions = new();
     private readonly Mock<IJwtService> _jwt = new();
     private readonly Mock<IStripeService> _stripe = new();
+    private readonly Mock<IAlertLimitService> _limits = new();
     private readonly Mock<IConfiguration> _config = new();
     private readonly StripeOptions _stripeOptions = new()
     {
@@ -30,11 +32,13 @@ public class LinkDiscordHandlerTests
     {
         _config.Setup(c => c["Discord:GuildId"]).Returns("guild-1");
         _config.Setup(c => c["Discord:RequiredRoleId"]).Returns("role-patreon");
+        _limits.Setup(l => l.ReconcileEnabledAsync(It.IsAny<Guid>(), It.IsAny<SubscriptionPlan?>(), It.IsAny<CancellationToken>()))
+               .Returns(Task.CompletedTask);
     }
 
     // Real syncer with mocked deps — it's a concrete class, so we exercise it for real.
     private PatreonEntitlementSyncer Syncer() =>
-        new(_stripe.Object, _subscriptions.Object, Options.Create(_stripeOptions));
+        new(_stripe.Object, _subscriptions.Object, _limits.Object, Options.Create(_stripeOptions));
 
     private LinkDiscordHandler CreateHandler() =>
         new(_discord.Object, _users.Object, _subscriptions.Object, _jwt.Object, Syncer(), _config.Object);

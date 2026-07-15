@@ -20,7 +20,8 @@ public enum UpdateAlertOutcome
     Updated,
     NotFound,
     InvalidInput,
-    DuplicateName
+    DuplicateName,
+    EnabledLimitReached
 }
 
 public record UpdateAlertResult(UpdateAlertOutcome Outcome, AlertDto? Alert = null, string? Error = null);

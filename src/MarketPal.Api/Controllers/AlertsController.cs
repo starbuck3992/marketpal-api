@@ -94,7 +94,7 @@ public class AlertsController(ISender sender) : ControllerBase
 
         return result.Outcome switch
         {
-            CreateMetricAlertOutcome.Created => Created(string.Empty, new CreateAlertResponse(result.AlertId)),
+            CreateMetricAlertOutcome.Created => Created(string.Empty, new CreateAlertResponse(result.AlertId, result.CreatedDisabled)),
             CreateMetricAlertOutcome.InvalidInput => BadRequest(result.Error),
             CreateMetricAlertOutcome.DuplicateName => Conflict(result.Error),
             CreateMetricAlertOutcome.DuplicateRule => Conflict(result.Error),
@@ -121,7 +121,7 @@ public class AlertsController(ISender sender) : ControllerBase
 
         return result.Outcome switch
         {
-            CreateReportAlertOutcome.Created => Created(string.Empty, new CreateAlertResponse(result.AlertId)),
+            CreateReportAlertOutcome.Created => Created(string.Empty, new CreateAlertResponse(result.AlertId, result.CreatedDisabled)),
             CreateReportAlertOutcome.InvalidInput => BadRequest(result.Error),
             CreateReportAlertOutcome.DuplicateName => Conflict(result.Error),
             CreateReportAlertOutcome.DuplicateRule => Conflict(result.Error),
@@ -150,6 +150,7 @@ public class AlertsController(ISender sender) : ControllerBase
             UpdateAlertOutcome.NotFound => NotFound(),
             UpdateAlertOutcome.InvalidInput => BadRequest(result.Error),
             UpdateAlertOutcome.DuplicateName => Conflict(result.Error),
+            UpdateAlertOutcome.EnabledLimitReached => Conflict(result.Error),
             _ => StatusCode(500)
         };
     }
@@ -190,4 +191,6 @@ public record CreateReportAlertRequest(
 
 public record UpdateAlertRequest(string? Name, bool? IsEnabled, List<string>? DeliveryChannels);
 
-public record CreateAlertResponse(Guid? Id);
+/// <summary>createdDisabled = true when the alert was saved but left OFF because the user is at their
+/// plan's active-alert limit (they can enable it after upgrading / freeing a slot).</summary>
+public record CreateAlertResponse(Guid? Id, bool CreatedDisabled = false);

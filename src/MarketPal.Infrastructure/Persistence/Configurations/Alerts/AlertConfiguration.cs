@@ -50,6 +50,9 @@ public class AlertConfiguration : IEntityTypeConfiguration<Alert>
         // Evaluator lookup: find enabled alerts of a kind for a stock (and distinct alert-stocks per kind).
         builder.HasIndex(e => new { e.StockId, e.Type, e.IsEnabled });
 
+        // Tier limits: count / reconcile a user's enabled alerts.
+        builder.HasIndex(e => new { e.UserId, e.IsEnabled });
+
         builder.HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)

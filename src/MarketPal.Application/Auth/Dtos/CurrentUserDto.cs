@@ -13,4 +13,7 @@ public record CurrentUserDto(
     bool PatreonMember,
     [property: JsonConverter(typeof(JsonStringEnumConverter))]
     SubscriptionPlan? Plan,
-    string Language);
+    string Language,
+    // Max alerts this user can have ENABLED at once (by plan). The FE counts enabled alerts itself
+    // from GET /alerts to show usage against this limit. 0 = no subscription (must upgrade to enable any).
+    int AlertLimit);
