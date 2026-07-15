@@ -131,7 +131,7 @@ public class AlertsController(ISender sender) : ControllerBase
         };
     }
 
-    /// <summary>Updates editable fields (name / enabled / delivery channels). The rule itself is immutable.</summary>
+    /// <summary>Updates editable fields (name / enabled / delivery channels / AI-summary toggle). The rule itself is immutable.</summary>
     [HttpPatch("{id:guid}")]
     [ProducesResponseType(typeof(AlertDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
