@@ -99,6 +99,15 @@ public class AlertRepository : RepositoryBase<Alert>, IAlertRepository
             .ExecuteDeleteAsync(ct);
     }
 
+    public async Task<int> DisableAllForUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        return await _context.Alerts
+            .Where(a => a.UserId == userId && a.IsEnabled)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(a => a.IsEnabled, false)
+                .SetProperty(a => a.UpdatedAt, _ => DateTime.UtcNow), ct);
+    }
+
     public async Task<List<Guid>> GetStockIdsWithEnabledAlertsAsync(AlertType type, CancellationToken ct = default)
     {
         return await _context.Alerts
