@@ -21,4 +21,5 @@ public enum CreateMetricAlertOutcome
     LimitReached
 }
 
-public record CreateMetricAlertResult(CreateMetricAlertOutcome Outcome, Guid? AlertId = null, string? Error = null);
+public record CreateMetricAlertResult(
+    CreateMetricAlertOutcome Outcome, Guid? AlertId = null, string? Error = null, bool CreatedDisabled = false);

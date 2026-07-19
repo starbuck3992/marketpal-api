@@ -35,6 +35,9 @@ public class AlertConfiguration : IEntityTypeConfiguration<Alert>
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        // Report-event AI-summary toggle (default on; meaningless for metric alerts).
+        builder.Property(e => e.GenerateAiSummary).IsRequired().HasDefaultValue(true);
+
         // A user's alert names are unique.
         builder.HasIndex(e => new { e.UserId, e.Name }).IsUnique();
 
@@ -49,6 +52,9 @@ public class AlertConfiguration : IEntityTypeConfiguration<Alert>
 
         // Evaluator lookup: find enabled alerts of a kind for a stock (and distinct alert-stocks per kind).
         builder.HasIndex(e => new { e.StockId, e.Type, e.IsEnabled });
+
+        // Tier limits: count / reconcile a user's enabled alerts.
+        builder.HasIndex(e => new { e.UserId, e.IsEnabled });
 
         builder.HasOne(e => e.User)
             .WithMany()

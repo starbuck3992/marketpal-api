@@ -22,6 +22,16 @@ public interface IAlertRepository : IRepository<Alert>
 
     Task<int> CountByUserIdAsync(Guid userId, CancellationToken ct = default);
 
+    /// <summary>Count of the user's ENABLED alerts — for the tiered enabled-alert limit check.</summary>
+    Task<int> CountEnabledByUserIdAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Disables all but the newest <paramref name="keep"/> ENABLED alerts of the user (by CreatedAt desc);
+    /// <paramref name="keep"/> ≤ 0 disables every enabled alert. Enforces the tier limit on downgrade.
+    /// Returns rows disabled (0 when the user is already within the limit).
+    /// </summary>
+    Task<int> DisableEnabledExceptNewestAsync(Guid userId, int keep, CancellationToken ct = default);
+
     Task<bool> ExistsByNameAsync(Guid userId, string name, Guid? excludeAlertId = null, CancellationToken ct = default);
 
     Task<bool> MetricAlertExistsAsync(
@@ -32,6 +42,13 @@ public interface IAlertRepository : IRepository<Alert>
 
     /// <summary>Deletes the alert only if it belongs to the user. Returns rows deleted (0 = not found/not owner).</summary>
     Task<int> DeleteForUserAsync(Guid alertId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Disables every enabled alert owned by the user (bulk <c>IsEnabled = false</c>). Called when an
+    /// account is deleted/anonymized so the evaluation engine stops generating fires for it. Returns
+    /// rows updated.
+    /// </summary>
+    Task<int> DisableAllForUserAsync(Guid userId, CancellationToken ct = default);
 
     // ── Evaluation engine (Card 2) ────────────────────────────────────────
 

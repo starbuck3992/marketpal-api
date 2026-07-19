@@ -38,7 +38,7 @@ public class GetInvestorsHandlerTests
         Dictionary<Guid, (int MinIndex, int MaxIndex)>? quarterRanges = null)
     {
         _filerRepo
-            .Setup(r => r.GetListAsync(It.IsAny<bool>(), It.IsAny<GridifyQuery>(),
+            .Setup(r => r.GetListAsync(It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<GridifyQuery>(),
                 It.IsAny<IGridifyMapper<Filer>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((filers, filers.Count));
         _personRepo

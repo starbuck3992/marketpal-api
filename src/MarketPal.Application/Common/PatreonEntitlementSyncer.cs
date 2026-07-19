@@ -1,3 +1,4 @@
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Settings;
 using MarketPal.Domain.Auth;
@@ -15,6 +16,7 @@ namespace MarketPal.Application.Common;
 public class PatreonEntitlementSyncer(
     IStripeService stripeService,
     ISubscriptionRepository subscriptionRepository,
+    IAlertLimitService alertLimitService,
     IOptions<StripeOptions> stripeOptions)
 {
     private readonly StripeOptions _stripeOptions = stripeOptions.Value;
@@ -49,5 +51,10 @@ public class PatreonEntitlementSyncer(
             EntitlementGrants.GrantPatreon(user, _stripeOptions);
         else
             EntitlementGrants.RevokeAll(user);
+
+        // Effective plan is now Patreon-Tier1 or no-sub — reconcile the enabled-alert limit (this writes
+        // to the alerts table directly, unlike the User mutations above which the caller persists).
+        var plan = nowPatreonMember ? SubscriptionPlan.Tier1 : (SubscriptionPlan?)null;
+        await alertLimitService.ReconcileEnabledAsync(user.Id, plan, ct);
     }
 }

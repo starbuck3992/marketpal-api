@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Alerts.Commands.UpdateAlert;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
@@ -9,9 +10,16 @@ namespace MarketPal.Application.Tests.Alerts.Commands;
 public class UpdateAlertHandlerTests
 {
     private readonly Mock<IAlertRepository> _alerts = new();
+    private readonly Mock<IAlertLimitService> _limits = new();
     private readonly Guid _userId = Guid.NewGuid();
 
-    private UpdateAlertHandler CreateHandler() => new(_alerts.Object);
+    public UpdateAlertHandlerTests()
+    {
+        // Default: room to enable. Tier-limit-specific behavior is covered in the new tests.
+        _limits.Setup(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+    }
+
+    private UpdateAlertHandler CreateHandler() => new(_alerts.Object, _limits.Object);
 
     [Fact]
     public async Task Handle_AlertNotFound_ReturnsNotFound()
@@ -71,6 +79,92 @@ public class UpdateAlertHandlerTests
         result.Outcome.Should().Be(UpdateAlertOutcome.Updated);
         _alerts.Verify(a => a.ExistsByNameAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_EnableWhenAtLimit_ReturnsEnabledLimitReached()
+    {
+        var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.IsEnabled = false;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        _limits.Setup(l => l.CanEnableMoreAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, IsEnabled: true, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.EnabledLimitReached);
+        alert.IsEnabled.Should().BeFalse();
+        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_EnableWithRoom_Enables()
+    {
+        var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.IsEnabled = false;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, IsEnabled: true, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.Updated);
+        alert.IsEnabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_Disable_DoesNotCheckLimit()
+    {
+        var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.IsEnabled = true;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, IsEnabled: false, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.Updated);
+        alert.IsEnabled.Should().BeFalse();
+        _limits.Verify(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_EnableAlreadyEnabled_DoesNotCheckLimit()
+    {
+        var alert = AlertTestFactory.MetricAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.IsEnabled = true;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, IsEnabled: true, null), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.Updated);
+        _limits.Verify(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_GenerateAiSummaryProvided_Applied()
+    {
+        var alert = AlertTestFactory.ReportAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.GenerateAiSummary = true;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, null, null, GenerateAiSummary: false), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.Updated);
+        alert.GenerateAiSummary.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_GenerateAiSummaryNull_LeavesToggleUnchanged()
+    {
+        var alert = AlertTestFactory.ReportAlert(_userId, AlertTestFactory.StockWith("AAPL"));
+        alert.GenerateAiSummary = true;
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+
+        await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, null, null, GenerateAiSummary: null), CancellationToken.None);
+
+        alert.GenerateAiSummary.Should().BeTrue();
     }
 
     [Theory]

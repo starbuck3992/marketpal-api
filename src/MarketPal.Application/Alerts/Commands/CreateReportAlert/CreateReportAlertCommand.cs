@@ -7,7 +7,8 @@ public record CreateReportAlertCommand(
     string Ticker,
     string EventType,
     List<string>? DeliveryChannels,
-    string? Name) : IRequest<CreateReportAlertResult>;
+    string? Name,
+    bool GenerateAiSummary = true) : IRequest<CreateReportAlertResult>;
 
 public enum CreateReportAlertOutcome
 {
@@ -18,4 +19,5 @@ public enum CreateReportAlertOutcome
     LimitReached
 }
 
-public record CreateReportAlertResult(CreateReportAlertOutcome Outcome, Guid? AlertId = null, string? Error = null);
+public record CreateReportAlertResult(
+    CreateReportAlertOutcome Outcome, Guid? AlertId = null, string? Error = null, bool CreatedDisabled = false);

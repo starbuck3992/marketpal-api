@@ -133,7 +133,7 @@ public class PerformanceSeriesTests
         var filerA = Guid.NewGuid();
         var filerB = Guid.NewGuid();
         _pointRepo
-            .Setup(r => r.GetForFeaturedFilersAsync(It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetForAggregateFilersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(
             [
                 Point(filerA, 2025, 1, 10m, 2m),
@@ -173,7 +173,7 @@ public class PerformanceSeriesTests
         var filerA = Guid.NewGuid();
         var filerB = Guid.NewGuid();
         _pointRepo
-            .Setup(r => r.GetForFeaturedFilersAsync(It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetForAggregateFilersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(
             [
                 // Q1: A +10 (vs +2), B +20 (vs +4) → mean +15, spy mean (8+16)/2 = 12
@@ -242,7 +242,7 @@ public class PerformanceSeriesTests
     public async Task AggregateSeries_NoData_ReturnsEmptyPoints()
     {
         _pointRepo
-            .Setup(r => r.GetForFeaturedFilersAsync(It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetForAggregateFilersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var handler = new GetInvestorsPerformanceSeriesHandler(_pointRepo.Object);

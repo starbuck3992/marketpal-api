@@ -19,11 +19,17 @@ public class AlertFireConfiguration : IEntityTypeConfiguration<AlertFire>
         builder.Property(e => e.FiredForPeriod).HasMaxLength(20);
         builder.Property(e => e.DeliveryChannelsSnapshot).IsRequired().HasMaxLength(50);
 
+        builder.Property(e => e.AttemptCount).IsRequired().HasDefaultValue(0);
+        builder.Property(e => e.LastError).HasMaxLength(500);
+
         // Exactly-once guard: one fire per (alert, triggering event).
         builder.HasIndex(e => new { e.AlertId, e.EventKey }).IsUnique();
 
         // Card 3's outbox drain: pending fires oldest-first.
         builder.HasIndex(e => new { e.Status, e.TriggeredAt });
+
+        // GET /alerts/fires: a user's notification history, newest-first.
+        builder.HasIndex(e => new { e.UserId, e.TriggeredAt });
 
         builder.HasOne(e => e.Alert)
             .WithMany()

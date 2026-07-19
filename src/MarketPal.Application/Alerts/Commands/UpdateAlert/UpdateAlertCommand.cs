@@ -13,14 +13,16 @@ public record UpdateAlertCommand(
     Guid AlertId,
     string? Name,
     bool? IsEnabled,
-    List<string>? DeliveryChannels) : IRequest<UpdateAlertResult>;
+    List<string>? DeliveryChannels,
+    bool? GenerateAiSummary = null) : IRequest<UpdateAlertResult>;
 
 public enum UpdateAlertOutcome
 {
     Updated,
     NotFound,
     InvalidInput,
-    DuplicateName
+    DuplicateName,
+    EnabledLimitReached
 }
 
 public record UpdateAlertResult(UpdateAlertOutcome Outcome, AlertDto? Alert = null, string? Error = null);

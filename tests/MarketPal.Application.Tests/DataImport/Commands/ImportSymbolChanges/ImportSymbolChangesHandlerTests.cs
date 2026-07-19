@@ -111,20 +111,20 @@ public class ImportSymbolChangesHandlerTests
         SetupFetch(Change("ZI", "GTM"));
         SetupExisting();
 
-        await CreateHandler().Handle(new ImportSymbolChangesCommand(10000), CancellationToken.None);
+        await CreateHandler().Handle(new ImportSymbolChangesCommand(123), CancellationToken.None);
 
-        _fmp.Verify(f => f.GetSymbolChangeListAsync(10000, It.IsAny<CancellationToken>()), Times.Once);
+        _fmp.Verify(f => f.GetSymbolChangeListAsync(123, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task Handle_DefaultCommand_UsesDailyLimit250()
+    public async Task Handle_DefaultCommand_UsesDefaultLimit10000()
     {
         SetupFetch(Change("ZI", "GTM"));
         SetupExisting();
 
         await CreateHandler().Handle(new ImportSymbolChangesCommand(), CancellationToken.None);
 
-        _fmp.Verify(f => f.GetSymbolChangeListAsync(250, It.IsAny<CancellationToken>()), Times.Once);
+        _fmp.Verify(f => f.GetSymbolChangeListAsync(10000, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

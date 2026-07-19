@@ -3,7 +3,7 @@ using MediatR;
 
 namespace MarketPal.Application.Alerts.Commands.UpdateAlert;
 
-public class UpdateAlertHandler(IAlertRepository alertRepository)
+public class UpdateAlertHandler(IAlertRepository alertRepository, IAlertLimitService alertLimitService)
     : IRequestHandler<UpdateAlertCommand, UpdateAlertResult>
 {
     private const int MaxNameLength = 100;
@@ -30,7 +30,15 @@ public class UpdateAlertHandler(IAlertRepository alertRepository)
         }
 
         if (request.IsEnabled is not null)
+        {
+            // Enabling a currently-disabled alert must respect the tier's enabled-alert limit.
+            if (request.IsEnabled.Value && !alert.IsEnabled
+                && !await alertLimitService.CanEnableMoreAsync(request.UserId, ct))
+                return new UpdateAlertResult(UpdateAlertOutcome.EnabledLimitReached,
+                    Error: "You've reached the number of active alerts your plan allows. Upgrade or disable another alert first.");
+
             alert.IsEnabled = request.IsEnabled.Value;
+        }
 
         if (request.DeliveryChannels is not null)
         {
@@ -38,6 +46,11 @@ public class UpdateAlertHandler(IAlertRepository alertRepository)
                 return new UpdateAlertResult(UpdateAlertOutcome.InvalidInput, Error: channelError);
             alert.DeliveryChannels = channels;
         }
+
+        // AI-summary toggle — only meaningful for report alerts; setting it on a metric alert is harmless
+        // (it's ignored at delivery and nulled in the DTO).
+        if (request.GenerateAiSummary is not null)
+            alert.GenerateAiSummary = request.GenerateAiSummary.Value;
 
         alert.UpdatedAt = DateTime.UtcNow;
         await alertRepository.SaveChangesAsync(ct);

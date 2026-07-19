@@ -109,6 +109,11 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
+                    b.Property<bool>("GenerateAiSummary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("IsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -146,6 +151,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsEnabled");
 
                     b.HasIndex("UserId", "Name")
                         .IsUnique();
@@ -205,6 +212,11 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AlertId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AttemptCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -221,6 +233,13 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                     b.Property<string>("FiredForPeriod")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal?>("ObservedValue")
                         .HasPrecision(24, 6)
@@ -250,6 +269,8 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("Status", "TriggeredAt");
+
+                    b.HasIndex("UserId", "TriggeredAt");
 
                     b.ToTable("alert_fires", "alerts");
                 });
@@ -296,6 +317,9 @@ namespace MarketPal.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DiscordId")

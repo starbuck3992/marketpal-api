@@ -20,7 +20,7 @@ public class GetInvestorsPerformanceStatsHandlerTests
     public async Task CountsBeatersPerHorizon_ExcludingMissingData()
     {
         _performanceRepo
-            .Setup(r => r.GetForFeaturedFilersAsync(It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetForAggregateFilersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(
             [
                 Perf(vs1y: 8.1m, vs5y: -12.1m),   // beats 1Y, lags 5Y
@@ -47,7 +47,7 @@ public class GetInvestorsPerformanceStatsHandlerTests
     public async Task NoData_ReturnsZeroTotals()
     {
         _performanceRepo
-            .Setup(r => r.GetForFeaturedFilersAsync(It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetForAggregateFilersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
         var handler = new GetInvestorsPerformanceStatsHandler(_performanceRepo.Object);
