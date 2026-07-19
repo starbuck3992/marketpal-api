@@ -1,5 +1,6 @@
 using FluentAssertions;
 using MarketPal.Application.Alerts;
+using MarketPal.Domain.Alerts;
 
 namespace MarketPal.Application.Tests.Alerts;
 
@@ -79,5 +80,31 @@ public class DeliveryChannelParserTests
 
         ok.Should().BeFalse();
         error.Should().NotBeNullOrEmpty();
+    }
+
+    [Theory]
+    [InlineData("Email", false, true, DeliveryChannel.Email)]           // email chosen, no email linked
+    [InlineData("Discord", true, false, DeliveryChannel.Discord)]       // discord chosen, no discord linked
+    [InlineData("Email,Discord", false, true, DeliveryChannel.Email)]   // first offender in CSV order wins
+    [InlineData("Email,Discord", true, false, DeliveryChannel.Discord)]
+    public void FirstUnlinkedChannel_ChosenChannelUnlinked_ReturnsIt(
+        string csv, bool hasEmail, bool hasDiscord, DeliveryChannel expected)
+    {
+        DeliveryChannelParser.FirstUnlinkedChannel(csv, hasEmail, hasDiscord).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("Email", true, false)]
+    [InlineData("Discord", false, true)]
+    [InlineData("Email,Discord", true, true)]
+    public void FirstUnlinkedChannel_AllChosenChannelsLinked_ReturnsNull(string csv, bool hasEmail, bool hasDiscord)
+    {
+        DeliveryChannelParser.FirstUnlinkedChannel(csv, hasEmail, hasDiscord).Should().BeNull();
+    }
+
+    [Fact]
+    public void NotLinkedMessage_NamesTheChannel()
+    {
+        DeliveryChannelParser.NotLinkedMessage(DeliveryChannel.Discord).Should().Contain("Discord");
     }
 }

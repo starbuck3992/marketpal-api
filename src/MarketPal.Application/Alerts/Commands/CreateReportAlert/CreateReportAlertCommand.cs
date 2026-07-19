@@ -14,6 +14,7 @@ public enum CreateReportAlertOutcome
 {
     Created,
     InvalidInput,
+    ChannelNotLinked,
     DuplicateName,
     DuplicateRule,
     LimitReached

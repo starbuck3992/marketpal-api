@@ -191,7 +191,7 @@ public class DeliverAlertFiresHandlerTests
         result.Sent.Should().Be(1);
         _discord.Verify(d => d.SendDirectMessageAsync(It.IsAny<string>(), It.IsAny<DiscordDmMessage>(), It.IsAny<CancellationToken>()), Times.Never);
         _applied[0].Status.Should().Be(AlertFireStatus.Sent);
-        _applied[0].Error.Should().Contain("Discord: not linked");
+        _applied[0].Error.Should().Contain("Discord not connected");
     }
 
     [Fact]

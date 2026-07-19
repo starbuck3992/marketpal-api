@@ -16,6 +16,7 @@ public enum CreateMetricAlertOutcome
 {
     Created,
     InvalidInput,
+    ChannelNotLinked,
     DuplicateName,
     DuplicateRule,
     LimitReached
