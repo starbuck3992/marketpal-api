@@ -10,6 +10,7 @@ namespace MarketPal.Application.Tests.Alerts.Commands;
 public class UpdateAlertHandlerTests
 {
     private readonly Mock<IAlertRepository> _alerts = new();
+    private readonly Mock<IUserRepository> _users = new();
     private readonly Mock<IAlertLimitService> _limits = new();
     private readonly Guid _userId = Guid.NewGuid();
 
@@ -17,9 +18,12 @@ public class UpdateAlertHandlerTests
     {
         // Default: room to enable. Tier-limit-specific behavior is covered in the new tests.
         _limits.Setup(l => l.CanEnableMoreAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        // Default: the user has both channels linked, so channel validation passes unless a test overrides it.
+        _users.Setup(u => u.GetChannelLinksAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new UserChannelLinks(true, true));
     }
 
-    private UpdateAlertHandler CreateHandler() => new(_alerts.Object, _limits.Object);
+    private UpdateAlertHandler CreateHandler() => new(_alerts.Object, _users.Object, _limits.Object);
 
     [Fact]
     public async Task Handle_AlertNotFound_ReturnsNotFound()
@@ -206,6 +210,24 @@ public class UpdateAlertHandlerTests
             new UpdateAlertCommand(_userId, alert.Id, null, null, ["Sms"]), CancellationToken.None);
 
         result.Outcome.Should().Be(UpdateAlertOutcome.InvalidInput);
+        _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ChangeToUnlinkedChannel_ReturnsChannelNotLinkedWithoutSaving()
+    {
+        var stock = AlertTestFactory.StockWith("AAPL");
+        var alert = AlertTestFactory.MetricAlert(_userId, stock);
+        _alerts.Setup(a => a.GetByIdForUserAsync(alert.Id, _userId, It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(alert);
+        // Valid channel, but the account has no Discord linked.
+        _users.Setup(u => u.GetChannelLinksAsync(_userId, It.IsAny<CancellationToken>()))
+              .ReturnsAsync(new UserChannelLinks(HasEmail: true, HasDiscord: false));
+
+        var result = await CreateHandler().Handle(
+            new UpdateAlertCommand(_userId, alert.Id, null, null, ["Discord"]), CancellationToken.None);
+
+        result.Outcome.Should().Be(UpdateAlertOutcome.ChannelNotLinked);
+        result.Error.Should().Contain("Discord");
         _alerts.Verify(a => a.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 

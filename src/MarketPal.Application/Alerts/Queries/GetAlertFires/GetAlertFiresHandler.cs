@@ -24,6 +24,7 @@ public class GetAlertFiresHandler(IAlertFireRepository fireRepository)
             f.ThresholdValueAtFire,
             f.FiredForPeriod,
             f.Status.ToString(),
+            f.LastError,
             f.TriggeredAt)).ToList();
 
         return new GetAlertFiresResult(total, dtos);
