@@ -57,6 +57,36 @@ public class AlertRepository : RepositoryBase<Alert>, IAlertRepository
         return await _context.Alerts.CountAsync(a => a.UserId == userId, ct);
     }
 
+    public async Task<int> CountEnabledByUserIdAsync(Guid userId, CancellationToken ct = default)
+    {
+        return await _context.Alerts.CountAsync(a => a.UserId == userId && a.IsEnabled, ct);
+    }
+
+    public async Task<int> DisableEnabledExceptNewestAsync(Guid userId, int keep, CancellationToken ct = default)
+    {
+        if (keep <= 0)
+            return await _context.Alerts
+                .Where(a => a.UserId == userId && a.IsEnabled)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(a => a.IsEnabled, false)
+                    .SetProperty(a => a.UpdatedAt, _ => DateTime.UtcNow), ct);
+
+        // The newest `keep` enabled alerts stay on; everything else enabled is disabled.
+        var keepIds = await _context.Alerts
+            .AsNoTracking()
+            .Where(a => a.UserId == userId && a.IsEnabled)
+            .OrderByDescending(a => a.CreatedAt)
+            .Select(a => a.Id)
+            .Take(keep)
+            .ToListAsync(ct);
+
+        return await _context.Alerts
+            .Where(a => a.UserId == userId && a.IsEnabled && !keepIds.Contains(a.Id))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(a => a.IsEnabled, false)
+                .SetProperty(a => a.UpdatedAt, _ => DateTime.UtcNow), ct);
+    }
+
     public async Task<bool> ExistsByNameAsync(
         Guid userId, string name, Guid? excludeAlertId = null, CancellationToken ct = default)
     {
@@ -97,6 +127,15 @@ public class AlertRepository : RepositoryBase<Alert>, IAlertRepository
         return await _context.Alerts
             .Where(a => a.Id == alertId && a.UserId == userId)
             .ExecuteDeleteAsync(ct);
+    }
+
+    public async Task<int> DisableAllForUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        return await _context.Alerts
+            .Where(a => a.UserId == userId && a.IsEnabled)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(a => a.IsEnabled, false)
+                .SetProperty(a => a.UpdatedAt, _ => DateTime.UtcNow), ct);
     }
 
     public async Task<List<Guid>> GetStockIdsWithEnabledAlertsAsync(AlertType type, CancellationToken ct = default)

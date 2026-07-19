@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using System.Text.RegularExpressions;
 using MarketPal.Application.Auth.Dtos;
 using MarketPal.Application.Common;
@@ -19,7 +18,7 @@ public partial class RegisterEmailHandler(
         var username = request.Username.Trim();
         var password = request.Password;
 
-        if (!IsValidEmail(email))
+        if (!EmailValidator.IsValid(email))
             return new RegisterEmailResult(RegisterEmailOutcome.InvalidEmail, null, null);
 
         if (!UsernameRegex().IsMatch(username))
@@ -51,12 +50,6 @@ public partial class RegisterEmailHandler(
         var token = jwtService.GenerateToken(user.Id, user.DiscordId);
         var dto = new AuthResultDto(user.Id, user.DiscordId, user.Email, user.Username, user.GlobalName, null, user.PatreonMember, Plan: null);
         return new RegisterEmailResult(RegisterEmailOutcome.Created, dto, token);
-    }
-
-    private static bool IsValidEmail(string email)
-    {
-        if (string.IsNullOrWhiteSpace(email)) return false;
-        return MailAddress.TryCreate(email, out _);
     }
 
     [GeneratedRegex(@"^[A-Za-z0-9_]{3,32}$")]

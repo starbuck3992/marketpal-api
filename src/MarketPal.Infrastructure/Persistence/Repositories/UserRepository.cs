@@ -15,14 +15,18 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
 
     public async Task<User?> GetByDiscordIdAsync(string discordId, CancellationToken ct = default)
     {
-        return await _context.Users.SingleOrDefaultAsync(u => u.DiscordId == discordId, ct);
+        // Deleted accounts carry scrambled deleted_* identifiers; exclude them so a live login can
+        // never resolve to a tombstone.
+        return await _context.Users.SingleOrDefaultAsync(
+            u => u.DiscordId == discordId && u.DeletedAt == null, ct);
     }
 
     public async Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
     {
         // Emails are stored lowercased on write; match here too so callers don't have to.
         var normalized = email.Trim().ToLowerInvariant();
-        return await _context.Users.SingleOrDefaultAsync(u => u.Email == normalized, ct);
+        return await _context.Users.SingleOrDefaultAsync(
+            u => u.Email == normalized && u.DeletedAt == null, ct);
     }
 
     public async Task<List<User>> GetUsersDueForTokenGrantAsync(DateTime now, CancellationToken ct = default)
@@ -58,9 +62,11 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
 
     public async Task<UserAuthInfo?> GetAuthInfoAsync(Guid id, CancellationToken ct = default)
     {
+        // A deleted (anonymized) user reads as "no such user" here, so JwtUserEnrichment fails the
+        // token — any JWT issued before deletion stops working immediately.
         return await _context.Users
             .AsNoTracking()
-            .Where(u => u.Id == id)
+            .Where(u => u.Id == id && u.DeletedAt == null)
             .Select(u => new UserAuthInfo(u.Email, u.Username))
             .FirstOrDefaultAsync(ct);
     }
@@ -72,6 +78,18 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
             .Where(u => u.Id == id)
             .Select(u => u.Language)
             .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<List<DeliveryRecipient>> GetDeliveryRecipientsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
+    {
+        // Exclude deleted (anonymized) users so a queued fire never dispatches to a scrambled
+        // deleted_* email/Discord id — the caller treats a missing recipient as "user not found".
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => ids.Contains(u.Id) && u.DeletedAt == null)
+            .Select(u => new DeliveryRecipient(u.Id, u.Email, u.DiscordId, u.Language))
+            .ToListAsync(ct);
     }
 
     public async Task<bool> SetLanguageAsync(Guid id, string language, CancellationToken ct = default)

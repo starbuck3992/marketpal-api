@@ -31,6 +31,10 @@ public class Alert : BaseEntity
     // Report-event field — set when Type == ReportEvent, null otherwise.
     public ReportEventType? EventType { get; set; }
 
+    // Report-event AI-summary preference (earnings + insider): when on, the delivered notification
+    // includes the AI summary; when off, raw numbers/info only. Default on. Ignored for metric alerts.
+    public bool GenerateAiSummary { get; set; } = true;
+
     // Navigation
     public User User { get; set; } = null!;
     public Stock Stock { get; set; } = null!;

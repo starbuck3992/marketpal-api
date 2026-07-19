@@ -54,4 +54,71 @@ public class AlertFireRepository : RepositoryBase<AlertFire>, IAlertFireReposito
 
         return await _context.Database.ExecuteSqlRawAsync(sql.ToString(), args, ct);
     }
+
+    public async Task<List<AlertFire>> GetDuePendingAsync(int take, DateTime now, CancellationToken ct = default)
+    {
+        return await _context.AlertFires
+            .AsNoTracking()
+            .Include(f => f.Alert)
+                .ThenInclude(a => a.Stock)
+            .Where(f => f.Status == AlertFireStatus.Pending
+                        && (f.NextAttemptAt == null || f.NextAttemptAt <= now))
+            .OrderBy(f => f.TriggeredAt)
+            .ThenBy(f => f.Id)
+            .Take(take)
+            .ToListAsync(ct);
+    }
+
+    public async Task<bool> TryClaimForDeliveryAsync(
+        Guid fireId, int expectedAttemptCount, DateTime now, DateTime leaseUntil, CancellationToken ct = default)
+    {
+        // Conditional UPDATE = the claim. If a concurrent run already leased it (NextAttemptAt bumped) or
+        // advanced its AttemptCount, the WHERE matches 0 rows and this run skips the fire.
+        var claimed = await _context.AlertFires
+            .Where(f => f.Id == fireId
+                        && f.Status == AlertFireStatus.Pending
+                        && f.AttemptCount == expectedAttemptCount
+                        && (f.NextAttemptAt == null || f.NextAttemptAt <= now))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(f => f.NextAttemptAt, leaseUntil)
+                .SetProperty(f => f.UpdatedAt, DateTime.UtcNow), ct);
+        return claimed > 0;
+    }
+
+    public async Task ApplyDeliveryStateAsync(
+        Guid fireId, AlertFireStatus status, int attemptCount, DateTime? nextAttemptAt, string? lastError,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        await _context.AlertFires
+            .Where(f => f.Id == fireId && f.Status == AlertFireStatus.Pending)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(f => f.Status, status)
+                .SetProperty(f => f.AttemptCount, attemptCount)
+                .SetProperty(f => f.NextAttemptAt, nextAttemptAt)
+                .SetProperty(f => f.LastError, lastError)
+                .SetProperty(f => f.UpdatedAt, now), ct);
+    }
+
+    public async Task<(List<AlertFire> Items, int TotalCount)> GetByUserIdPagedAsync(
+        Guid userId, int skip, int take, CancellationToken ct = default)
+    {
+        var baseQuery = _context.AlertFires
+            .AsNoTracking()
+            .Where(f => f.UserId == userId);
+
+        var total = await baseQuery.CountAsync(ct);
+        if (total == 0) return ([], 0);
+
+        var items = await baseQuery
+            .Include(f => f.Alert)
+                .ThenInclude(a => a.Stock)
+            .OrderByDescending(f => f.TriggeredAt)
+            .ThenBy(f => f.Id) // stable tiebreaker for deterministic paging
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(ct);
+
+        return (items, total);
+    }
 }

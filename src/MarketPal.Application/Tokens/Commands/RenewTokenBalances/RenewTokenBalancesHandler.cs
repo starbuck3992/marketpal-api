@@ -1,3 +1,4 @@
+using MarketPal.Application.Alerts;
 using MarketPal.Application.Common;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Application.Common.Settings;
@@ -10,6 +11,7 @@ namespace MarketPal.Application.Tokens.Commands.RenewTokenBalances;
 public class RenewTokenBalancesHandler(
     IUserRepository userRepository,
     ISubscriptionRepository subscriptionRepository,
+    IAlertLimitService alertLimitService,
     IOptions<StripeOptions> stripeOptions,
     ILogger<RenewTokenBalancesHandler> logger) : IRequestHandler<RenewTokenBalancesCommand>
 {
@@ -54,6 +56,10 @@ public class RenewTokenBalancesHandler(
 
                 granted++;
             }
+
+            // Monthly safety net: reconcile the enabled-alert limit to the user's current plan, catching
+            // any drift a missed webhook/Patreon-sync left behind. Idempotent (no-op when within limit).
+            await alertLimitService.ReconcileEnabledAsync(user.Id, plan, ct);
         }
 
         userRepository.UpdateRange(dueUsers);

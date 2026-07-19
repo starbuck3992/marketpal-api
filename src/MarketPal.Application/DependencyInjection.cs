@@ -16,8 +16,11 @@ public static class DependencyInjection
             cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         services.AddScoped<PatreonEntitlementSyncer>();
+        services.AddScoped<Alerts.IAlertLimitService, Alerts.AlertLimitService>();
         services.AddScoped<IDashboardSourceResolver, DashboardSourceResolver>();
         services.AddScoped<ISummaryLocalizer, SummaryLocalizer>();
+        services.AddScoped<IEarningsSummaryGenerator, EarningsSummaryGenerator>();
+        services.AddScoped<IInsiderSummaryGenerator, InsiderSummaryGenerator>();
         services.AddScoped<SymbolChangeResolver>();
         services.AddScoped<InvestorSlugResolver>();
 
