@@ -30,18 +30,13 @@ public class DiscordBotNotifier : IDiscordNotifier
         var botToken = configuration["Discord:BotToken"]
                        ?? throw new InvalidOperationException("Discord:BotToken is not configured.");
 
-        // Dev/test safety net: when set, every DM is redirected to this Discord account instead of the
-        // real recipient. Honored ONLY in the Development environment; if it leaks into any other
-        // environment (e.g. a stray Discord__DmOverrideRecipientId env var) we fail fast rather than
-        // silently misroute every user's alerts to one inbox.
+        // Dev/test convenience: when set, every DM is redirected to this Discord account instead of the
+        // real recipient. Honored ONLY in the Development environment; anywhere else it is silently
+        // IGNORED (real recipients are used) rather than treated as an error — so a committed dev
+        // override can't misroute production DMs and doesn't need to be stripped from config to deploy.
         var environment = configuration["DOTNET_ENVIRONMENT"] ?? configuration["ASPNETCORE_ENVIRONMENT"];
         var isDevelopment = string.Equals(environment, "Development", StringComparison.OrdinalIgnoreCase);
-        var dmOverride = configuration["Discord:DmOverrideRecipientId"];
-        if (!string.IsNullOrEmpty(dmOverride) && !isDevelopment)
-            throw new InvalidOperationException(
-                "Discord:DmOverrideRecipientId must not be set outside the Development environment — " +
-                "it redirects every alert DM to one account.");
-        _dmOverrideRecipientId = isDevelopment ? dmOverride : null;
+        _dmOverrideRecipientId = isDevelopment ? configuration["Discord:DmOverrideRecipientId"] : null;
 
         _httpClient = httpClient;
         _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bot", botToken);
