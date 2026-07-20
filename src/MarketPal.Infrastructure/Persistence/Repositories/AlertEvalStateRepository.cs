@@ -1,6 +1,8 @@
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace MarketPal.Infrastructure.Persistence.Repositories;
 
@@ -35,21 +37,25 @@ public class AlertEvalStateRepository : RepositoryBase<AlertEvalState>, IAlertEv
         var now = DateTime.UtcNow;
         const string sql =
             "INSERT INTO alerts.alert_eval_states (\"Id\", \"AlertId\", \"LastConditionMet\", \"LastEvaluatedValue\", \"LastFiredAt\", \"CreatedAt\", \"UpdatedAt\") " +
-            "VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}) " +
+            "VALUES (@id, @alertId, @lastConditionMet, @lastEvaluatedValue, @lastFiredAt, @createdAt, @updatedAt) " +
             "ON CONFLICT (\"AlertId\") DO UPDATE SET " +
             "\"LastConditionMet\" = EXCLUDED.\"LastConditionMet\", " +
             "\"LastEvaluatedValue\" = EXCLUDED.\"LastEvaluatedValue\", " +
             "\"LastFiredAt\" = EXCLUDED.\"LastFiredAt\", " +
             "\"UpdatedAt\" = EXCLUDED.\"UpdatedAt\"";
 
-        var args = new object[]
+        // Nullable columns need an explicit NpgsqlDbType so a null still carries its store type —
+        // otherwise Npgsql sees a bare DBNull and can't map it. Non-null params infer from the value.
+        var parameters = new[]
         {
-            Guid.NewGuid(), alertId,
-            (object?)lastConditionMet ?? DBNull.Value,
-            (object?)lastEvaluatedValue ?? DBNull.Value,
-            (object?)lastFiredAt ?? DBNull.Value,
-            now, now
+            new NpgsqlParameter("id", Guid.NewGuid()),
+            new NpgsqlParameter("alertId", alertId),
+            new NpgsqlParameter("lastConditionMet", NpgsqlDbType.Boolean) { Value = (object?)lastConditionMet ?? DBNull.Value },
+            new NpgsqlParameter("lastEvaluatedValue", NpgsqlDbType.Numeric) { Value = (object?)lastEvaluatedValue ?? DBNull.Value },
+            new NpgsqlParameter("lastFiredAt", NpgsqlDbType.TimestampTz) { Value = (object?)lastFiredAt ?? DBNull.Value },
+            new NpgsqlParameter("createdAt", now),
+            new NpgsqlParameter("updatedAt", now)
         };
-        await _context.Database.ExecuteSqlRawAsync(sql, args, ct);
+        await _context.Database.ExecuteSqlRawAsync(sql, parameters, ct);
     }
 }

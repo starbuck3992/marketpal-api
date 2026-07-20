@@ -3,7 +3,8 @@ using MediatR;
 
 namespace MarketPal.Application.Alerts.Commands.UpdateAlert;
 
-public class UpdateAlertHandler(IAlertRepository alertRepository, IAlertLimitService alertLimitService)
+public class UpdateAlertHandler(
+    IAlertRepository alertRepository, IUserRepository userRepository, IAlertLimitService alertLimitService)
     : IRequestHandler<UpdateAlertCommand, UpdateAlertResult>
 {
     private const int MaxNameLength = 100;
@@ -44,6 +45,14 @@ public class UpdateAlertHandler(IAlertRepository alertRepository, IAlertLimitSer
         {
             if (!DeliveryChannelParser.TryNormalize(request.DeliveryChannels, out var channels, out var channelError))
                 return new UpdateAlertResult(UpdateAlertOutcome.InvalidInput, Error: channelError);
+
+            // Same all-or-nothing link check as create: don't let an edit point the alert at a channel the
+            // account can't receive on.
+            var links = await userRepository.GetChannelLinksAsync(request.UserId, ct) ?? new UserChannelLinks(false, false);
+            if (DeliveryChannelParser.FirstUnlinkedChannel(channels, links.HasEmail, links.HasDiscord) is { } unlinked)
+                return new UpdateAlertResult(UpdateAlertOutcome.ChannelNotLinked,
+                    Error: DeliveryChannelParser.NotLinkedMessage(unlinked));
+
             alert.DeliveryChannels = channels;
         }
 
