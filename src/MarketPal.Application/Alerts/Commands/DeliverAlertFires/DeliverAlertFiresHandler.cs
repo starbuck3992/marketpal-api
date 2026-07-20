@@ -94,7 +94,7 @@ public class DeliverAlertFiresHandler(
                 DeliveryAttempt attempt;
                 if (string.Equals(channel, nameof(DeliveryChannel.Email), StringComparison.OrdinalIgnoreCase))
                 {
-                    if (string.IsNullOrEmpty(user.Email)) { errors.Add("Email: not linked"); continue; }
+                    if (string.IsNullOrEmpty(user.Email)) { errors.Add("Email not connected"); continue; }
                     sendAttempts++;
                     attempt = await emailSender.SendAsync(
                         user.Email, message.EmailSubject, message.EmailHtml,
@@ -102,7 +102,7 @@ public class DeliverAlertFiresHandler(
                 }
                 else if (string.Equals(channel, nameof(DeliveryChannel.Discord), StringComparison.OrdinalIgnoreCase))
                 {
-                    if (string.IsNullOrEmpty(user.DiscordId)) { errors.Add("Discord: not linked"); continue; }
+                    if (string.IsNullOrEmpty(user.DiscordId)) { errors.Add("Discord not connected"); continue; }
 
                     // A prior fire this run hit Discord's rate limit — stop hitting the exhausted route;
                     // defer the rest to the next execution instead of hammering it.

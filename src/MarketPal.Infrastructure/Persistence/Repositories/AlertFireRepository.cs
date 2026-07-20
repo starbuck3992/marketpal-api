@@ -2,6 +2,8 @@ using System.Text;
 using MarketPal.Application.Common.Interfaces;
 using MarketPal.Domain.Alerts;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace MarketPal.Infrastructure.Persistence.Repositories;
 
@@ -26,33 +28,35 @@ public class AlertFireRepository : RepositoryBase<AlertFire>, IAlertFireReposito
             "\"FiredForPeriod\", \"DeliveryChannelsSnapshot\", \"TriggeredAt\", \"CreatedAt\", \"UpdatedAt\") VALUES ");
 
         const int cols = 12;
-        var args = new List<object>(fires.Count * cols);
+        var parameters = new List<NpgsqlParameter>(fires.Count * cols);
 
         for (var i = 0; i < fires.Count; i++)
         {
             var b = i * cols;
             if (i > 0) sql.Append(", ");
-            sql.Append($"({{{b}}}, {{{b + 1}}}, {{{b + 2}}}, {{{b + 3}}}, {{{b + 4}}}, {{{b + 5}}}, {{{b + 6}}}, " +
-                       $"{{{b + 7}}}, {{{b + 8}}}, {{{b + 9}}}, {{{b + 10}}}, {{{b + 11}}})");
+            sql.Append($"(@p{b}, @p{b + 1}, @p{b + 2}, @p{b + 3}, @p{b + 4}, @p{b + 5}, @p{b + 6}, " +
+                       $"@p{b + 7}, @p{b + 8}, @p{b + 9}, @p{b + 10}, @p{b + 11})");
 
+            // The three nullable columns (report-event fires leave ObservedValue/ThresholdValueAtFire/
+            // FiredForPeriod null) need an explicit NpgsqlDbType so a null carries its store type.
             var f = fires[i];
-            args.Add(f.Id);
-            args.Add(f.AlertId);
-            args.Add(f.UserId);
-            args.Add(f.EventKey);
-            args.Add(f.Status.ToString());
-            args.Add((object?)f.ObservedValue ?? DBNull.Value);
-            args.Add((object?)f.ThresholdValueAtFire ?? DBNull.Value);
-            args.Add((object?)f.FiredForPeriod ?? DBNull.Value);
-            args.Add(f.DeliveryChannelsSnapshot);
-            args.Add(f.TriggeredAt);
-            args.Add(f.CreatedAt);
-            args.Add(f.UpdatedAt);
+            parameters.Add(new NpgsqlParameter($"p{b}", f.Id));
+            parameters.Add(new NpgsqlParameter($"p{b + 1}", f.AlertId));
+            parameters.Add(new NpgsqlParameter($"p{b + 2}", f.UserId));
+            parameters.Add(new NpgsqlParameter($"p{b + 3}", f.EventKey));
+            parameters.Add(new NpgsqlParameter($"p{b + 4}", f.Status.ToString()));
+            parameters.Add(new NpgsqlParameter($"p{b + 5}", NpgsqlDbType.Numeric) { Value = (object?)f.ObservedValue ?? DBNull.Value });
+            parameters.Add(new NpgsqlParameter($"p{b + 6}", NpgsqlDbType.Numeric) { Value = (object?)f.ThresholdValueAtFire ?? DBNull.Value });
+            parameters.Add(new NpgsqlParameter($"p{b + 7}", NpgsqlDbType.Text) { Value = (object?)f.FiredForPeriod ?? DBNull.Value });
+            parameters.Add(new NpgsqlParameter($"p{b + 8}", f.DeliveryChannelsSnapshot));
+            parameters.Add(new NpgsqlParameter($"p{b + 9}", f.TriggeredAt));
+            parameters.Add(new NpgsqlParameter($"p{b + 10}", f.CreatedAt));
+            parameters.Add(new NpgsqlParameter($"p{b + 11}", f.UpdatedAt));
         }
 
         sql.Append(" ON CONFLICT (\"AlertId\", \"EventKey\") DO NOTHING");
 
-        return await _context.Database.ExecuteSqlRawAsync(sql.ToString(), args, ct);
+        return await _context.Database.ExecuteSqlRawAsync(sql.ToString(), parameters, ct);
     }
 
     public async Task<List<AlertFire>> GetDuePendingAsync(int take, DateTime now, CancellationToken ct = default)

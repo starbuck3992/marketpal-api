@@ -96,6 +96,7 @@ public class AlertsController(ISender sender) : ControllerBase
         {
             CreateMetricAlertOutcome.Created => Created(string.Empty, new CreateAlertResponse(result.AlertId, result.CreatedDisabled)),
             CreateMetricAlertOutcome.InvalidInput => BadRequest(result.Error),
+            CreateMetricAlertOutcome.ChannelNotLinked => BadRequest(result.Error),
             CreateMetricAlertOutcome.DuplicateName => Conflict(result.Error),
             CreateMetricAlertOutcome.DuplicateRule => Conflict(result.Error),
             CreateMetricAlertOutcome.LimitReached => Conflict(result.Error),
@@ -124,6 +125,7 @@ public class AlertsController(ISender sender) : ControllerBase
         {
             CreateReportAlertOutcome.Created => Created(string.Empty, new CreateAlertResponse(result.AlertId, result.CreatedDisabled)),
             CreateReportAlertOutcome.InvalidInput => BadRequest(result.Error),
+            CreateReportAlertOutcome.ChannelNotLinked => BadRequest(result.Error),
             CreateReportAlertOutcome.DuplicateName => Conflict(result.Error),
             CreateReportAlertOutcome.DuplicateRule => Conflict(result.Error),
             CreateReportAlertOutcome.LimitReached => Conflict(result.Error),
@@ -150,6 +152,7 @@ public class AlertsController(ISender sender) : ControllerBase
             UpdateAlertOutcome.Updated => Ok(result.Alert),
             UpdateAlertOutcome.NotFound => NotFound(),
             UpdateAlertOutcome.InvalidInput => BadRequest(result.Error),
+            UpdateAlertOutcome.ChannelNotLinked => BadRequest(result.Error),
             UpdateAlertOutcome.DuplicateName => Conflict(result.Error),
             UpdateAlertOutcome.EnabledLimitReached => Conflict(result.Error),
             _ => StatusCode(500)

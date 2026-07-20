@@ -21,6 +21,7 @@ public enum UpdateAlertOutcome
     Updated,
     NotFound,
     InvalidInput,
+    ChannelNotLinked,
     DuplicateName,
     EnabledLimitReached
 }

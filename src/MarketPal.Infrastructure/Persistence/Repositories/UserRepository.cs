@@ -80,6 +80,17 @@ public class UserRepository : RepositoryBase<User>, IUserRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<UserChannelLinks?> GetChannelLinksAsync(Guid id, CancellationToken ct = default)
+    {
+        // Deleted (anonymized) users carry scrambled deleted_* identifiers — treat them as "no such user"
+        // so alert creation can't validate against a tombstone.
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == id && u.DeletedAt == null)
+            .Select(u => new UserChannelLinks(u.Email != null, u.DiscordId != null))
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<List<DeliveryRecipient>> GetDeliveryRecipientsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken ct = default)
     {

@@ -38,6 +38,13 @@ public interface IUserRepository : IRepository<User>
     Task<string?> GetLanguageAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// Which delivery channels the user can actually receive on (has a linked email / a linked Discord id) —
+    /// an AsNoTracking projection used to reject an alert whose chosen channel can't be delivered. Null if no
+    /// such user exists.
+    /// </summary>
+    Task<UserChannelLinks?> GetChannelLinksAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>
     /// Delivery targets (email, Discord id, language) for a set of user ids — an AsNoTracking projection
     /// for the alert-delivery drain, which must not hold entities in the change tracker (it clears the
     /// tracker mid-loop during AI-summary persistence).
@@ -54,3 +61,6 @@ public record UserAuthInfo(string? Email, string Username);
 
 /// <summary>A user's alert-delivery targets. Email / DiscordId are null when that channel isn't linked.</summary>
 public record DeliveryRecipient(Guid Id, string? Email, string? DiscordId, string Language);
+
+/// <summary>Which delivery channels a user has linked. Used to validate alert delivery-channel choices.</summary>
+public record UserChannelLinks(bool HasEmail, bool HasDiscord);

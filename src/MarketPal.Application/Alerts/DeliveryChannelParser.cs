@@ -49,4 +49,25 @@ public static class DeliveryChannelParser
         csv = string.Join(",", parsed.Select(c => c.ToString()));
         return true;
     }
+
+    /// <summary>
+    /// Returns the first requested channel the user can't actually receive on — Email when they have no
+    /// linked email, Discord when they have no linked Discord id — or null when every channel is deliverable.
+    /// <paramref name="channelsCsv"/> is the canonical CSV produced by <see cref="TryNormalize"/>.
+    /// </summary>
+    public static DeliveryChannel? FirstUnlinkedChannel(string channelsCsv, bool hasEmail, bool hasDiscord)
+    {
+        foreach (var token in channelsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!Enum.TryParse<DeliveryChannel>(token, ignoreCase: true, out var channel)) continue;
+            if (channel == DeliveryChannel.Email && !hasEmail) return DeliveryChannel.Email;
+            if (channel == DeliveryChannel.Discord && !hasDiscord) return DeliveryChannel.Discord;
+        }
+
+        return null;
+    }
+
+    /// <summary>The user-facing 400 message for a chosen channel the account hasn't linked.</summary>
+    public static string NotLinkedMessage(DeliveryChannel channel) =>
+        $"{channel} is not linked to your account. Link it first or choose a different delivery channel.";
 }
